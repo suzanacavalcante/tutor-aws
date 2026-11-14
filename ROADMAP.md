@@ -1,0 +1,145 @@
+# Roadmap: Tutor AWS
+
+Cada fase termina com testes executados e o resultado mostrado antes da próxima. Nenhuma fase começa sem aprovação.
+
+Este projeto aplica conhecimentos da pós-graduação em Arquitetura de Software (FIAP):
+
+| Matéria | Onde aparece |
+|---|---|
+| Arquitetura de Software | Clean/Hexagonal na study-api, C4, RF/RNF, RFC e ADR, gestão de débito técnico |
+| Documentação de Arquiteturas de Soluções | HLD, LLD, C4, ADRs, DAS (Design Approval Sheet) |
+| DDD | Domain Storytelling, Event Storming, Bounded Contexts, linguagem ubíqua, DoR e DoD |
+| Qualidade de Software | TDD, testes unitários com mock, integração, E2E com BDD |
+| Desenvolvimento Seguro | Threat model com OWASP Top 10, análise estática, auditoria de dependências |
+
+Documentação em português, na pasta `docs/`.
+
+## Definition of Ready (DoR) comum a todas as fases
+- Fase anterior concluída e aprovada.
+- Requisitos da fase rastreados em `docs/requisitos.md`.
+- Decisões pendentes da fase identificadas (viram ADR).
+
+## Definition of Done (DoD) comum a todas as fases
+- Testes da fase passando, com a saída mostrada.
+- Lint e análise estática limpos (`ruff`, `bandit`, quando aplicável).
+- ADRs e LLD do serviço escritos.
+- DAS atualizado (rastreabilidade requisito → ADR → componente → teste).
+- Itens não testáveis no ambiente listados, com instrução de validação.
+- Commit feito.
+
+## Fase 0: Fundação (concluída)
+- [x] Repositório privado `tutor-aws` criado, com `.gitignore` e README provisório.
+
+## Fase 0.5: Arquitetura e Domínio (antes de qualquer código)
+- [ ] **Estrutura `docs/`** (`requisitos.md`, `hld.md`, `lld/`, `adr/`, `rfc/`, `das.md`, `debito-tecnico.md`, `dominio/`).
+- [ ] **Requisitos** funcionais e não funcionais (desempenho, disponibilidade, segurança, testabilidade, observabilidade, custo), com cenários de qualidade mensuráveis.
+- [ ] **DDD:**
+  - Domain Storytelling de uma sessão de estudo.
+  - Event Storming simplificado (eventos como `QuestaoRespondida`, `SimuladoFinalizado`, `RevisaoAgendada`).
+  - Bounded Contexts: *Estudo* (study-api), *Conversa* (agent-api) e *Integração* (mcp-server, como camada anticorrupção).
+  - Glossário da linguagem ubíqua.
+- [ ] **Estilo arquitetural:** tabela comparando Hexagonal, Onion, Clean e Vertical Slice, com a escolha justificada.
+- [ ] **HLD** com C4 níveis 1 (Contexto) e 2 (Contêineres), em Mermaid.
+- [ ] **ADRs iniciais:** MCP, Redis para memória curta, Mem0 para memória longa, serviços separados, Langfuse, correção fora do LLM.
+- [ ] **RFC** "LLM como componente não confiável: correção e gabarito fora do modelo".
+- [ ] **Threat model inicial** (OWASP Top 10 + ameaças de LLM: prompt injection, vazamento de gabarito, abuso de tools).
+- [ ] **DAS** inicial com a matriz de rastreabilidade.
+
+**Entrega:** documentos revisados e aprovados por você antes do primeiro código.
+
+## Fase 1: study-api (porta 8001)
+Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de uso), `infrastructure` (SQLAlchemy, HTTP).
+
+- [ ] **1.1 Verificação do exame.** Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
+- [ ] **1.2 Esqueleto.** `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
+- [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2. Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
+- [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
+  - `pick_next_questions`
+  - `update_leitner` e `next_due`
+  - `mock_exam_composition` (maior resto)
+  - `grade` (inclui multi-select)
+  - `score_exam`
+  - `readiness`
+- [ ] **1.5 Seed.** Escrever ~60 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios. Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup.
+- [ ] **1.6 Endpoints.** Usuários, tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter) e `progress`. Erros 404, 422 e 409 tratados.
+- [ ] **1.7 Testes.**
+  - Unitários das regras.
+  - Integração da API com o banco.
+  - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos.
+  - Anti-vazamento: varredura do JSON bruto de `questions/next` e da criação de simulado.
+  - **Fitness functions (teste de arquitetura):** o domínio não importa FastAPI nem SQLAlchemy, e os schemas públicos nunca contêm `correct_keys`.
+- [ ] **1.8 Docs:** LLD da study-api, ADRs do serviço, DAS atualizado.
+
+**Entrega:** resultado do `pytest`. O usuário revisa as questões do seed.
+
+## Fase 2: mcp-server (porta 8002)
+- [ ] `client.py`: cliente HTTP da Study API, com timeout e retry. Erros HTTP e API fora do ar viram `dict` legível.
+- [ ] `server.py`: FastMCP com streamable-http e as 9 tools (`create_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
+- [ ] Testes com a Study API mockada: sucesso, 404/409 e API fora do ar.
+- [ ] LLD, ADRs e DAS atualizados.
+
+## Fase 3: agent-api (porta 8000)
+- [ ] `memory_short.py`: Redis, lista por `thread_id`, janela de N mensagens e TTL.
+- [ ] `memory_long.py`: Mem0 (pgvector, fastembed, LLM Anthropic) atrás de uma interface (port), com degradação graciosa.
+- [ ] `observability.py`: Langfuse v2 só se as chaves existirem, com `session_id` e `user_id`.
+- [ ] `tools.py`: carga das tools MCP com retry no startup.
+- [ ] `graph.py`: LangGraph com `recall` → `agent` (ReAct) → `remember`, mais o system prompt em português com as regras.
+- [ ] `main.py`: `/chat`, `/history/{thread_id}`, `/progress/{user_id}` e `/health`. O `tools_used` vem dos `ToolMessage` executados.
+- [ ] Testes com fakes (LLM, Redis, Mem0): fluxo do grafo, `tools_used`, degradação quando o Mem0 ou o Langfuse falham e `/health`.
+- [ ] LLD, ADRs e DAS atualizados.
+
+## Fase 4: eval (E2E com BDD)
+- [ ] `dataset.json` com os cenários descritos também em Gherkin (Dado/Quando/Então): cadastro, questão de segurança, não vazar gabarito, correção, progresso, simulado, memória curta e sem alucinar.
+- [ ] `scoring.py`: tools esperadas, termos esperados e proibidos, comparação sem acento.
+- [ ] `run_eval.py`: roda contra a stack, publica scores no Langfuse e sai com código 1 se algum turno falhar.
+- [ ] Teste unitário do scoring.
+
+## Fase 5: frontend (porta 3000)
+- [ ] Rotas de proxy `api/chat` e `api/progress`.
+- [ ] Chat com campo de `user_id`, indicador de "digitando" e badges de tools.
+- [ ] Painel de progresso com barras por domínio, contagem regressiva, questões respondidas e fila de revisão. Atualiza após cada resposta.
+- [ ] Validação: `typecheck` e `build`.
+- [ ] LLD, ADRs e DAS atualizados.
+
+## Fase 6: docker-compose e segurança
+- [ ] Serviços: `postgres` (pgvector, init com banco do Langfuse e extensão `vector`), `redis`, `langfuse` v2, `study-api`, `mcp-server`, `agent-api` e `frontend`.
+- [ ] Healthchecks e `depends_on` com `service_healthy`.
+- [ ] `.env.example`.
+- [ ] Cache do modelo do fastembed pré-baixado na build ou em volume.
+- [ ] **Visão de implantação** (C4 de implantação).
+- [ ] **Segurança:** threat model final contra o OWASP Top 10, `bandit` e `ruff` (análise estática), `pip-audit` e `npm audit` (dependências), segredos só por variável de ambiente.
+
+## Fase 7: README (em português)
+- [ ] Visão geral, diagrama, como subir, testes e eval, como adicionar questões e a seção "Decisões de arquitetura" para entrevista (resumo que aponta para `docs/`). Cobre MCP, Redis, Mem0, correção fora do LLM, tool sem gabarito, observabilidade e eval.
+
+## Fase 8: Revisão e evolução
+- [ ] Revisão final do `debito-tecnico.md` (prioridade e plano de cada item).
+- [ ] Desenho de evolução para escala e implantação na AWS (filas, cache, múltiplas instâncias, banco gerenciado).
+- [ ] DAS final e retrospectiva.
+
+## O que não é possível testar no ambiente de desenvolvimento
+
+| Item | Como validar |
+|---|---|
+| `docker compose up --build` (depende de ter Docker no Windows) | Rodar o comando e conferir `/health` dos três serviços |
+| Chamada real ao Claude | Preencher `ANTHROPIC_API_KEY` no `.env` e conversar pelo frontend |
+| Mem0 baixando o modelo do fastembed | Conversa nova no frontend lembrando fatos de uma anterior |
+| Traces no Langfuse | Criar as chaves na UI do Langfuse e conferir os traces |
+| `run_eval.py` completo | Rodar com a stack no ar |
+
+Os testes unitários e de integração com fakes rodam localmente, e a saída de cada um é mostrada.
+
+## Extensões opcionais
+
+Só depois de tudo acima funcionar:
+- [ ] RAG sobre a documentação e os whitepapers oficiais da AWS (pgvector já está na stack)
+- [ ] Modo flashcards e "questão do dia"
+- [ ] Streaming de resposta (SSE) no chat
+- [ ] Autenticação simples e rate limit por usuário
+- [ ] CI no GitHub Actions rodando os testes, a análise estática e o eval
+- [ ] Importar/exportar questões por CSV
+
+## Ritmo de trabalho
+- Um commit por fase ou subfase, com mensagem clara.
+- O usuário aprova o início de cada fase.
+- A Fase 1.1 pode exigir uma decisão, se a versão do exame tiver mudado.
