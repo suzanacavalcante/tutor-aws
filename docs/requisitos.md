@@ -7,7 +7,7 @@ Convenções deste documento:
 - **Fase/issue**: fase do [ROADMAP](../ROADMAP.md) e issue do GitHub que implementa o requisito (ex.: F1-05 = issue #15). A tabela de [mapeamento de issues](#8-mapeamento-de-ids-de-issues) está na seção 8.
 - **Prioridade (MoSCoW)**: Must (sem isso o MVP não existe), Should (importante, mas o MVP funciona sem), Could (extensão opcional), Won't (fora do escopo desta versão).
 - **Premissa**: valor ou decisão assumida por quem escreveu este documento, que **não vem** da especificação do produto, do ROADMAP nem das issues. Vem rotulada como **premissa** e deve ser validada pelo responsável. As premissas estão consolidadas na [seção 9](#9-premissas-e-perguntas-em-aberto).
-- **ADR/teste**: "a definir" enquanto o artefato não existe. A matriz completa (requisito → ADR → componente → teste) é montada no [DAS](das.md) (issue #10), não aqui.
+- **ADR/teste**: "a definir" enquanto o artefato não existe. A matriz completa (requisito → ADR → componente → teste) é montada no [DAS](das.md) (issue #10), não aqui; o critério "aparecem no DAS" da issue #2 fica delegado à #10 (ver [seção 7](#7-rastreabilidade)).
 
 ## 1. Visão e escopo
 
@@ -235,30 +235,9 @@ Os trade-offs T-01 a T-08 são a leitura deste documento a partir da especifica�
 
 ## 7. Rastreabilidade
 
-Cada requisito aponta para a fase/issue que o implementa (coluna "Fase / issue" das seções 2 e 3). A coluna "ADR/teste" fica **a definir** até existirem os artefatos; a matriz formal requisito → ADR → componente → teste é do [DAS](das.md) (issue #10). Os ADRs são da issue #7; nenhum é criado aqui.
+A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. A coluna "ADR/teste" é **"a definir" para todos os requisitos** até existirem os artefatos (ADRs na issue #7; testes a partir da Fase 1).
 
-| Requisito | Fase | Issues | ADR | Teste |
-|---|---|---|---|---|
-| RF-01, RF-02 | 1, 2 | #13, #14, #19, #27, #36 | a definir | a definir |
-| RF-03 | 1 | #18, #23 | a definir | a definir |
-| RF-04 a RF-08 | 1, 2 | #14, #15, #16, #17, #20, #24, #27 | a definir | a definir |
-| RF-09, RF-10 | 1, 2 | #17, #21, #27, #36 | a definir (a issue #17 cita ADR-0009 para a nota estimada; numeração a confirmar na issue #7) | a definir |
-| RF-11, RF-12 | 1, 2 | #17, #22, #27 | a definir | a definir |
-| RF-13 | 1 | #14, #19, #20, #21, #24 | a definir | a definir |
-| RF-14 | 2 | #26, #27, #28 | a definir | a definir |
-| RF-15, RF-16 | 3, 4 | #33, #34, #36, #38 | a definir | a definir |
-| RF-17, RF-18 | 3 | #29, #30, #33, #34 | a definir | a definir |
-| RF-19, RF-20 | 5 | #39, #40, #41, #42, #34 | a definir | a definir |
-| RF-21 | 4 | #36, #37, #38 | a definir | a definir |
-| RF-22 a RF-27 | Extensões | #52 a #57 | a definir | a definir |
-| RNF-01 a RNF-07 | 1, 2, 3, 5, 6 | ver seção 3.1 | a definir | a definir |
-| RNF-08 a RNF-12 | 2, 3, 6 | ver seção 3.2 | a definir | a definir |
-| RNF-13, RNF-14 | 1, 3 | ver seção 3.3 | a definir | a definir |
-| RNF-15 a RNF-17 | 1, 2, 3 | ver seção 3.4 | a definir | a definir |
-| RNF-18, RNF-19 | 1, 3, 6 | ver seção 3.5 | a definir | a definir |
-| RNF-20 a RNF-23 | 1, 3, 6 | ver seção 3.6 | a definir | a definir |
-| RNF-24 | 3 | ver seção 3.7 | a definir | a definir |
-| RNF-25 | 1, 3, 4, 6 | ver seção 3.8 | a definir | a definir |
+**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-27 e RNF-01 a RNF-29, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de a responsável aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é dela.
 
 ## 8. Mapeamento de IDs de issues
 
@@ -319,6 +298,6 @@ Valores e decisões que **não vêm** da especificação, do ROADMAP nem das iss
 
 ## Itens que este documento não cobre
 
-- **DAS e matriz formal:** issue #10. Aqui só há a rastreabilidade requisito → fase/issue.
+- **DAS e matriz formal:** issue #10 (ver seção 7). Aqui só há a rastreabilidade requisito → fase/issue.
 - **ADRs, RFC e threat model:** issues #7, #8 e #9. Os requisitos apontam para elas como "a definir".
 - **Linguagem ubíqua e contextos:** issues #3 e #4 ([dominio/](dominio/README.md)).
