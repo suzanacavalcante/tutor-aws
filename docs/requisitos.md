@@ -305,7 +305,7 @@ Pontos da revisão que não cabem no escopo da #2. Este documento só registra p
 | Sobre o RNF-02: a métrica não impede reescrita de alternativa nem mapeamento errado de resposta livre | Critério de eval: enunciado e alternativas da resposta como substring do retorno da tool; cenário com resposta em texto livre ("a letra C") conferindo a chave enviada | #36, #37 |
 | Sobre o RNF-05: onde injetar o `user_id` (nó de tools ou MCP) | Escolha da tática em ADR e no threat model | #7, #9 |
 | Privacidade (Q-07, Q-11, T-04): sem RNF dedicado | Avaliar um RNF Should de privacidade (dados armazenados, retenção, exclusão, LGPD) e informar no README o que sai para o provedor do LLM | #9, #48 |
-| RF-19 reúne muitas cláusulas | Decidir se a matriz do DAS rastreia como um item ou o divide | #10 |
+| Sobre o RF-19: reúne muitas cláusulas | Decidir se a matriz do DAS rastreia como um item ou o divide | #10 |
 
 ## Itens que este documento não cobre
 
