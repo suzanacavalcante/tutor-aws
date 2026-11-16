@@ -18,7 +18,7 @@ A notação segue o Domain Storytelling ensinado na FIAP (linguagem pictográfic
 
 Regras do método respeitadas:
 
-- **Sem condicionais e sem retornos no mesmo fluxo.** Cada variação vira uma história própria (por isso há histórias 4 e 5, variações das histórias 2 e 3).
+- **Sem condicionais.** Cada variação vira uma história própria (por isso há histórias 4 e 5, variações das histórias 2 e 3).
 - **Um ator por função.** "Aluno" e não o nome de uma pessoa.
 - **Escopo "nível do mar".** As histórias contam o objetivo do aluno; detalhes técnicos (transações, schemas, filas) ficam nos LLDs.
 
@@ -27,14 +27,15 @@ Limitações assumidas (ver [PD-01](duvidas-em-aberto.md#2-premissas-assumidas-n
 - As histórias são **derivadas** da especificação do produto, dos requisitos e das issues, **não** de uma oficina com especialistas do domínio. Devem ser validadas pelo responsável do projeto, que faz o papel de especialista.
 - São histórias **"to be"** (como o sistema deve funcionar); não existe um "as is" porque o produto ainda não existe.
 - Os atores que são sistemas aparecem porque a divisão de responsabilidades entre o Tutor e a Study API é o ponto central do domínio. A **tool MCP** que liga os dois (contexto de Integração, candidato) é citada na coluna "Referências" e não como ator, para manter o nível de abstração das histórias.
+- **Retornos mantidos de propósito (adaptação ao método).** A FIAP recomenda evitar retornos (loopbacks) no mesmo fluxo. Aqui os passos "devolve" e "entrega" (história 1, passo 4; história 2, passos 4 e 11; história 3, passos 5 e 13; história 4, passo 6; história 5, passo 4; história 6, passo 6) foram mantidos apenas onde a Study API entrega ao Tutor um objeto de trabalho novo (perfil, questão pública, simulado público, resultado, erro de conflito, progresso), porque o que cruza essa fronteira é o ponto central da regra de ouro. Não há retorno de simples confirmação.
 
 ## 2. Atores
 
 | Ator | Natureza | Papel nas histórias | Nome técnico |
 |---|---|---|---|
 | **Aluno** | Pessoa | Quer passar no CLF-C02: estuda, responde, faz simulados, acompanha o progresso. | `User` |
-| **Tutor** | Sistema (agente de IA, LLM) | Conversa em pt-BR, apresenta a questão exatamente como veio, explica depois da correção, usa a memória para sugerir o que estudar. **Nunca** escolhe questão, corrige nem calcula nota. | agent-api (LangGraph + LLM) |
-| **Study API** | Sistema (regras de negócio) | Fonte única da verdade: cadastra o aluno, escolhe as questões, corrige de forma determinística, agenda revisões, compõe e corrige simulados, calcula nota e progresso, grava o histórico. | study-api |
+| **Tutor** | Sistema (agente de IA, LLM) | Conversa em pt-BR, apresenta a questão exatamente como veio, explica depois da correção, usa a memória longa para sugerir o que estudar. **Nunca** escolhe questão, corrige nem calcula nota. | agent-api (LangGraph + LLM) |
+| **Study API** | Sistema (regras de negócio) | Fonte única da verdade: cadastra o aluno, escolhe as questões, corrige de forma determinística, agenda revisões, compõe e corrige simulados, calcula nota e progresso, grava o histórico de estudo. | study-api |
 | **Memória longa** | Sistema (Mem0 + pgvector) | Guarda fatos duráveis do aluno entre conversas ("confundo S3 com EBS"). Melhor esforço (RNF-08). | `LongMemory` (port) |
 | **Painel de progresso** | Sistema (interface) | Exibe o progresso ao lado do chat (RF-20). | frontend |
 
@@ -44,9 +45,9 @@ Contextos candidatos para esses atores (Estudo, Conversa, Integração, Apresent
 
 | # | História | Tipo | Requisitos |
 |---|---|---|---|
-| 1 | [O aluno se cadastra e define a data da prova](#história-1-o-aluno-se-cadastra-e-define-a-data-da-prova) | Principal (issue #3) | RF-01, RF-02, RF-18 |
+| 1 | [O aluno se cadastra e define a data da prova](#história-1-o-aluno-se-cadastra-e-define-a-data-da-prova) | Principal (issue #3) | RF-01, RF-18 |
 | 2 | [O aluno responde uma questão e é corrigido](#história-2-o-aluno-responde-uma-questão-e-é-corrigido) | Principal (issue #3) | RF-04 a RF-08, RN-07, RN-09 |
-| 3 | [O aluno faz um simulado e vê a nota por domínio](#história-3-o-aluno-faz-um-simulado-e-vê-a-nota-por-domínio) | Principal (issue #3) | RF-09, RF-10, RN-03 a RN-06, RC-03 |
+| 3 | [O aluno faz um simulado e vê a nota por domínio](#história-3-o-aluno-faz-um-simulado-e-vê-a-nota-por-domínio) | Principal (issue #3) | RF-09, RF-10, RN-03 a RN-05, RC-03 |
 | 4 | [O aluno erra uma questão e a revisão é agendada](#história-4-o-aluno-erra-uma-questão-e-a-revisão-é-agendada) | Variação da 2 | RF-07, RF-08, RN-02 |
 | 5 | [O aluno tenta submeter de novo um simulado finalizado](#história-5-o-aluno-tenta-submeter-de-novo-um-simulado-finalizado) | Variação da 3 | RF-10, RN-06, RNF-06 |
 | 6 | [O aluno acompanha o progresso e a prontidão](#história-6-o-aluno-acompanha-o-progresso-e-a-prontidão) | Complementar | RF-11, RF-12, RF-20 |
@@ -104,12 +105,12 @@ flowchart LR
 
     A -- "1. pede uma questão de segurança (mensagem)" --> T
     T -- "2. solicita questões (domínio do exame, quantidade)" --> S
-    S -- "3. escolhe a questão (prioriza revisões vencidas e domínio mais fraco)" --> S
+    S -- "3. escolhe a questão (prioriza revisões vencidas e domínio mais fraco)" --> QSEL(["Questão escolhida"])
     S -- "4. entrega (questão pública, sem gabarito)" --> T
     T -- "5. apresenta a questão exatamente como veio (mensagem)" --> A
     A -- "6. responde (alternativas marcadas)" --> T
     T -- "7. submete a resposta (questão, alternativas)" --> S
-    S -- "8. corrige (regra determinística)" --> S
+    S -- "8. corrige (regra determinística)" --> COR(["Resposta corrigida"])
     S -- "9. grava" --> TE
     S -- "10. atualiza e agenda a próxima revisão" --> ER
     S -- "11. devolve (resultado: acerto, gabarito, explicação, motivo das erradas, fonte)" --> T
@@ -120,13 +121,13 @@ flowchart LR
 |---|---|---|---|---|---|
 | 1 | Aluno | pede | mensagem com o pedido ("me dá uma questão de segurança") | Tutor | RF-15 |
 | 2 | Tutor | solicita questões | pedido de questões (`n`, domínio e tópico opcionais) | Study API | tool `next_questions` → `POST /users/{id}/questions/next` (RF-04) |
-| 3 | Study API | escolhe | questão (`Question`) | (própria Study API) | `pick_next_questions` (RF-05, RN-07): revisões vencidas, depois domínio de menor acerto, nunca a recém-respondida |
+| 3 | Study API | escolhe | questão (`Question`) | questão escolhida | `pick_next_questions` (RF-05, RN-07): revisões vencidas, depois domínio de menor acerto, nunca a recém-respondida |
 | 4 | Study API | entrega | **questão pública** (sem `correct_keys`, `explanation`, `why_wrong`) | Tutor | RF-04, RN-09, RNF-01 |
 | 5 | Tutor | apresenta | questão, sem reescrever enunciado nem alternativas | Aluno | RF-16, RNF-02 |
 | 6 | Aluno | responde | alternativas marcadas (`selected`) | Tutor | RF-15 |
 | 7 | Tutor | submete | resposta (`question_id`, `selected`) | Study API | tool `submit_answer` → `POST /users/{id}/answers` (RF-06) |
-| 8 | Study API | corrige | resposta | (própria Study API) | `grade` (RF-06, RN-04, RC-04): o LLM não participa |
-| 9 | Study API | grava | tentativa (`Attempt`) | histórico do aluno | RF-07 |
+| 8 | Study API | corrige | resposta | resposta corrigida | `grade` (RF-06, RN-04, RC-04): o LLM não participa |
+| 9 | Study API | grava | tentativa (`Attempt`) | histórico de estudo do aluno | RF-07 |
 | 10 | Study API | atualiza e agenda | estado de revisão (`ReviewState`): caixa e `due_at` | (grava) | `update_leitner`, `next_due` (RF-08, RN-02); evento `RevisaoAgendada` |
 | 11 | Study API | devolve | **resultado da resposta** (`correct`, `correct_keys`, `explanation`, `why_wrong`, `source_ref`) | Tutor | RF-07, RN-09 |
 | 12 | Tutor | explica | mensagem com explicação e fonte | Aluno | RF-16: linguagem simples, relaciona com o serviço, cita `source_ref` |
@@ -155,16 +156,16 @@ flowchart LR
 
     A -- "1. pede um simulado (mensagem)" --> T
     T -- "2. solicita o simulado (aluno)" --> S
-    S -- "3. distribui as questões pelos pesos dos domínios" --> S
+    S -- "3. distribui as questões pelos pesos dos domínios" --> CMP(["Composição por domínio"])
     S -- "4. cria" --> SIM
     S -- "5. entrega (simulado público, sem gabarito)" --> T
     T -- "6. apresenta as questões (mensagens)" --> A
     A -- "7. responde as questões (respostas)" --> T
     T -- "8. submete as respostas (simulado, respostas)" --> S
-    S -- "9. corrige tudo (regra determinística)" --> S
+    S -- "9. corrige tudo (regra determinística)" --> RES(["Respostas corrigidas"])
     S -- "10. grava e atualiza" --> TE
     S -- "10. grava e atualiza" --> ER
-    S -- "11. calcula a nota por domínio e a nota estimada" --> S
+    S -- "11. calcula a nota por domínio e a nota estimada" --> NOTA(["Resultado do simulado"])
     S -- "12. finaliza" --> SIM
     S -- "13. devolve (resultado do simulado com aviso de estimativa)" --> T
     T -- "14. apresenta a nota por domínio e reforça que é estimativa (mensagem)" --> A
@@ -174,18 +175,18 @@ flowchart LR
 |---|---|---|---|---|---|
 | 1 | Aluno | pede | mensagem ("quero fazer um simulado") | Tutor | RF-15 |
 | 2 | Tutor | solicita | pedido de simulado | Study API | tool `start_mock_exam` → `POST /users/{id}/mock-exams` (RF-09) |
-| 3 | Study API | distribui | quantidade de questões por domínio do exame | (própria Study API) | `mock_exam_composition`: maior resto, soma exata (RF-09, RN-05) |
+| 3 | Study API | distribui | quantidade de questões por domínio do exame | composição por domínio | `mock_exam_composition`: maior resto, soma exata (RF-09, RN-05) |
 | 4 | Study API | cria | simulado (`MockExam`), ainda sem `finished_at` | (grava) | RF-09; evento `SimuladoIniciado` |
 | 5 | Study API | entrega | **simulado público** (questões sem `correct_keys`, `explanation`, `why_wrong`) | Tutor | RF-09, RNF-01 |
 | 6 | Tutor | apresenta | questões do simulado, como vieram | Aluno | RF-16 |
 | 7 | Aluno | responde | alternativas marcadas para cada questão | Tutor | RF-15 |
 | 8 | Tutor | submete | respostas do simulado (`{question_id: selected}`) | Study API | tool `submit_mock_exam` → `POST /mock-exams/{id}/submit` (RF-10) |
-| 9 | Study API | corrige | respostas, uma a uma | (própria Study API) | `grade` (RF-06, RN-04) |
-| 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
-| 11 | Study API | calcula | percentual de acerto, nota por domínio e nota estimada (100 a 1000) | (própria Study API) | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| 9 | Study API | corrige | respostas, uma a uma | respostas corrigidas | `grade` (RF-06, RN-04) |
+| 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico de estudo do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
+| 11 | Study API | calcula | percentual de acerto, nota por domínio e nota estimada (100 a 1000) | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | 12 | Study API | finaliza | simulado (`finished_at` preenchido) | (grava) | RF-10; evento `SimuladoFinalizado` |
 | 13 | Study API | devolve | **resultado do simulado**, sempre com aviso de que a nota é estimativa | Tutor | RF-10, RC-03 |
-| 14 | Tutor | apresenta | mensagem com nota por domínio e aviso | Aluno | RF-16, RC-03; pode usar a memória para sugerir o que estudar |
+| 14 | Tutor | apresenta | mensagem com nota por domínio e aviso | Aluno | RF-16, RC-03; pode usar a memória longa para sugerir o que estudar |
 
 Papel do agente vs. Study API: o Tutor não compõe o simulado, não corrige e **não calcula nenhuma nota**; só apresenta o que a API devolveu. A distribuição proporcional (3), a correção (9) e a nota (11) são determinísticas e testáveis sem LLM.
 
@@ -208,7 +209,7 @@ flowchart LR
 
     A -- "1. responde com alternativa errada" --> T
     T -- "2. submete a resposta" --> S
-    S -- "3. corrige: resposta incorreta" --> S
+    S -- "3. corrige: resposta incorreta" --> COR(["Resposta incorreta"])
     S -- "4. grava" --> TE
     S -- "5. volta a questão para a caixa 1 e agenda a revisão" --> ER
     S -- "6. devolve (resultado: gabarito, explicação, motivo de cada alternativa errada)" --> T
@@ -220,8 +221,8 @@ flowchart LR
 |---|---|---|---|---|---|
 | 1 | Aluno | responde | alternativas marcadas, não coincidem com o gabarito | Tutor | RF-15 |
 | 2 | Tutor | submete | resposta | Study API | tool `submit_answer` (RF-06) |
-| 3 | Study API | corrige | resposta | (própria Study API) | `grade`: `correct = false` (RF-06) |
-| 4 | Study API | grava | tentativa com `correct = false` | histórico do aluno | RF-07 |
+| 3 | Study API | corrige | resposta | resposta incorreta | `grade`: `correct = false` (RF-06) |
+| 4 | Study API | grava | tentativa com `correct = false` | histórico de estudo do aluno | RF-07 |
 | 5 | Study API | volta e agenda | estado de revisão: **caixa 1** e `due_at = agora + intervalo da caixa 1` | (grava) | `update_leitner`, `next_due` (RF-08, RN-02); `RevisaoAgendada` |
 | 6 | Study API | devolve | resultado da resposta | Tutor | RF-07 |
 | 7 | Tutor | explica | por que a alternativa marcada está errada, usando `why_wrong` | Aluno | RF-16 |
@@ -253,7 +254,7 @@ flowchart LR
 |---|---|---|---|---|---|
 | 1 | Aluno | pede | mensagem pedindo o reenvio | Tutor | RF-15 |
 | 2 | Tutor | submete | respostas do simulado | Study API | tool `submit_mock_exam` → `POST /mock-exams/{id}/submit` |
-| 3 | Study API | reconhece | simulado com `finished_at` preenchido | (própria Study API) | RF-10, RN-06 |
+| 3 | Study API | reconhece | simulado com `finished_at` preenchido | simulado finalizado | RF-10, RN-06 |
 | 4 | Study API | recusa e devolve | erro de conflito (**409**), sem gravar nada | Tutor | RF-10, RF-13, RNF-06, QA-11: nenhum `Attempt` novo |
 | 5 | Tutor | informa | mensagem em pt-BR explicando o conflito, sem inventar nota | Aluno | RF-14, RF-16: erro vira texto legível |
 
@@ -290,11 +291,11 @@ flowchart LR
 | 1 | Aluno | pergunta | mensagem | Tutor | RF-15 |
 | 2 | Tutor | recupera | fatos do aluno (erros recorrentes, data da prova) | Memória longa | RF-18 (nó `recall`) |
 | 3 | Tutor | consulta | pedido de progresso | Study API | tool `get_progress` → `GET /users/{id}/progress` (RF-11) |
-| 4 | Study API | apura | progresso: percentual de acerto por domínio e tópico, pontos fracos, revisões vencidas, dias até a prova | (própria Study API) | RF-11; domínios sem tentativas aparecem com 0 respondidas |
-| 5 | Study API | classifica | prontidão (`inicial`, `em_progresso` ou `quase_pronto`) | (própria Study API) | `readiness` (RF-12) |
+| 4 | Study API | apura | progresso: percentual de acerto por domínio e tópico, pontos fracos, revisões vencidas, dias até a prova | progresso | RF-11; domínios sem tentativas aparecem com 0 respondidas |
+| 5 | Study API | classifica | prontidão (`inicial`, `em_progresso` ou `quase_pronto`) | progresso | `readiness` (RF-12) |
 | 6 | Study API | devolve | progresso com prontidão | Tutor | RF-11, RF-12 |
-| 7 | Tutor | resume e sugere | mensagem com leitura do progresso e sugestão de estudo | Aluno | RF-16 (usa memória para sugerir o que estudar) |
-| 8 | Painel de progresso | consulta | progresso do aluno | Study API (via agent-api) | `GET /progress/{user_id}` da agent-api (RF-20); em paralelo, após cada resposta do agente |
+| 7 | Tutor | resume e sugere | mensagem com leitura do progresso e sugestão de estudo | Aluno | RF-16 (usa a memória longa para sugerir o que estudar) |
+| 8 | Painel de progresso | consulta | progresso do aluno | Study API (via agent-api) | `GET /progress/{user_id}` da agent-api (RF-20); ocorre depois do passo 7, a cada resposta do agente |
 | 9 | Painel de progresso | exibe | barras por domínio, contagem regressiva, questões respondidas, fila de revisão e prontidão | Aluno | RF-20, RNF-07 |
 
 Papel do agente vs. Study API: o Tutor **não calcula percentuais nem classifica a prontidão**; apenas comenta o que a API devolveu. Os passos 8 e 9 mostram o consumidor do evento `ProgressoAtualizado` (ver [event-storming.md](event-storming.md)); o painel e o Tutor leem a mesma fonte (Study API), o que evita números divergentes.
@@ -314,7 +315,7 @@ Síntese do que as seis histórias mostram. A coluna "Quem decide" é o que a re
 | Compor o simulado pelos pesos | Study API (`mock_exam_composition`) | RF-09, RN-05 |
 | Calcular nota por domínio e nota estimada | Study API (`score_exam`) | RF-10, RN-03, RC-03 |
 | Apurar progresso e prontidão | Study API (`readiness`, `GET progress`) | RF-11, RF-12 |
-| Gravar o histórico (tentativas, simulados) | Study API | RF-07, RNF-06 |
+| Gravar o histórico de estudo (tentativas, simulados) | Study API | RF-07, RNF-06 |
 | Conversar em pt-BR, explicar depois da correção, relacionar com o serviço e citar a fonte | Tutor | RF-16, RNF-25 |
 | Lembrar fatos do aluno e sugerir o que estudar | Tutor + Memória longa | RF-17, RF-18 |
 | Revelar ou insinuar o gabarito antes da resposta | **Ninguém**: o dado não chega ao Tutor | RN-09, RNF-01 |
@@ -325,9 +326,9 @@ Síntese do que as seis histórias mostram. A coluna "Quem decide" é o que a re
 
 | História | Eventos de domínio ([event-storming.md](event-storming.md)) | Agregados ([agregados-e-invariantes.md](agregados-e-invariantes.md)) |
 |---|---|---|
-| 1 | `AlunoCadastrado`, `FatoMemorizado` | Aluno, Memória do aluno |
+| 1 | `AlunoCadastrado`, `FatoMemorizado` | Aluno, Memória longa do aluno |
 | 2 | `QuestaoApresentada`, `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `ProgressoAtualizado` | Questão, Tentativa, Estado de revisão |
 | 3 | `SimuladoIniciado`, `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `SimuladoFinalizado`, `ProgressoAtualizado` | Simulado, Tentativa, Estado de revisão |
-| 4 | `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `FatoMemorizado` | Tentativa, Estado de revisão, Memória do aluno |
+| 4 | `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `FatoMemorizado` | Tentativa, Estado de revisão, Memória longa do aluno |
 | 5 | (nenhum: a recusa não gera evento) | Simulado |
 | 6 | `FatosRecuperados`, `ProgressoAtualizado` (consumo) | (modelo de leitura: Progresso) |
