@@ -2,7 +2,7 @@
 
 Propósito: um vocabulário único entre documentação, código, banco, API e prompts do agente. Cada termo tem **definição**, o **nome equivalente em inglês no código** (entidades, campos, funções e contratos da especificação do produto e dos requisitos) e os **sinônimos proibidos**, para que o mesmo conceito não ganhe dois nomes. Responde à issue #3 (F0.5-03) e é a referência de nomes da issue F1-03 (#13), cujo critério é "nomes e termos seguem o glossário".
 
-Fontes dos nomes em inglês: a especificação do produto e as issues da Fase 1 (F1-01 a F1-15, #11 a #25), consolidadas em [../requisitos.md](../requisitos.md) e no [ROADMAP](../../ROADMAP.md). Quando um conceito **não tem nome fixado** nessas fontes, a coluna "Código" diz "a definir" e aponta a issue que decide; nenhum nome foi inventado aqui.
+Fontes dos nomes em inglês: a especificação do produto e as issues da Fase 1 (F1-01 a F1-15, #11 a #25), consolidadas em [../requisitos.md](../requisitos.md) e no [ROADMAP](../../ROADMAP.md). Quando um conceito **não tem nome fixado** nessas fontes, a coluna "Código" traz uma **proposta** rotulada e aponta a issue que confirma.
 
 Como ler:
 
@@ -60,13 +60,14 @@ Como ler:
 |---|---|---|---|
 | **Resposta** (do aluno) | As alternativas que o aluno marca ao responder uma questão. Sem qualificação, "resposta" é isto; para o texto do tutor use "mensagem do tutor" ([termos ambíguos](#8-termos-ambíguos)). | `selected` (lista de chaves; em `AnswerRequest`) | palpite, escolha, seleção solta, "reply" do tutor |
 | **Correção** | Ato de avaliar a resposta contra o gabarito, de forma exata e determinística, **fora do LLM** (RC-04). | `grade(question, selected)` | avaliação (reservado ao eval), julgamento, checagem pelo modelo |
-| **Tentativa** | Registro imutável de uma resposta do aluno a uma questão, com o resultado da correção, o momento e, se vier de simulado, o simulado. É o histórico de estudo. | `Attempt` (`user_id`, `question_id`, `selected`, `correct`, `answered_at`, `mock_exam_id?`) | resposta (histórica), submissão (é do simulado), registro, histórico (sozinho) |
+| **Tentativa** | Registro de uma resposta do aluno a uma questão, com o resultado da correção, o momento e, se vier de simulado, o simulado; **premissa (PD-05): só se acrescenta, nunca se altera**. É o histórico de estudo. | `Attempt` (`user_id`, `question_id`, `selected`, `correct`, `answered_at`, `mock_exam_id?`) | resposta (histórica), submissão (é do simulado), registro, histórico (sozinho) |
 | **Caixa de Leitner** | Faixa (de 1 ao teto, 5 por proposta da issue #16) em que uma questão está no sistema de revisão espaçada: acertar sobe uma caixa; errar volta à **caixa 1**. Cada caixa tem um intervalo até a próxima revisão. | `box` (check 1..5); `update_leitner` | nível, estágio, fase (do projeto), "bucket", pilha |
 | **Estado de revisão** | Situação de uma questão para um aluno no sistema de Leitner: a caixa e a próxima revisão. Único por (aluno, questão). | `ReviewState` (`user_id`, `question_id`, `box`, `due_at`) | agendamento, cartão, "card" |
 | **Próxima revisão** | Momento em que a questão deve voltar: agora mais o intervalo da caixa. O evento `RevisaoAgendada` registra o agendamento. | `due_at`; `next_due(box, now)` | prazo, data de vencimento (em prosa; `due_at` no código) |
 | **Revisão vencida** | Questão cuja próxima revisão já passou (`due_at <= agora`). É **estado derivado do tempo**, não um evento. Tem prioridade na seleção. | `due_at <= now` | revisão atrasada, pendente, "expirada" |
 | **Fila de revisão** | Lista das questões com revisão vencida do aluno, sem gabarito. | `ReviewQueueOut`; `GET /users/{id}/review-queue`; tool `get_review_queue` | lista de pendências, backlog |
-| **Seleção de questões** | Escolha das próximas questões: revisões vencidas primeiro, depois domínio de menor acerto, nunca a recém-respondida, respeitando filtros (RN-07). | `pick_next_questions`; `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | sorteio (há uma `seed` só para desempate), recomendação |
+| **Revisão espaçada** | Técnica de rever a questão em intervalos crescentes; no projeto é implementada pelas caixas de Leitner (RF-08). | `ReviewState`; `update_leitner`; `next_due` | repetição espaçada, flashcard (é a extensão RF-23) |
+| **Seleção de questões** | Escolha das próximas questões: revisões vencidas primeiro, depois domínio de menor acerto, nunca a recém-respondida, respeitando filtros (RN-07). | `pick_next_questions`; `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | sorteio solto (a `seed` injetada torna a seleção determinística: mesma entrada e mesma `seed`, mesma saída; RF-05), recomendação |
 
 ## 4. Simulado e nota
 
@@ -78,9 +79,9 @@ Como ler:
 | **Submissão** (do simulado) | Envio das respostas de um simulado para correção; acontece uma única vez por simulado. | `MockExamSubmit` (`answers`: `{question_id: selected}`); `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | entrega, envio, "finalização" (é o resultado, não o ato) |
 | **Simulado finalizado** | Simulado cuja submissão já foi corrigida (`finished_at` preenchido); é o estado que o evento `SimuladoFinalizado` registra. Não aceita nova submissão (409). | `finished_at` | encerrado, concluído, fechado |
 | **Percentual de acerto** | Acertos dividido pelo total, em %. | `score_pct` | porcentagem de acerto (em campos), taxa de acerto |
-| **Nota por domínio** | Resultado do simulado separado por domínio do exame. O formato exato é pergunta em aberto (D-09). | campo de `MockExamResult` (nome a definir em F1-04, #14) | nota parcial, score por área |
+| **Nota por domínio** | Resultado do simulado separado por domínio do exame. O formato exato é pergunta em aberto (D-09). | `domain_scores` (proposta; formato em aberto: D-09) | nota parcial, score por área |
 | **Nota estimada** | Estimativa (100 a 1000) obtida mapeando linearmente a proporção de acertos para a escala; **não é a nota oficial da AWS**, que usa escala própria (RC-03, RN-03). Sempre acompanhada do aviso de estimativa. | `estimated_scaled_score`; `score_exam(correct, total)` | nota oficial, nota real, pontuação da AWS, "score" solto, previsão de aprovação |
-| **Aviso de estimativa** | Texto obrigatório que acompanha toda nota de simulado dizendo que é estimativa (RC-03). | texto em `MockExamResult` (nome a definir em F1-04, #14) | disclaimer, nota de rodapé |
+| **Aviso de estimativa** | Texto obrigatório que acompanha toda nota de simulado dizendo que é estimativa (RC-03). | `estimate_notice` (proposta; campo de `MockExamResult`, confirmar em F1-04, #14) | disclaimer, nota de rodapé |
 | **Nota de aprovação** | Nota mínima do exame real (referência: 700 de 1000), usada como valor de referência, não como previsão. | `PASSING_SCALED_SCORE` | nota de corte, média |
 | **Escala da nota** | Intervalo da nota estimada (100 a 1000). | `SCALE_MIN`, `SCALE_MAX` | pontuação máxima, teto (a palavra *teto* é da caixa de Leitner) |
 | **Resultado do simulado** | O que a Study API devolve ao corrigir um simulado: percentual de acerto, nota por domínio, nota estimada e aviso. | `MockExamResult` | relatório, boletim |
@@ -91,7 +92,7 @@ Como ler:
 |---|---|---|---|
 | **Progresso** | Visão derivada do histórico de estudo do aluno: percentual de acerto por domínio e tópico, total respondido, dias até a prova, pontos fracos, prontidão e revisões vencidas. Não é uma entidade persistida (PD-04). | `ProgressOut`; `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | desempenho, estatísticas, dashboard (é o *painel*), "evolução" |
 | **Acerto** | Resposta correta. Se o percentual de acerto considera a última tentativa por questão ou todas é pergunta em aberto (D-05; a issue #22 pede a definição). | `correct` (em `Attempt`) | sucesso, "ponto" (de nota) |
-| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de um limiar, com mínimo de amostras. Limiar e amostra: a definir (F1-12, #22; D-06). | a definir em F1-04 (#14) / F1-12 (#22) | lacuna, fraqueza, deficiência, "tópico ruim" |
+| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de um limiar, com mínimo de amostras. Limiar e amostra: a definir (F1-12, #22; D-06). | `weak_spots` (proposta de nome; confirmar em F1-04, #14, e F1-12, #22; limiar e amostra: D-06) | lacuna, fraqueza, deficiência, "tópico ruim" |
 | **Prontidão** | Classificação do estado de preparo do aluno em `inicial`, `em_progresso` ou `quase_pronto`, por uma regra pura (acerto geral, cobertura mínima por domínio, dias até a prova). Não é previsão de aprovação. | `readiness(progress, days_to_exam)` | preparo, maturidade, chance de aprovação, probabilidade de passar |
 
 ## 6. Conversa, agente e memória
@@ -101,18 +102,21 @@ Como ler:
 | **Tutor** | O agente de IA (LLM) que conversa com o aluno em pt-BR. Conversa, apresenta, explica e sugere; **nunca** escolhe questão, corrige nem calcula nota (regra de ouro). | agent-api; grafo LangGraph de 3 nós (`recall`, `agent`, `remember`) | bot, chatbot, assistente, IA (sozinho), professor |
 | **Conversa** | Troca de mensagens entre aluno e tutor, identificada por `thread_id`. | `thread_id`; `POST /chat` | chat (é a *interface*), thread (na fala de domínio), diálogo |
 | **Mensagem** | Texto enviado pelo aluno ou pelo tutor numa conversa. A mensagem do aluno é validada (não vazia, tamanho máximo). A do tutor volta em `reply`. | `message` (aluno); `reply` (tutor) | prompt (é a instrução do sistema), input |
-| **Sessão de estudo** | Conceito narrativo: uma sequência de interações do aluno numa conversa. **Não** é entidade da Study API (PD-01); no Langfuse, `session_id = thread_id`. | sem entidade; `session_id` (Langfuse) | sessão (sem qualificar), "aula" |
+| **Sessão de estudo** | Conceito narrativo: uma sequência de interações do aluno numa conversa. **Não** é entidade da Study API (interpretação deste glossário: o ROADMAP pede "uma sessão de estudo" no storytelling, e nenhum requisito define a sessão como entidade); no Langfuse, `session_id = thread_id`. | sem entidade; `session_id` (Langfuse) | sessão (sem qualificar), "aula" |
 | **Tool** (ferramenta MCP) | Operação que o Tutor chama, exposta pelo mcp-server, para agir na Study API. Cada decisão do domínio passa por uma tool. | as 9 tools: `create_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress` | função, plugin, comando (é termo de Event Storming), ação |
 | **Tools usadas** | Lista das tools realmente executadas num turno (derivada das `ToolMessage`), devolvida ao frontend para exibir badges. | `tools_used` | tool calls (chamadas emitidas pelo modelo, que podem nem chegar a executar) |
 | **Memória curta** | Histórico recente da **conversa**, guardado por `thread_id`, limitado a uma janela de N mensagens e a um TTL. Vive no Redis. | `ShortMemory` (port); `thread_id`; `SHORT_MEMORY_WINDOW`; `SHORT_MEMORY_TTL`; `GET /history/{thread_id}` | contexto (sozinho), cache, histórico (sozinho: ver [termos ambíguos](#8-termos-ambíguos)) |
 | **Memória longa** | Conjunto de **fatos duráveis do aluno** que sobrevivem entre conversas; melhor esforço (RNF-08); escopo por `user_id`; nunca grava gabarito nem conteúdo de questão. | `LongMemory` (port); Mem0 + pgvector | memória (sozinha), RAG (é outra coisa: RF-22), perfil |
 | **Fato do aluno** | Informação durável extraída da conversa ("confundo S3 com EBS", "minha prova é dia 20") e guardada na memória longa. | "fact" (Mem0): sem entidade própria no domínio | preferência, anotação, lembrete |
+| **Chat** | Interface de conversa do frontend (campo de `user_id`, mensagens, indicador de "digitando", badges das tools usadas). Não é a conversa em si (ver **Conversa**). | frontend (porta 3000); rota de proxy `api/chat` | conversa (é o conteúdo), janela |
+| **Painel de progresso** | Parte do frontend, ao lado do chat, que exibe o progresso do aluno (barras de percentual de acerto por domínio do exame, contagem regressiva até a prova, questões respondidas, fila de revisão e prontidão) e se atualiza após cada resposta do tutor (RF-20). | frontend; rota de proxy `api/progress` | dashboard, relatório |
 
 ## 7. Arquitetura, avaliação e extensões
 
 | Termo | Definição | Código (EN) | Sinônimos proibidos |
 |---|---|---|---|
-| **Study API** | Serviço que detém as regras de estudo e é a **fonte única da verdade**: questões, correção, Leitner, simulados, progresso, histórico. Contexto candidato "Estudo" (a confirmar na #4). | study-api (porta 8001) | backend, serviço de estudo, API de questões |
+| **Study API** | Serviço que detém as regras de estudo e é a **fonte única da verdade**: questões, correção, Leitner, simulados, progresso, histórico de estudo. Contexto candidato "Estudo" (a confirmar na #4). | study-api (porta 8001) | backend, serviço de estudo, API de questões |
+| **mcp-server** | Serviço que expõe as 9 tools ao Tutor e traduz entre o modelo da conversa e o da Study API (porta 8002). Contexto candidato "Integração" (a confirmar na #4). | mcp-server (FastMCP, streamable-http) | gateway, proxy |
 | **Regra de ouro** | O LLM nunca inventa questão, gabarito nem nota; só conversa e explica sobre o que a API devolveu. A tool que devolve questões nunca retorna o gabarito. | RC-04, RNF-01, RNF-02 | "guardrail" (é um recurso, não o princípio) |
 | **Contextos candidatos** | Nomes antecipados para as fronteiras: **Estudo** (study-api), **Conversa** (agent-api), **Integração** (mcp-server, camada anticorrupção) e **Apresentação** (frontend). Os três primeiros constam do ROADMAP; o quarto, da issue #4. Todos a confirmar na #4. | study-api, agent-api, mcp-server, frontend | módulo, camada (quando for contexto) |
 | **Cenário** (do eval) | Roteiro de conversa com turnos usado para avaliar o tutor automaticamente; descrito em JSON e em Gherkin. | `eval/dataset.json`; `eval/features/*.feature` | teste (é o termo da suíte unitária), caso |
@@ -163,6 +167,13 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | `GET /progress/{user_id}` | progresso repassado da Study API | Progresso |
 | `GET /health` | inclui `tools_loaded` | (técnico) |
 
+### Frontend (porta 3000)
+
+| Rota de proxy | Contrato | Termos |
+|---|---|---|
+| `api/chat` | repassa `POST /chat` da agent-api; o navegador só alcança o backend por aqui (RNF-07) | Chat, Conversa, Mensagem |
+| `api/progress` | repassa `GET /progress/{user_id}` da agent-api | Painel de progresso, Progresso |
+
 ### Funções puras de regras (`rules.py`)
 
 | Função | Termos |
@@ -181,3 +192,4 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | `QUESTION_LANG`, `TUTOR_LANG` | Questão (idioma em inglês) e Tutor (conversa em pt-BR) |
 | `SHORT_MEMORY_WINDOW`, `SHORT_MEMORY_TTL` | Memória curta |
 | `AGENT_MAX_ITERATIONS`, `MAX_MESSAGE_CHARS` | Tutor, Mensagem |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_API_KEY` | Tutor (modelo e chave do LLM; a chave nunca vai para o código: RNF-03) |
