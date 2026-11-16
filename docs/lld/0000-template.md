@@ -8,6 +8,7 @@ preencha as seções, substitua os diagramas e linhas de exemplo e apague os com
 - **Status:** rascunho <!-- rascunho | aprovado -->
 - **Data:** AAAA-MM-DD
 - **Bounded context:** <!-- ex.: Estudo, Conversa, Integração (ver ../dominio/) -->
+- **Requisitos atendidos:** <!-- ex.: RF-01, RF-02, RNF-03 (ver ../requisitos.md) -->
 
 ## 1. Responsabilidade do serviço
 
