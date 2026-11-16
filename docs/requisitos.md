@@ -1,13 +1,13 @@
 # Requisitos
 
-Propósito: reunir os requisitos funcionais e não funcionais do Tutor AWS, com IDs estáveis (RF-NN, RNF-NN, QA-NN, RC-NN, RN-NN) para a rastreabilidade no [DAS](das.md). Este documento é a entrada da Fase 0.5 ([ROADMAP](../ROADMAP.md)) e responde à issue #2.
+Propósito: reunir os requisitos funcionais e não funcionais do Tutor AWS, com IDs estáveis (RF-NN, RNF-NN, QA-NN, RC-NN, RN-NN; P-NN, Q-NN e T-NN são rótulos de apoio) para a rastreabilidade no [DAS](das.md). Este documento é a entrada da Fase 0.5 ([ROADMAP](../ROADMAP.md)) e responde à issue #2.
 
 Convenções deste documento:
 
 - **Fase/issue**: fase do [ROADMAP](../ROADMAP.md) e issue do GitHub que implementa o requisito (ex.: F1-05 = issue #15). A tabela de [mapeamento de issues](#8-mapeamento-de-ids-de-issues) está na seção 8.
 - **Prioridade (MoSCoW)**: Must (sem isso o MVP não existe), Should (importante, mas o MVP funciona sem), Could (extensão opcional), Won't (fora do escopo desta versão).
 - **Premissa**: valor ou decisão assumida por quem escreveu este documento, que **não vem** da especificação do produto, do ROADMAP nem das issues. Vem rotulada como **premissa** e deve ser validada pelo responsável. As premissas estão consolidadas na [seção 9](#9-premissas-e-perguntas-em-aberto).
-- **ADR/teste**: "a definir" enquanto o artefato não existe. A matriz completa (requisito → ADR → componente → teste) é montada no [DAS](das.md) (issue #10), não aqui; o critério "aparecem no DAS" da issue #2 fica delegado à #10 (ver [seção 7](#7-rastreabilidade)).
+- **ADR e teste**: as tabelas deste documento não têm coluna para eles; o vínculo requisito → ADR → teste é "a definir" para todos até existirem os artefatos e é montado no [DAS](das.md) (issue #10), não aqui; o critério "aparecem no DAS" da issue #2 fica delegado à #10 (ver [seção 7](#7-rastreabilidade)).
 
 ## 1. Visão e escopo
 
@@ -78,7 +78,7 @@ Só entram depois de todo o MVP funcionar ([ROADMAP](../ROADMAP.md), "Extensões
 
 ## 3. Requisitos não funcionais
 
-Cada RNF tem uma métrica ou um cenário verificável. **Os valores numéricos marcados como (premissa) não vêm da especificação, do ROADMAP nem das issues**: são propostas para o responsável validar e ajustar. Os valores que vêm das issues estão marcados como (issue #N). A coluna "Cenário" aponta para o cenário detalhado da [seção 4](#4-cenários-de-qualidade).
+Cada RNF tem uma métrica ou um cenário verificável. **Os valores numéricos marcados como (premissa) não vêm da especificação, do ROADMAP nem das issues**: são propostas para o responsável validar e ajustar. Os valores que vêm das issues estão marcados como (issue #N). A coluna "Cenário" aponta para o cenário detalhado da [seção 4](#4-cenários-de-qualidade). Os IDs dos RNF são estáveis e não seguem a ordem de leitura (RNF-26 está na seção 3.2; RNF-27 a RNF-29, na 3.9).
 
 ### 3.1 Segurança e integridade
 
@@ -235,9 +235,9 @@ Os trade-offs T-01 a T-08 são a leitura deste documento a partir da especifica�
 
 ## 7. Rastreabilidade
 
-A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. A coluna "ADR/teste" é **"a definir" para todos os requisitos** até existirem os artefatos (ADRs na issue #7; testes a partir da Fase 1).
+A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. O vínculo com ADR e teste não aparece nas tabelas: é **"a definir" para todos os requisitos** até existirem os artefatos (ADRs na issue #7; testes a partir da Fase 1).
 
-**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-27 e RNF-01 a RNF-29, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de a responsável aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é dela.
+**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-27 e RNF-01 a RNF-29, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de o responsável aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é do responsável.
 
 ## 8. Mapeamento de IDs de issues
 
