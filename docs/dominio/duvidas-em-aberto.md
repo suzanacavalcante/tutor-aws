@@ -1,0 +1,85 @@
+# Dúvidas de domínio em aberto e premissas
+
+Propósito: registrar o que o trabalho de descoberta do domínio (Domain Storytelling, Event Storming e glossário) **não conseguiu fechar** e alimentar o refinamento das issues seguintes. Responde ao item "registrar dúvidas de domínio em aberto" da issue #3 (F0.5-03).
+
+Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em aberto tem quem decide e qual issue ou requisito ela afeta; as respostas devem ser levadas ao responsável do projeto (ou ao tech lead, quando for escolha técnica) e registradas no requisito, ADR ou LLD correspondente. IDs: `D-NN` (pergunta em aberto) e `PD-NN` (premissa) são rótulos de apoio **deste diretório**; não substituem os `Q-NN` e `P-NN` de [../requisitos.md](../requisitos.md), que continuam valendo.
+
+## 1. Perguntas em aberto
+
+| ID | Pergunta em aberto | Por que importa | Quem decide | Impacta |
+|---|---|---|---|---|
+| D-01 | O `POST /chat` exige `user_id` e o frontend tem um campo de `user_id`, mas o critério do projeto é "cadastro via conversa", e é a tool `create_user` que devolve o id. Como o aluno obtém o `user_id` **antes** de se cadastrar, e como o id devolvido chega de volta ao campo do chat e ao painel? Observação: o `user_id` das chamadas às tools vem do sistema (RNF-05). | Sem resposta, o fluxo de cadastro por conversa (história 1) não fecha de ponta a ponta. | Responsável, ao implementar a agent-api e o frontend | RF-01, RF-15, RF-19, RNF-05, RC-07; F3-05 (#33), F3-06 (#34), F5-02 (#40) |
+| D-02 | Depois do cadastro, o aluno pode alterar nome, nível ou data da prova? Hoje só existem `POST /users` e `GET /users/{id}`. Uma data da prova **no passado** é aceita no cadastro (o RF-11 trata "prova passada" só na leitura)? Há limite de tamanho do nome? | Define se existe o comando "alterar data da prova" e o evento correspondente, e as validações do schema. | Responsável | RF-01, RF-11, INV-02, INV-03; F1-04 (#14), F1-09 (#19) |
+| D-03 | A Study API não guarda que uma questão foi **apresentada** (EV-05 não deixa estado). Uma questão entregue e não respondida pode ser entregue de novo no pedido seguinte? A regra de não repetição só cobre a recém-**respondida**. | Afeta a experiência (repetir a mesma questão sem querer) e a necessidade de persistir apresentações. | Responsável, ao implementar a seleção | RF-05, RN-07; F1-05 (#15), F1-10 (#20) |
+| D-04 | Na **primeira** resposta a uma questão ainda sem estado de revisão, em que caixa o estado começa? Um acerto na primeira vez entra na revisão (e em qual caixa)? | As regras de Leitner definem as transições, mas não o ponto de partida. | Responsável, ao implementar F1-06 | RF-08, RN-02, INV-23; F1-06 (#16) |
+| D-05 | O percentual de **acerto** do progresso considera a última tentativa por questão ou todas as tentativas? As tentativas feitas em simulado entram no percentual por domínio e na prontidão? | Muda os números do painel e da prontidão; a issue #22 pede que a definição seja documentada. | Responsável, ao implementar F1-12 | RF-11, RF-12; F1-12 (#22) |
+| D-06 | Como se define **ponto fraco**: limiar de acerto, mínimo de amostras, por domínio, por tópico ou ambos? | Alimenta o progresso, a prontidão e as sugestões do tutor. Relaciona-se com Q-09 (limiares de prontidão). | Responsável | RF-11, RF-12, Q-09; F1-12 (#22), F1-07 (#17) |
+| D-07 | O **simulado** tem cronômetro? O `exam_spec` guarda a duração do exame (90 min de referência) e o `MockExam` guarda `started_at`, mas nada diz se o tempo é limite, só informação, ou se um simulado iniciado e nunca submetido expira. Pode haver mais de um simulado em andamento por aluno? Existe cancelar ou abandonar? | Define estados do simulado (em andamento, finalizado, abandonado?) e novas invariantes. | Responsável | RF-09, RF-10; F1-01 (#11), F1-11 (#21) |
+| D-08 | Responder pelo endpoint avulso (`POST /users/{id}/answers`) a uma questão de simulado **ainda não respondida**: é permitido, recusado com 409 ou recusado com 422? O RN-06 diz que a questão de simulado só é respondida pelo fluxo do simulado, mas o RF-10 só fixa o 409 para **repetir** a resposta. | O código HTTP e a regra afetam o teste de F1-10 (INV-17) e o comportamento do tutor. | Responsável, ao implementar F1-10 e F1-11 | RF-10, RN-06; F1-10 (#20), F1-11 (#21) |
+| D-09 | O que é exatamente a **nota por domínio** no resultado do simulado: percentual de acerto por domínio, nota estimada de 100 a 1000 por domínio, ou os dois? O `score_exam(correct, total)` é genérico, e a nota estimada é do simulado inteiro (RN-03). | Define o schema `MockExamResult`, o painel e o texto do tutor; a nota por domínio também deve levar o aviso de estimativa? | Responsável | RF-10, RN-03, RC-03; F1-04 (#14), F1-07 (#17), F1-11 (#21), F5-03 (#41) |
+| D-10 | `POST /mock-exams/{id}/submit` não leva `user_id` na rota, e `GET /users/{id}` expõe qualquer aluno, pois não há autenticação no MVP (RC-07). Como garantir que o simulado submetido é do aluno da sessão? É risco aceito (débito técnico)? | Risco de autorização (OWASP) e coerência com "nenhum dado de outro usuário exposto" (issue #19). | Responsável e threat model | RC-07, RNF-05; F1-11 (#21), #9 (threat model), EXT-04 (#55) |
+| D-11 | Dentro de cada domínio, **como** o simulado escolhe as questões: aleatório com `seed`, prioriza não respondidas, prioriza revisões vencidas? Pode repetir questões de um simulado anterior? O RF-09 só fixa **quantas** por domínio. | Define a política de seleção do simulado e o determinismo do teste. | Responsável | RF-09, RN-05; F1-07 (#17), F1-11 (#21) |
+| D-12 | Quais são os valores válidos de `difficulty`? `topic` é uma lista fechada (do guia do exame) ou livre, derivada do banco (`GET /topics`)? O que é um filtro de tópico "inválido" (422) e o que é um tópico válido sem questões (lista vazia)? | Fecha o schema `QuestionPublic`, a validação do seed (INV-07) e o 422 do RF-04. | Responsável | RF-03, RF-04; F1-08 (#18), F1-13 (#23), F1-09 (#19), F1-10 (#20) |
+| D-13 | Depois que um simulado é finalizado, **não há como rever o resultado**: a nota só vem na resposta do `submit`, e reenviar retorna 409. Se a resposta se perde (falha de rede), o aluno fica sem o resultado. Também não há lista nem histórico de simulados, que ajudaria a mostrar a evolução da nota. É necessário algo como `GET /mock-exams/{id}`? (Seria requisito novo.) | Lacuna de fluxo exposta pela história 5; envolve a tool, o painel e o 409. | Responsável (decide se vira requisito) | RF-10, RN-06; F1-11 (#21), F2-02 (#27) |
+| D-14 | Aceitar a padronização de termos ambíguos proposta no [glossário, seção 8](glossario.md#8-termos-ambíguos) (gabarito estrito x "campos proibidos", "domínio do exame", histórico de estudo x da conversa, "nota" sempre qualificada)? Se sim, ajustar os requisitos numa próxima revisão (não alterados aqui). | A linguagem ubíqua só funciona se o requisito, o código e o prompt usarem o mesmo termo. | Responsável | RNF-01, RF-07, RF-16; F1-03 (#13), F3-05 (#33) |
+| D-15 | A **data da prova** existe na Study API (`exam_date`) e também como fato na Memória longa ("minha prova é dia 20"). Se divergirem, qual prevalece? O tutor deve consultar o perfil (`get_user_profile`) em vez de confiar na memória? A issue #4 define o Estudo como fonte única da verdade. | Risco de duas verdades sobre o mesmo dado e de o tutor afirmar uma data errada. | Responsável e tech lead (candidato a ADR) | RF-01, RF-18; F3-05 (#33), #4, #7 |
+| D-16 | Os eventos de domínio ficarão apenas **documentados** (conceituais) ou terão registro (log de auditoria, tabela de eventos, publicação)? Os RF-08 e RF-10 pedem só "documentar" `RevisaoAgendada` e `SimuladoFinalizado`. | Decide se há infraestrutura de eventos no MVP (hoje a premissa PD-02 é que não). | Tech lead (LLD e, se mudar, ADR) | RF-08, RF-10; F1-06 (#16), F1-11 (#21), F1-15 (#25) |
+| D-17 | **Para a issue #4:** termos que mudam de sentido entre contextos (Memória, Progresso, Sessão, Questão apresentada) e como cada um se traduz na fronteira (o mcp-server como camada anticorrupção); `QuestaoApresentada` e `RespostaCorrigida` são os pontos em que dados cruzam do Estudo para a Conversa ([event-storming.md, seção 10](event-storming.md#10-eventos-pivotais-candidatos-a-fronteira)). | É o insumo direto do Context Map. | Tech lead, na issue #4 | #4, #7 |
+| D-18 | As histórias e o Event Storming foram feitos por **derivação documental**, sem oficina com especialistas (PD-01). Quem valida o resultado e quando? Faz sentido ouvir ao menos um candidato real ao CLF-C02 antes de aprovar a Fase 0.5? | O método presume especialistas do domínio; sem validação, o risco é cristalizar a visão da documentação. | Responsável | #3, #10 (aprovação da Fase 0.5) |
+
+18 perguntas em aberto (D-01 a D-18).
+
+### Perguntas já registradas em `requisitos.md` que tocam o domínio
+
+Não são repetidas como D-NN; ficam como referência para o refinamento.
+
+| ID | Resumo | Onde aparece neste diretório |
+|---|---|---|
+| [Q-01](../requisitos.md#92-perguntas-em-aberto) | A versão vigente do exame é o CLF-C02, com os mesmos domínios e pesos? | [glossário](glossario.md#1-o-exame-e-o-aluno): Exame, Domínio do exame |
+| [Q-04](../requisitos.md#92-perguntas-em-aberto) | Questões não respondidas contam como erradas? Tamanho do simulado com banco menor que o exame? | INV-25, INV-30; HS-14 |
+| [Q-08](../requisitos.md#92-perguntas-em-aberto) | Os níveis mudam o comportamento ou só são registrados? | [glossário](glossario.md#1-o-exame-e-o-aluno): Nível |
+| [Q-09](../requisitos.md#92-perguntas-em-aberto) | Limiares de prontidão | INV-40; D-06 |
+| [Q-11](../requisitos.md#92-perguntas-em-aberto) | Dados pessoais armazenados, retenção e exclusão | [event-storming.md](event-storming.md#8-sistemas-externos): EX-01 |
+| [Seção 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues) | Tradução de resposta livre em chaves; `remember` bloqueia a resposta? | HS-13, HS-15 |
+
+## 2. Premissas assumidas neste diretório
+
+Decisões de modelagem **não** previstas literalmente na especificação, nos requisitos nem nas issues, assumidas para o documento fazer sentido. Devem ser validadas pelo responsável; cada uma é rotulada como **premissa** onde aparece.
+
+| ID | Premissa | Onde aparece |
+|---|---|---|
+| PD-01 | As histórias, o Event Storming e o glossário foram derivados de documentos, sem oficina com especialistas; são "to be" (sem "as is"). O responsável faz o papel de especialista. | [storytelling.md](storytelling.md#1-notação-e-método), [event-storming.md](event-storming.md#1-método-e-limitações), D-18 |
+| PD-02 | Os eventos de domínio são **conceituais**: não há barramento nem publicação no MVP; "documentar" um evento é descrevê-lo no fluxo e na regra. | [event-storming.md](event-storming.md#1-método-e-limitações), D-16 |
+| PD-03 | `QuestaoApresentada` não deixa estado persistido, e o simulado entrega as questões junto de `SimuladoIniciado`, sem gerar `QuestaoApresentada` à parte. | EV-05, D-03 |
+| PD-04 | **Revisão vencida**, **prontidão**, **ponto fraco** e **progresso** são estados derivados, calculados na consulta; não são eventos persistidos nem entidades. `ProgressoAtualizado` é um evento lógico sem registro. | EV-11, [agregados-e-invariantes.md](agregados-e-invariantes.md#1-agregados-candidatos) |
+| PD-05 | A **tentativa** é histórico imutável (só se acrescenta). | INV-16 |
+| PD-06 | Os nomes em português de eventos e comandos pertencem à linguagem ubíqua; não são nomes de classes ou funções. Em políticas, o disparo por comando (e não só por evento) é uma simplificação do método. | [event-storming.md](event-storming.md#6-políticas) |
+| PD-07 | Os nomes dos contextos (Estudo, Conversa, Integração, Apresentação) são **candidatos**; o desenho oficial é da issue #4. | [event-storming.md](event-storming.md#4-catálogo-de-eventos), [agregados-e-invariantes.md](agregados-e-invariantes.md#1-agregados-candidatos) |
+| PD-08 | As histórias mostram **Tutor** e **Study API** como atores (sistemas); a tool MCP aparece como referência, não como ator, para manter o nível de abstração. | [storytelling.md](storytelling.md#1-notação-e-método) |
+| PD-09 | `QuestaoRespondida` e `RespostaCorrigida` ocorrem na mesma transação (o par é conceitualmente dois eventos, e a gravação é atômica: RNF-06). | EV-06, EV-07, NM-01 |
+| PD-10 | As questões de um simulado são distintas entre si. | INV-26 |
+| PD-11 | `finished_at`, `score_pct` e `estimated_scaled_score` do simulado são preenchidos juntos e só pela submissão. | INV-33 |
+| PD-12 | Rejeições (404, 409, 422) são respostas de erro, não eventos de domínio. | [event-storming.md](event-storming.md#1-método-e-limitações), PO-09 |
+| PD-13 | No simulado, os eventos por questão (`QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`) acontecem **na submissão**, não à medida que o aluno responde no chat. | CM-10 |
+
+13 premissas (PD-01 a PD-13).
+
+## 3. Como as perguntas alimentam o refinamento
+
+| Issue | Perguntas a levar ao refinamento |
+|---|---|
+| #4 (Bounded Contexts) | D-15, D-17 |
+| #11 (F1-01, `exam_spec`) | Q-01, D-07 |
+| #13 (F1-03, modelo) | D-02, D-14 |
+| #14 (F1-04, schemas) | D-02, D-09 |
+| #15 (F1-05, seleção) | D-03 |
+| #16 (F1-06, Leitner) | D-04, D-16 |
+| #17 (F1-07, simulado, nota e prontidão) | D-06, D-09, D-11, Q-09 |
+| #18 (F1-08) e #23 (F1-13) | D-12 |
+| #20 (F1-10, respostas) | D-03, D-08, D-12 |
+| #21 (F1-11, simulado) | D-07, D-08, D-09, D-10, D-11, D-13, Q-04 |
+| #22 (F1-12, progresso) | D-05, D-06 |
+| #33, #34 (agent-api) | D-01, D-15 |
+| #7 (ADRs) | D-15, D-16 |
+| #9 (threat model) | D-10 |
+| #10 (DAS e aprovação da Fase 0.5) | D-18 |
