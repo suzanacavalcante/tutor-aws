@@ -79,6 +79,8 @@ Os atributos do diagrama são os principais, não a lista completa de campos (a 
 | AG-06 | **Conversa** | `ShortMemory` (port) | `thread_id` | Conversa | CM-02; EV-02 | F3-01 (#29) |
 | AG-07 | **Memória longa do aluno** | `LongMemory` (port) | `user_id` | Conversa | CM-03, CM-11; EV-03, EV-12 | F3-02 (#30) |
 
+AG-06 e AG-07 são candidatos **fracos**: são portas de infraestrutura (Redis e Mem0), não agregados no sentido tático do DDD. Entram aqui para completar o mapa de comandos e eventos; a issue #4 decide se a Conversa tem agregado de domínio ou só portas.
+
 Não são agregados:
 
 | Conceito | Papel | Por quê |
@@ -118,7 +120,7 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-08 | Nenhuma questão do seed afirma valores de preço (nem limites numéricos que mudam com o tempo). | RN-08 | unit | A heurística de `$` e números monetários em `text` reprova a questão problemática; os limites numéricos dependem da revisão factual do responsável. | F1-13 (#23), F1-08 (#18) |
 | INV-09 | O carregamento do seed é idempotente: rodar 2 vezes não altera a contagem e não apaga nem duplica tentativas. | RF-03, RNF-06 | integração | Carregar o seed duas vezes mantém a contagem de questões; tentativas existentes permanecem. | F1-08 (#18) |
 | INV-10 | **Anti-vazamento:** a questão pública e qualquer resposta anterior à resposta do aluno (`questions/next`, `review-queue`, criação de simulado) **não contêm** `correct_keys`, `explanation` nem `why_wrong`. | RN-09, RNF-01, RC-04 | contrato, integração | Varrer recursivamente o JSON bruto das três respostas à procura das chaves proibidas (e do texto da explicação); o schema `QuestionPublic` não declara os campos. Introduzir um vazamento de propósito faz o teste falhar. | F1-04 (#14), F1-10 (#20), F1-11 (#21), F1-14 (#24) |
-| INV-11 | Gabarito, explicação e motivo das erradas só são devolvidos **depois** da resposta, juntos, no resultado da resposta e no resultado do simulado. | RF-07, RN-09 | integração | Antes da resposta nenhum campo proibido; depois da resposta de `POST /users/{id}/answers`, todos os campos de `AnswerResult` presentes. | F1-10 (#20), F1-11 (#21) |
+| INV-11 | Gabarito, explicação e motivo das erradas só são devolvidos **depois** da resposta, juntos, no resultado da resposta (`AnswerResult`). | RF-07, RN-09 | integração | Antes da resposta nenhum campo proibido; depois da resposta de `POST /users/{id}/answers`, todos os campos de `AnswerResult` presentes. | F1-10 (#20) |
 
 ### AG-03 Tentativa
 
@@ -129,7 +131,7 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-14 | O campo `correct` é produzido **somente** pela função pura `grade`; o LLM nunca corrige. | RC-04, RF-06, RNF-15 | unit, integração | `grade` não faz I/O e recebe só dados; teste do endpoint `answers` com `grade` espionada: `correct` vem do retorno de `grade`. | F1-07 (#17), F1-10 (#20) |
 | INV-15 | Cada resposta grava a `Attempt` e atualiza o `ReviewState` na **mesma transação**: ou os dois, ou nenhum. | RNF-06, F1-10 | integração | Falha injetada entre as duas gravações deixa 0 gravações parciais (premissa P-11 de [../requisitos.md](../requisitos.md#91-premissas-assumidas)). | F1-10 (#20) |
 | INV-16 | A tentativa é histórico de estudo **imutável** (só se acrescenta). | PD-05 (premissa) | integração | O repositório de tentativas não expõe atualização nem remoção; responder de novo cria outra tentativa. | F1-03 (#13) |
-| INV-17 | Responder, pelo endpoint avulso, a mesma questão de um simulado a que o aluno já respondeu retorna 409 e não grava. | RF-10, RN-06 | integração | `POST /users/{id}/answers` repetido para a questão de simulado já respondida retorna 409; a contagem de tentativas não muda. Primeira resposta avulsa a questão de simulado: ver D-08. | F1-10 (#20) |
+| INV-17 | Responder, pelo endpoint avulso, a mesma questão de um simulado a que o aluno já respondeu retorna 409 e não grava. | RF-10, RN-06 | integração | `POST /users/{id}/answers` repetido para a questão de simulado já respondida retorna 409; a contagem de tentativas não muda. Duas respostas concorrentes à mesma questão de simulado: uma grava, a outra retorna 409 (QA-11, P-11). Primeira resposta avulsa a questão de simulado: ver D-08. | F1-10 (#20) |
 
 ### AG-04 Estado de revisão
 
@@ -149,7 +151,7 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-24 | A composição soma **exatamente** o total, pelo método do maior resto, com desempate determinístico. | RN-05, RF-09 | unit | 65 com os pesos oficiais; totais 1 e 3; pesos iguais; a soma é sempre o total. | F1-07 (#17) |
 | INV-25 | O total do simulado é limitado ao tamanho do banco, com política documentada. | RN-05, RF-09 | integração | Banco com menos questões que o total configurado: o simulado é criado conforme a política (ver Q-04). | F1-11 (#21) |
 | INV-26 | As questões de um simulado são **distintas**. | PD-10 (premissa) | integração | O simulado criado não repete `question_id`. | F1-11 (#21) |
-| INV-27 | Um simulado **finalizado não aceita nova submissão**: 409, sem alterar nada (número de tentativas igual). | RF-10, RN-06, RNF-06, QA-11 | integração | Submeter duas vezes o mesmo simulado: a segunda retorna 409; a contagem de `Attempt` não muda. | F1-11 (#21) |
+| INV-27 | Um simulado **finalizado não aceita nova submissão**: 409, sem alterar nada (número de tentativas igual). | RF-10, RN-06, RNF-06, QA-11 | integração | Submeter duas vezes o mesmo simulado: a segunda retorna 409; a contagem de `Attempt` não muda. Duas submissões concorrentes do mesmo simulado: exatamente uma é aceita, a outra retorna 409, e há uma única `Attempt` por questão (QA-11, P-11). | F1-11 (#21) |
 | INV-28 | Só se aceitam respostas de questões **pertencentes ao simulado**; outras, 422. | F1-11 | integração | Submeter resposta para questão fora do simulado retorna 422. | F1-11 (#21) |
 | INV-29 | A submissão é **tudo ou nada**. | RNF-06, F1-11 | integração | Falha injetada no meio da gravação deixa 0 tentativas gravadas e o simulado não finalizado (premissa P-11). | F1-11 (#21) |
 | INV-30 | **Proposta, não decidida:** questões não respondidas contam como erradas. | F1-11 (proposta), Q-04 | unit, integração | Submissão parcial: as não respondidas contam como erradas no percentual e na nota. Depende da decisão do responsável (Q-04). | F1-11 (#21) |
@@ -199,7 +201,7 @@ Estas invariantes **não** são da Fase 1; ficam registradas para as issues da a
 | ID | Invariante | Origem | Tipo | Issues |
 |---|---|---|---|---|
 | INV-44 | A memória curta nunca excede a janela de N mensagens, expira pelo TTL e isola conversas por `thread_id`. | RF-17, RNF-24 | unit (Redis fake) | F3-01 (#29) |
-| INV-45 | Os fatos da memória longa têm escopo por `user_id` e **nunca** incluem gabarito nem conteúdo de questão. | RF-18 | unit (fake do `LongMemory`) | F3-02 (#30), F3-05 (#33) |
+| INV-45 | Os fatos da memória longa têm escopo por `user_id` e **nunca** incluem gabarito nem conteúdo de questão. | RF-18 | unit (fake do `LongMemory`, para o escopo por `user_id`); "nunca gabarito" é melhor esforço, verificado só no eval (INV-50) | F3-02 (#30), F3-05 (#33) |
 | INV-46 | O `user_id` das chamadas às tools vem do sistema; um valor diferente emitido pelo modelo é sobrescrito. | RNF-05, QA-06 | unit (LLM fake) | F3-05 (#33), F3-07 (#35) |
 | INV-47 | `tools_used` lista apenas as tools realmente executadas. | RF-15 | unit (LLM fake) | F3-05 (#33) |
 | INV-48 | A mensagem do aluno é validada: não vazia e até `MAX_MESSAGE_CHARS` (premissa P-04: 2000). | RF-15, RNF-04 | integração | F3-06 (#34) |
@@ -223,7 +225,7 @@ Visão inversa: o que cada issue F1-xx deve cobrir em testes, derivada da coluna
 | F1-08 (#18) | INV-08, INV-09 | 2 |
 | F1-09 (#19) | INV-01, INV-02, INV-03 | 3 |
 | F1-10 (#20) | INV-10, INV-11, INV-12, INV-14, INV-15, INV-17, INV-23, INV-36 | 8 |
-| F1-11 (#21) | INV-10, INV-11, INV-23, INV-25, INV-26, INV-27, INV-28, INV-29, INV-30, INV-32, INV-33, INV-34 | 12 |
+| F1-11 (#21) | INV-10, INV-23, INV-25, INV-26, INV-27, INV-28, INV-29, INV-30, INV-32, INV-33, INV-34 | 11 |
 | F1-12 (#22) | INV-03, INV-38, INV-39, INV-40 | 4 |
 | F1-13 (#23) | INV-04, INV-05, INV-06, INV-07, INV-08 | 5 |
 | F1-14 (#24) | INV-10, INV-41, INV-42, INV-43 | 4 |
