@@ -6,7 +6,7 @@ Os requisitos (RF-xx, RN-xx, RC-xx, RNF-xx) estão em [../requisitos.md](../requ
 
 ## 1. Método e limitações
 
-O Event Storming completo é uma oficina presencial com especialistas. Aqui ele é **simplificado**: foi feito por derivação documental (especificação do produto, requisitos e issues), seguindo os passos ensinados na FIAP: eventos → linha do tempo → pontos de atenção → comandos e atores → políticas → modelos de leitura → sistemas externos → agregados → candidatos a contextos.
+O Event Storming completo é uma oficina presencial com especialistas. Aqui ele é **simplificado**: foi feito por derivação documental (especificação do produto, requisitos e issues), seguindo os passos ensinados na FIAP: eventos → linha do tempo → pontos de atenção → eventos pivotais → comandos e atores → políticas → modelos de leitura → sistemas externos → agregados → candidatos a contextos. Por organização do documento, os eventos pivotais (seção 10) e os agregados (seção 9) aparecem depois do catálogo.
 
 Premissas deste documento (detalhadas em [PD-01 a PD-13](duvidas-em-aberto.md#2-premissas-assumidas-neste-diretório)):
 
@@ -34,7 +34,7 @@ Nos diagramas Mermaid abaixo, as mesmas cores são aplicadas por classes de esti
 | Ator | Descrição | Comandos que executa |
 |---|---|---|
 | **Aluno** | Pessoa que estuda (sempre por meio do chat; o painel só exibe). | CM-02, CM-04 a CM-06, CM-09, CM-10 (via Tutor) |
-| **Tutor** | Agente de IA (LLM) que traduz a conversa em chamadas de tool e explica o resultado. Não decide regra de negócio. | os mesmos comandos do Aluno, em nome dele, mais CM-03 e CM-11 (memória) |
+| **Tutor** | Agente de IA (LLM) que traduz a conversa em chamadas de tool e explica o resultado. Não decide regra de negócio. | os mesmos comandos do Aluno, em nome dele (CM-04 a CM-06, CM-09, CM-10); não executa CM-03 nem CM-11, que são do Sistema (nós `recall` e `remember` do grafo) |
 | **Sistema** | Automação sem ator humano: regras da Study API, carga do banco no startup, nós `recall` e `remember`. | CM-01, CM-03, CM-07, CM-08, CM-11 |
 
 Nota: Aluno e Tutor aparecem juntos porque o aluno só interage pelo Tutor. O que é do Tutor e o que é da Study API está em [storytelling.md, seção 4](storytelling.md#4-o-papel-do-tutor-llm-vs-o-da-study-api).
@@ -108,7 +108,7 @@ flowchart LR
     EV10 -. "nova submissão" .-> PO9{{"PO-09: recusar com conflito 409"}}:::politica
 ```
 
-### 3.3 Conversa e memória
+### 3.3 Conversa e memória longa
 
 ```mermaid
 flowchart LR
@@ -124,7 +124,7 @@ flowchart LR
     PO1 --> CM3["RecuperarFatos"]:::comando
     CM3 --> EV3["FatosRecuperados"]:::evento
     EV3 --> LLM["Provedor do LLM (externo)"]:::externo
-    EV3 --> PO5{{"PO-05: ao fim do turno, extrair fatos duráveis, nunca gabarito"}}:::politica
+    CM2 -. "fim do turno" .-> PO5{{"PO-05: ao fim do turno, extrair fatos duráveis, nunca gabarito"}}:::politica
     PO5 --> CM11["MemorizarFatos"]:::comando
     CM11 --> EV12["FatoMemorizado"]:::evento
     CM2 -.-> LF["Langfuse (externo): trace da conversa"]:::externo
@@ -138,7 +138,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 |---|---|---|---|---|---|---|---|---|
 | EV-01 | `BancoDeQuestoesCarregado` | O banco de questões do seed é carregado (ou recarregado) no startup da Study API, sem duplicar nem apagar tentativas. | CM-01 `CarregarBancoDeQuestoes` (Sistema, no startup) | Sem endpoint: carregador idempotente do startup (F1-08, #18) | RF-03, RNF-06 | Questão | Estudo | Sim (`Question`) |
 | EV-02 | `ConversaIniciada` | Chega uma mensagem sem `thread_id` e o sistema gera um. | CM-02 `EnviarMensagem` | `POST /chat` (agent-api); frontend: botão "nova conversa" | RF-15, RF-17, RF-19 | Conversa | Conversa | Sim, na memória curta (Redis, com TTL) |
-| EV-03 | `FatosRecuperados` | O nó `recall` busca fatos do aluno na Memória longa antes de o agente responder. | CM-03 `RecuperarFatos` (Sistema, por PO-01) | Sem endpoint: nó `recall` do grafo (F3-05, #33) | RF-15, RF-18 | Memória do aluno | Conversa | Não (leitura) |
+| EV-03 | `FatosRecuperados` | O nó `recall` busca fatos do aluno na Memória longa antes de o agente responder. | CM-03 `RecuperarFatos` (Sistema, por PO-01) | Sem endpoint: nó `recall` do grafo (F3-05, #33) | RF-15, RF-18 | Memória longa do aluno | Conversa | Não (leitura) |
 | EV-04 | `AlunoCadastrado` | Um aluno é criado com nome, nível e (opcionalmente) data da prova. | CM-04 `CadastrarAluno` (Aluno, via Tutor) | `POST /users`; tool `create_user` | RF-01 | Aluno | Estudo | Sim (`User`) |
 | EV-05 | `QuestaoApresentada` | A Study API entrega ao Tutor uma **questão pública** (sem gabarito) escolhida para o aluno. | CM-05 `SolicitarQuestoes` (Aluno, via Tutor) | `POST /users/{id}/questions/next`; tool `next_questions` | RF-04, RF-05, RN-07, RN-09 | Questão (projeção pública) | Estudo (a exibição ao aluno é da Conversa) | **Não** (PD-03, HS-03) |
 | EV-06 | `QuestaoRespondida` | O aluno responde uma questão (resposta avulsa) ou as respostas de um simulado são submetidas. | CM-06 `ResponderQuestao` (avulsa) ou CM-10 `SubmeterSimulado` (uma por questão) | `POST /users/{id}/answers`; tool `submit_answer`; ou `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-06, RF-07, RF-10 | Tentativa | Estudo | Sim (`Attempt`, junto com EV-07: PD-09) |
@@ -147,7 +147,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 | EV-09 | `SimuladoIniciado` | Um simulado é criado, com as questões distribuídas pelos pesos dos domínios, e entregue sem gabarito. | CM-09 `IniciarSimulado` (Aluno, via Tutor) | `POST /users/{id}/mock-exams`; tool `start_mock_exam` | RF-09, RN-05 | Simulado | Estudo | Sim (`MockExam`) |
 | EV-10 | `SimuladoFinalizado` | As respostas do simulado são corrigidas, a nota (por domínio, percentual e estimada) é calculada e o simulado é marcado como finalizado. | CM-10 `SubmeterSimulado` (Aluno, via Tutor) | `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-10, RN-03, RN-06, RC-03 | Simulado | Estudo | Sim (`MockExam.finished_at` e notas) |
 | EV-11 | `ProgressoAtualizado` | O progresso do aluno (acerto por domínio e tópico, pontos fracos, prontidão, revisões vencidas) passa a refletir uma nova correção. | Sem comando próprio: PO-04 reage a EV-07 e EV-10, que vêm de CM-06 e CM-10 | Escrita: `POST /users/{id}/answers` e `POST /mock-exams/{id}/submit`. Leitura: `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api, painel) | RF-11, RF-12, RF-20 | (Progresso é modelo de leitura, não agregado) | Estudo (exibido pela Apresentação) | **Não**: derivado por consulta (PD-04) |
-| EV-12 | `FatoMemorizado` | Um fato durável do aluno ("confundo S3 com EBS", "minha prova é dia 20") é gravado na Memória longa. | CM-11 `MemorizarFatos` (Sistema, por PO-05) | Sem endpoint: nó `remember` do grafo (F3-05, #33), ao fim de cada turno do `POST /chat` | RF-18, RNF-08 | Memória do aluno | Conversa | Sim (Mem0 + pgvector), melhor esforço |
+| EV-12 | `FatoMemorizado` | Um fato durável do aluno ("confundo S3 com EBS", "minha prova é dia 20") é gravado na Memória longa. | CM-11 `MemorizarFatos` (Sistema, por PO-05) | Sem endpoint: nó `remember` do grafo (F3-05, #33), ao fim de cada turno do `POST /chat` | RF-18, RNF-08 | Memória longa do aluno | Conversa | Sim (Mem0 + pgvector), melhor esforço |
 
 12 eventos. Os oito pedidos na issue #3 (`AlunoCadastrado`, `QuestaoApresentada`, `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `SimuladoIniciado`, `SimuladoFinalizado`, `ProgressoAtualizado`) são EV-04 a EV-11; os quatro acrescentados (`BancoDeQuestoesCarregado`, `ConversaIniciada`, `FatosRecuperados`, `FatoMemorizado`) vêm dos requisitos de banco curado (RF-03), memória curta (RF-17) e memória longa (RF-18).
 
@@ -198,14 +198,14 @@ Regra "quando evento, então comando" (roxo). Onde a regra não é disparada por
 
 O que o ator consulta antes de decidir ou de comandar (verde).
 
-| ID | Modelo de leitura | Consultado por | Endpoint / tool | Requisitos |
-|---|---|---|---|---|
-| RM-01 | Perfil do aluno | Tutor (antes de personalizar) | `GET /users/{id}`; tool `get_user_profile` | RF-02 |
-| RM-02 | Catálogo de domínios do exame e tópicos | Tutor (para filtrar CM-05) | `GET /topics`; tool `list_topics` | RF-02 |
-| RM-03 | Fila de revisão (revisões vencidas, sem gabarito) | Tutor, Painel | `GET /users/{id}/review-queue`; tool `get_review_queue` | RF-08 |
-| RM-04 | Questão pública e simulado público (o que o aluno lê antes de responder) | Aluno | saída de CM-05 e CM-09 | RF-04, RF-09 |
-| RM-05 | Progresso (acerto por domínio e tópico, pontos fracos, prontidão, dias até a prova, revisões vencidas) | Tutor, Painel | `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | RF-11, RF-12, RF-20 |
-| RM-06 | Histórico da conversa (memória curta) | Aluno, frontend | `GET /history/{thread_id}` (agent-api) | RF-17 |
+| ID | Modelo de leitura | Consultado por | Precede o comando | Endpoint / tool | Requisitos |
+|---|---|---|---|---|---|
+| RM-01 | Perfil do aluno | Tutor (antes de personalizar) | (nenhum: apoia a personalização do Tutor) | `GET /users/{id}`; tool `get_user_profile` | RF-02 |
+| RM-02 | Catálogo de domínios do exame e tópicos | Tutor (para filtrar CM-05) | CM-05 | `GET /topics`; tool `list_topics` | RF-02 |
+| RM-03 | Fila de revisão (revisões vencidas, sem gabarito) | Tutor (o Painel, ver [D-19](duvidas-em-aberto.md#1-perguntas-em-aberto)) | CM-05 (entrada de PO-06) | `GET /users/{id}/review-queue`; tool `get_review_queue` | RF-08 |
+| RM-04 | Questão pública e simulado público (o que o aluno lê antes de responder) | Aluno | CM-06, CM-10 | saída de CM-05 e CM-09 | RF-04, RF-09 |
+| RM-05 | Progresso (acerto por domínio e tópico, pontos fracos, prontidão, dias até a prova, revisões vencidas) | Tutor, Painel | (nenhum: leitura para o aluno decidir o que estudar) | `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | RF-11, RF-12, RF-20 |
+| RM-06 | Histórico da conversa (memória curta) | Aluno, frontend | CM-02 | `GET /history/{thread_id}` (agent-api) | RF-17 |
 
 ## 8. Sistemas externos
 
@@ -229,7 +229,7 @@ Agrupando comandos e eventos pelo objeto principal de cada passo. O detalhe (atr
 | Estado de revisão (`ReviewState`) | CM-08 | EV-08 |
 | Simulado (`MockExam`) | CM-09, CM-10 | EV-09, EV-10 |
 | Conversa (memória curta) | CM-02 | EV-02 |
-| Memória do aluno (memória longa) | CM-03, CM-11 | EV-03, EV-12 |
+| Memória longa do aluno (memória longa) | CM-03, CM-11 | EV-03, EV-12 |
 | (modelo de leitura) Progresso | (nenhum) | EV-11 |
 
 ## 10. Eventos pivotais (candidatos a fronteira)
@@ -240,8 +240,8 @@ Eventos que mudam a fase do fluxo e costumam indicar contextos delimitados. São
 |---|---|
 | `AlunoCadastrado` (EV-04) | Separa quem ainda não existe para o sistema de quem já tem histórico de estudo. |
 | `QuestaoApresentada` (EV-05) e `RespostaCorrigida` (EV-07) | São os dois pontos em que dados cruzam do Estudo para a Conversa; a regra "gabarito só depois da resposta" (RN-09) passa exatamente **entre** eles. |
-| `SimuladoFinalizado` (EV-10) | Separa o modo de avaliação (simulado) do modo de prática; a nota e a finalização são irreversíveis. |
-| `FatoMemorizado` (EV-12) | Marca a fronteira entre a memória conversacional e os dados de estudo (fonte única da verdade na Study API). |
+| `SimuladoFinalizado` (EV-10) | Separa o modo de simulado (medição de prontidão) do modo de prática; a nota e a finalização são irreversíveis. |
+| `FatoMemorizado` (EV-12) | Marca a fronteira entre a memória longa (fatos da conversa) e os dados de estudo (fonte única da verdade na Study API). |
 
 ## 11. Hot spots (pontos de atenção)
 
