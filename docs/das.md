@@ -2,7 +2,7 @@
 
 <!--
 Este arquivo é o template do DAS e, depois de preenchido, o próprio DAS do projeto.
-O conteúdo inicial é preenchido na issue F0.5 correspondente ("DAS inicial com a matriz de rastreabilidade")
+O conteúdo inicial é preenchido na issue #10 ("DAS inicial e matriz de rastreabilidade")
 e atualizado a cada fase (ver DoD no ROADMAP). Convenções em README.md.
 -->
 
@@ -10,7 +10,7 @@ Registra a rastreabilidade das decisões de arquitetura e a aprovação formal d
 
 ## 1. Matriz de rastreabilidade
 
-<!-- Uma linha por requisito. Várias ADRs/componentes/testes na mesma célula, separados por vírgula. Link para os arquivos. -->
+<!-- Uma linha por requisito, no formato: RF-01 | ADR-0001 | study-api (rules.py) | tests/unit/test_rules.py | verificado. Várias ADRs/componentes/testes na mesma célula, separados por vírgula. Link para os arquivos. -->
 
 | Requisito | ADR | Componente | Teste | Status |
 |---|---|---|---|---|
@@ -22,6 +22,7 @@ Registra a rastreabilidade das decisões de arquitetura e a aprovação formal d
 
 | Fase | Escopo | Status | Data | Observações |
 |---|---|---|---|---|
+| 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
 | 0.5 | Arquitetura e Domínio | em andamento | | |
 | 1 | study-api | não iniciada | | |
 | 2 | mcp-server | não iniciada | | |
@@ -34,7 +35,7 @@ Registra a rastreabilidade das decisões de arquitetura e a aprovação formal d
 
 ## 3. Aprovação por fase
 
-<!-- A aprovação é registrada pelo responsável; a IA/dev não assina por ele. Copie uma linha por fase aprovada. -->
+<!-- Formato: 0.5 | nome | dono do produto | 2026-01-31 | aprovada. A aprovação é registrada pelo responsável; a IA/dev não assina por ele. Copie uma linha por fase aprovada. -->
 
 | Fase | Aprovador | Papel | Data | Decisão | Assinatura |
 |---|---|---|---|---|---|
