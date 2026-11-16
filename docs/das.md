@@ -10,11 +10,11 @@ Registra a rastreabilidade das decisões de arquitetura e a aprovação formal d
 
 ## 1. Matriz de rastreabilidade
 
-<!-- Uma linha por requisito, no formato: RF-01 | ADR-0001 | study-api (rules.py) | tests/unit/test_rules.py | verificado. Várias ADRs/componentes/testes na mesma célula, separados por vírgula. Link para os arquivos. -->
+<!-- Uma linha por requisito, no formato: RF-01 | 1 | ADR-0001 | study-api (rules.py) | tests/unit/test_rules.py | verificado. Várias ADRs/componentes/testes na mesma célula, separados por vírgula. Link para os arquivos. -->
 
-| Requisito | ADR | Componente | Teste | Status |
-|---|---|---|---|---|
-| <!-- RF-01 --> | <!-- ADR-0001 --> | <!-- study-api / rules.py --> | <!-- tests/unit/test_rules.py --> | <!-- planejado / implementado / verificado --> |
+| Requisito | Fase | ADR | Componente | Teste | Status |
+|---|---|---|---|---|---|
+| <!-- RF-01 --> | <!-- 1 --> | <!-- ADR-0001 --> | <!-- study-api / rules.py --> | <!-- tests/unit/test_rules.py --> | <!-- planejado / implementado / verificado --> |
 
 ## 2. Status por fase
 
