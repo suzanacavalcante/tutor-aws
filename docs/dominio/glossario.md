@@ -7,6 +7,7 @@ Fontes dos nomes em inglês: a especificação do produto e as issues da Fase 1 
 Como ler:
 
 - **Sinônimos proibidos** valem para documentação, código, mensagens da API e prompts. Citar o nome técnico (`User`, `/users`, `thread_id`) é permitido; usá-lo na fala de domínio no lugar do termo ubíquo não é.
+- Um sinônimo proibido vale para **nomear o conceito**; a mesma palavra pode aparecer, em sentido comum, nas definições e explicações (por exemplo, "áreas de conteúdo" na definição de Domínio do exame).
 - Os eventos e comandos que usam esses termos estão em [event-storming.md](event-storming.md); as regras por agregado, em [agregados-e-invariantes.md](agregados-e-invariantes.md); as dúvidas sobre os termos, em [duvidas-em-aberto.md](duvidas-em-aberto.md).
 
 ## Índice
