@@ -2,7 +2,7 @@
 
 <!--
 COMO USAR: copie este arquivo para lld/<nome-do-servico>.md (um arquivo por serviço),
-preencha as seções e apague os comentários. Mantenha o LLD alinhado ao código real.
+preencha as seções, substitua os diagramas e linhas de exemplo e apague os comentários. Mantenha o LLD alinhado ao código real.
 -->
 
 - **Status:** rascunho <!-- rascunho | aprovado -->

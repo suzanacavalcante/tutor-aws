@@ -4,6 +4,7 @@
 COMO USAR: copie este arquivo para adr/NNNN-titulo-em-kebab-case.md (próximo número livre),
 preencha todas as seções e apague os comentários. Um ADR registra UMA decisão.
 ADR aceito não é reescrito: se a decisão mudar, crie um novo ADR e marque este como substituído.
+Ao concluir, adicione este ADR à matriz de rastreabilidade em ../das.md.
 -->
 
 - **Status:** proposto <!-- proposto | aceito | substituído por ADR-NNNN -->
@@ -52,4 +53,3 @@ ADR aceito não é reescrito: se a decisão mudar, crie um novo ADR e marque est
 - **RFC:** <!-- ex.: [RFC-0001](../rfc/0001-titulo.md), ou "não se aplica" -->
 - **LLD / componentes afetados:** <!-- ex.: [lld/study-api.md](../lld/study-api.md) -->
 - **ADRs relacionados:** <!-- ex.: substitui ADR-NNNN -->
-- **DAS:** lembre de adicionar este ADR à tabela de rastreabilidade em [../das.md](../das.md).

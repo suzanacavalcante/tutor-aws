@@ -18,9 +18,9 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## Convenções
 
-- **Novo ADR/RFC:** copie `adr/0000-template.md` (ou `rfc/0000-template.md`) para `adr/NNNN-titulo-em-kebab-case.md`, com o próximo número livre. Preencha os comentários `<!-- -->` e abra o PR.
+- **Novo ADR/RFC:** copie `adr/0000-template.md` (ou `rfc/0000-template.md`) para `adr/NNNN-titulo-em-kebab-case.md`, com o próximo número livre. Preencha as seções, apague os comentários `<!-- -->` e abra o PR.
 - **Numeração:** quatro dígitos sequenciais, sem reaproveitar números (ADR-0001, ADR-0002...; RFC-0001...). Dentro dos textos, cite como `ADR-0001`. ADR aceito não é editado: é substituído por outro, e o status do antigo vira "substituído por ADR-NNNN".
-- **Diagramas:** sempre em Mermaid (renderiza no GitHub), em bloco de código, nunca imagem binária. C4 com `flowchart` ou `C4Context`/`C4Container`.
+- **Diagramas:** sempre em Mermaid (renderiza no GitHub), em bloco de código, nunca imagem binária. C4 desenhado com `flowchart` (o C4 nativo do Mermaid é experimental e opcional).
 - **Atualizar o DAS:** a cada ADR, componente ou teste novo, adicione/atualize a linha em [das.md](das.md) (requisito → ADR → componente → teste) e o status da fase. A aprovação da fase só é registrada pelo responsável.
 - **Débito técnico:** todo atalho assumido entra em [debito-tecnico.md](debito-tecnico.md) com impacto, prioridade e plano.
 
