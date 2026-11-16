@@ -1,6 +1,6 @@
 # Domínio
 
-Espaço para os artefatos de DDD, a preencher nas issues F0.5 de domínio:
+Espaço para os artefatos de DDD, a preencher nas issues #3 (storytelling, event storming, linguagem ubíqua) e #4 (Bounded Contexts e Context Map):
 
 - Linguagem ubíqua (glossário)
 - Domain Storytelling de uma sessão de estudo
