@@ -228,8 +228,8 @@ Agrupando comandos e eventos pelo objeto principal de cada passo. O detalhe (atr
 | Tentativa (`Attempt`) | CM-06, CM-07, CM-10 | EV-06, EV-07 |
 | Estado de revisão (`ReviewState`) | CM-08 | EV-08 |
 | Simulado (`MockExam`) | CM-09, CM-10 | EV-09, EV-10 |
-| Conversa (memória curta) | CM-02 | EV-02 |
-| Memória longa do aluno (memória longa) | CM-03, CM-11 | EV-03, EV-12 |
+| Conversa (`ShortMemory`) | CM-02 | EV-02 |
+| Memória longa do aluno (`LongMemory`) | CM-03, CM-11 | EV-03, EV-12 |
 | (modelo de leitura) Progresso | (nenhum) | EV-11 |
 
 ## 10. Eventos pivotais (candidatos a fronteira)

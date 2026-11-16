@@ -76,8 +76,8 @@ Os atributos do diagrama são os principais, não a lista completa de campos (a 
 | AG-03 | **Tentativa** | `Attempt` | `id` (com referências `user_id`, `question_id` e, se houver, `mock_exam_id`) | Estudo | CM-06, CM-07, CM-10; EV-06, EV-07 | F1-03 (#13), F1-10 (#20) |
 | AG-04 | **Estado de revisão** | `ReviewState` | (`user_id`, `question_id`) | Estudo | CM-08; EV-08 | F1-03 (#13), F1-06 (#16), F1-10 (#20) |
 | AG-05 | **Simulado** | `MockExam` | `id` (referenciado como `mock_exam_id`) | Estudo | CM-09, CM-10; EV-09, EV-10 | F1-03 (#13), F1-07 (#17), F1-11 (#21) |
-| AG-06 | **Conversa** | (memória curta) | `thread_id` | Conversa | CM-02; EV-02 | F3-01 (#29) |
-| AG-07 | **Memória longa do aluno** | (memória longa) | `user_id` | Conversa | CM-03, CM-11; EV-03, EV-12 | F3-02 (#30) |
+| AG-06 | **Conversa** | `ShortMemory` (port) | `thread_id` | Conversa | CM-02; EV-02 | F3-01 (#29) |
+| AG-07 | **Memória longa do aluno** | `LongMemory` (port) | `user_id` | Conversa | CM-03, CM-11; EV-03, EV-12 | F3-02 (#30) |
 
 Não são agregados:
 
@@ -158,7 +158,7 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-33 | `finished_at`, `score_pct` e `estimated_scaled_score` são preenchidos **juntos** e somente pela submissão. | PD-11 (premissa, derivada de #13) | integração | Simulado recém-criado: os três nulos; após a submissão: os três preenchidos. Garantir por CHECK no banco seria ampliação de escopo de F1-03 (#13), a decidir no LLD. | F1-11 (#21) |
 | INV-34 | As tentativas de um simulado são gravadas com `mock_exam_id`. | RF-10, F1-11 | integração | Após a submissão, cada `Attempt` do simulado tem o `mock_exam_id` correto. | F1-11 (#21) |
 
-## 3. Invariantes dos serviços de domínio e dos modelos de leitura
+## 3. Invariantes do exame, dos serviços de domínio e dos modelos de leitura
 
 ### Seleção de questões (`pick_next_questions`)
 
