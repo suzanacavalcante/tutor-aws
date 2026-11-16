@@ -1,6 +1,6 @@
 # Requisitos
 
-> Esqueleto. Conteúdo a preencher na issue [#2](https://github.com/suzanacavalcante/tutor-aws/issues/2) (ver [ROADMAP](../ROADMAP.md), Fase 0.5).
+> Esqueleto. Conteúdo a preencher na issue #2 (ver [ROADMAP](../ROADMAP.md), Fase 0.5).
 
 Propósito: reunir os requisitos funcionais e não funcionais do Tutor AWS, com IDs estáveis para a rastreabilidade no [DAS](das.md).
 
