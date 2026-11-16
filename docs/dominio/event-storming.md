@@ -33,7 +33,7 @@ Nos diagramas Mermaid abaixo, as mesmas cores são aplicadas por classes de esti
 
 | Ator | Descrição | Comandos que executa |
 |---|---|---|
-| **Aluno** | Pessoa que estuda (sempre por meio do chat; o painel só exibe). | CM-02, CM-04 a CM-06, CM-09, CM-10 (via Tutor) |
+| **Aluno** | Pessoa que estuda (sempre por meio do chat; o painel só exibe). | CM-02; CM-04 a CM-06, CM-09, CM-10 (estes cinco, via Tutor) |
 | **Tutor** | Agente de IA (LLM) que traduz a conversa em chamadas de tool e explica o resultado. Não decide regra de negócio. | os mesmos comandos do Aluno, em nome dele (CM-04 a CM-06, CM-09, CM-10); não executa CM-03 nem CM-11, que são do Sistema (nós `recall` e `remember` do grafo) |
 | **Sistema** | Automação sem ator humano: regras da Study API, carga do banco no startup, nós `recall` e `remember`. | CM-01, CM-03, CM-07, CM-08, CM-11 |
 
@@ -145,7 +145,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 | EV-07 | `RespostaCorrigida` | A resposta é corrigida de forma determinística; o resultado (`correct`) fica gravado. | CM-07 `CorrigirResposta` (Sistema, por PO-02) | Mesma chamada de EV-06 (sem endpoint próprio): função `grade` | RF-06, RF-07, RN-04, RC-04 | Tentativa | Estudo | Sim (`Attempt.correct`) |
 | EV-08 | `RevisaoAgendada` | A caixa de Leitner da questão é atualizada e a próxima revisão fica marcada (`due_at`). | CM-08 `AgendarRevisao` (Sistema, por PO-03) | Mesma chamada de EV-06: funções `update_leitner` e `next_due` (F1-06, #16) | RF-08, RN-02 | Estado de revisão | Estudo | Sim (`ReviewState`) |
 | EV-09 | `SimuladoIniciado` | Um simulado é criado, com as questões distribuídas pelos pesos dos domínios, e entregue sem gabarito. | CM-09 `IniciarSimulado` (Aluno, via Tutor) | `POST /users/{id}/mock-exams`; tool `start_mock_exam` | RF-09, RN-05 | Simulado | Estudo | Sim (`MockExam`) |
-| EV-10 | `SimuladoFinalizado` | As respostas do simulado são corrigidas, a nota (por domínio, percentual e estimada) é calculada e o simulado é marcado como finalizado. | CM-10 `SubmeterSimulado` (Aluno, via Tutor) | `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-10, RN-03, RN-06, RC-03 | Simulado | Estudo | Sim (`MockExam.finished_at` e notas) |
+| EV-10 | `SimuladoFinalizado` | As respostas do simulado são corrigidas, a nota (percentual de acerto, nota estimada e nota por domínio, cujo formato é a D-09) é calculada e o simulado é marcado como finalizado. | CM-10 `SubmeterSimulado` (Aluno, via Tutor) | `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-10, RN-03, RN-06, RC-03 | Simulado | Estudo | Sim (`MockExam.finished_at` e notas) |
 | EV-11 | `ProgressoAtualizado` | O progresso do aluno (acerto por domínio e tópico, pontos fracos, prontidão, revisões vencidas) passa a refletir uma nova correção. | Sem comando próprio: PO-04 reage a EV-07 e EV-10, que vêm de CM-06 e CM-10 | Escrita: `POST /users/{id}/answers` e `POST /mock-exams/{id}/submit`. Leitura: `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api, painel) | RF-11, RF-12, RF-20 | (Progresso é modelo de leitura, não agregado) | Estudo (exibido pela Apresentação) | **Não**: derivado por consulta (PD-04) |
 | EV-12 | `FatoMemorizado` | Um fato durável do aluno ("confundo S3 com EBS", "minha prova é dia 20") é gravado na Memória longa. | CM-11 `MemorizarFatos` (Sistema, por PO-05) | Sem endpoint: nó `remember` do grafo (F3-05, #33), ao fim de cada turno do `POST /chat` | RF-18, RNF-08 | Memória longa do aluno | Conversa | Sim (Mem0 + pgvector), melhor esforço |
 
@@ -155,6 +155,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 
 - **Revisão vencida**: é um estado derivado do tempo (`due_at <= agora`), não algo que "acontece" no sistema; não há agendador nem notificação no MVP. Aparece como modelo de leitura (RM-03) e como entrada da política de seleção (PO-06). Ver PD-04.
 - **Prontidão alterada** e **ponto fraco identificado**: derivados do progresso, calculados na consulta; não há comando nem registro. Se algum dia precisarem notificar o aluno, viram eventos (pergunta em aberto, não registrada como necessidade nos requisitos).
+- **`FatosRecuperados` (EV-03)** é um evento de leitura: nada muda no domínio ao recuperar fatos. Foi mantido para registrar onde a Memória longa entra no turno (PO-01); a issue #4 ou o LLD podem reclassificá-lo como modelo de leitura.
 - **Data da prova alterada**: não há comando para isso nos requisitos (só `POST /users`); ver HS-02 e D-02.
 
 ## 5. Comandos
@@ -189,7 +190,7 @@ Regra "quando evento, então comando" (roxo). Onde a regra não é disparada por
 | PO-04 | O progresso e a prontidão passam a refletir a correção; o painel refaz a consulta após cada resposta do agente. | EV-07, EV-10 | EV-11 | RF-11, RF-12, RF-20 |
 | PO-05 | Ao fim de cada turno, extrair fatos duráveis do aluno (nunca gabarito nem conteúdo de questão). | CM-02 (fim do turno) | CM-11 | RF-18 |
 | PO-06 | Ao escolher questões: revisões vencidas primeiro, depois o domínio de menor percentual de acerto; nunca a recém-respondida; respeitar filtros. | CM-05 | EV-05 | RN-07, RF-05 |
-| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06, CM-10 (depois) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
+| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06 (depois) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
 | PO-08 | Toda nota de simulado é acompanhada do aviso de que é estimativa. | EV-10 | (conteúdo do resultado) | RC-03, RN-03 |
 | PO-09 | Questão de simulado só é respondida pelo fluxo do simulado; repetir a resposta ou submeter simulado finalizado é recusado com conflito (409) e nada é gravado. | CM-06, CM-10 | (recusa, sem evento: PD-12) | RN-06, RF-10, RNF-06 |
 | PO-10 | Se a Study API estiver indisponível, o Tutor informa a indisponibilidade em pt-BR e não inventa questão. | falha da tool | (mensagem ao aluno) | RNF-09, QA-01 |

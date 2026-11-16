@@ -27,6 +27,7 @@ Limitações assumidas (ver [PD-01](duvidas-em-aberto.md#2-premissas-assumidas-n
 - As histórias são **derivadas** da especificação do produto, dos requisitos e das issues, **não** de uma oficina com especialistas do domínio. Devem ser validadas pelo responsável do projeto, que faz o papel de especialista.
 - São histórias **"to be"** (como o sistema deve funcionar); não existe um "as is" porque o produto ainda não existe.
 - Os atores que são sistemas aparecem porque a divisão de responsabilidades entre o Tutor e a Study API é o ponto central do domínio. A **tool MCP** que liga os dois (contexto de Integração, candidato) é citada na coluna "Referências" e não como ator, para manter o nível de abstração das histórias.
+- **"Tutor" nas histórias é o agente inteiro** (agent-api: LLM mais os nós `recall` e `remember` do grafo). No [Event Storming](event-storming.md#2-atores), `recall` e `remember` aparecem como Sistema (CM-03 e CM-11), porque não são decisões do LLM.
 - **Retornos mantidos de propósito (adaptação ao método).** A FIAP recomenda evitar retornos (loopbacks) no mesmo fluxo. Aqui os passos "devolve" e "entrega" (história 1, passo 4; história 2, passos 4 e 11; história 3, passos 5 e 13; história 4, passo 6; história 5, passo 4; história 6, passo 6) foram mantidos apenas onde a Study API entrega ao Tutor um objeto de trabalho novo (perfil, questão pública, simulado público, resultado, erro de conflito, progresso), porque o que cruza essa fronteira é o ponto central da regra de ouro. Não há retorno de simples confirmação.
 
 ## 2. Atores
