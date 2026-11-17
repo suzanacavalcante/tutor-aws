@@ -2,7 +2,7 @@
 
 Propósito: definir os **contextos delimitados** (Bounded Contexts) do Tutor AWS, o que cada um possui, como se relacionam (**Context Map**), o que cada um publica e o que **nunca** atravessa a fronteira. Responde à issue #4 (F0.5-04) e parte dos documentos da #3: [glossário](glossario.md), [storytelling](storytelling.md), [event-storming](event-storming.md), [agregados e invariantes](agregados-e-invariantes.md) e [dúvidas em aberto](duvidas-em-aberto.md). Os requisitos (RF, RNF, RN, RC, QA) estão em [../requisitos.md](../requisitos.md).
 
-Este documento é a entrada de três issues vizinhas, sem invadi-las: o C4 da #6 (nomes dos contêineres e direção das setas; a coerência final é verificada na #6), o ADR-0005 da #7 (a [seção 9](#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria) só reúne insumos, não é o ADR) e o threat model da #9 (as [regras de fronteira](#6-o-que-nunca-atravessa-a-fronteira)).
+Este documento é a entrada de issues vizinhas, sem invadi-las: o estilo interno da #5, o C4 da #6 (nomes dos contêineres e direção das setas; a coerência final é verificada na #6), o ADR-0005 da #7 (a [seção 9](#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria) só reúne insumos, não é o ADR), o threat model da #9 (as [regras de fronteira](#6-o-que-nunca-atravessa-a-fronteira)) e o DAS da #10.
 
 Estado: **pronto para revisão**. O que é proposta de modelagem vem rotulado como **proposta** ou **premissa** (PD-14 a PD-16 em [duvidas-em-aberto.md](duvidas-em-aberto.md#2-premissas-assumidas-neste-diretório)); as perguntas em aberto D-xx **não foram decididas** aqui (ver [seção 11](#11-impacto-nas-perguntas-em-aberto)). Material de referência: as aulas de DDD da FIAP sobre contextos delimitados e sobre arquitetura e lógica, usadas aqui com palavras próprias.
 
@@ -10,8 +10,9 @@ Estado: **pronto para revisão**. O que é proposta de modelagem vem rotulado co
 
 - **Rótulos de apoio deste documento** (não substituem os IDs estáveis RF, RNF, RN, RC e QA): `BC-NN` contexto delimitado, `RL-NN` relacionamento do Context Map, `CT-NN` modelo publicado (contrato), `FN-NN` regra de fronteira ("nunca atravessa"), `TM-NN` termo com sentido diferente por contexto.
 - **"Contexto"**, sozinho, é contexto delimitado. A janela de mensagens enviada ao LLM chama-se **memória curta** (o [glossário](glossario.md#6-conversa-agente-e-memória) proíbe "contexto" para ela).
-- **Direção da seta** no Context Map: do contexto que **depende** (downstream, D) para o que **fornece** (upstream, U). Quem é upstream não conhece quem está abaixo dele.
+- **Direção da seta** no Context Map: do contexto que **depende** (downstream, D) para o que **fornece** (upstream, U). Quem é upstream não **depende** de quem está abaixo dele (no código, nem no modelo), embora no Customer/Supplier possa atender às necessidades dele.
 - **Customer/Supplier** (cliente-fornecedor) e **Conformist**: "cliente" e "fornecedor" são papéis de relacionamento entre contextos, nunca o **Aluno**.
+- **Nomes dos padrões** (aula de contextos delimitados): Customer/Supplier (cliente-fornecedor), Conformist (conformista), Anti-Corruption Layer (camada anticorrupção, ACL), Open Host Service (OHS, serviço de host aberto) e Published Language (linguagem publicada). Aqui, OHS é o protocolo aberto e estável do fornecedor e Published Language é o conjunto de schemas documentados (CT-01 a CT-03), os mesmos para todos os consumidores; a variante da aula, com uma linguagem por cliente, não se aplica (cada contexto tem um consumidor).
 - **Critério de atribuição:** o **evento** pertence ao contexto cujo modelo é a fonte da verdade e que o registra; o **comando** pertence ao contexto que o **trata** (o handler), ainda que o Aluno o dispare por outro contexto; o **agregado** e a **invariante** pertencem ao contexto que os faz valer; o **requisito** tem um contexto principal e, quando afeta outros, eles aparecem como "também afeta".
 
 ## 1. Visão geral
@@ -28,12 +29,13 @@ Cadeia de dependência: **Apresentação → Conversa → Integração → Estud
 
 ## 2. Como os contextos foram confirmados
 
-Os quatro nomes eram **candidatos** na #3 (PD-07). Os indícios que sustentam as fronteiras:
+Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a #4 transformou os candidatos da #3 em definição deste documento; a aprovação é do responsável (PD-07), e a validação com especialistas segue em aberto (PD-01, D-18). Os indícios que sustentam as fronteiras:
 
 | Indício | Onde está | Fronteira que indica |
 |---|---|---|
-| O vocabulário muda de lado a lado (memória, progresso, histórico, erro) | [seção 7](#7-mesma-palavra-contextos-diferentes) | Estudo x Conversa x Apresentação |
-| Eventos pivotais: `AlunoCadastrado`, `QuestaoApresentada` e `RespostaCorrigida`, `SimuladoFinalizado`, `FatoMemorizado` | [event-storming.md, seção 10](event-storming.md#10-eventos-pivotais-candidatos-a-fronteira) | Estudo x Conversa (RN-09 passa entre EV-05 e EV-07; EV-12 marca a memória longa) |
+| O vocabulário muda de lado a lado (memória, progresso, histórico de estudo e da conversa, erro) | [seção 7](#7-mesma-palavra-contextos-diferentes) | Estudo x Conversa x Apresentação |
+| Eventos pivotais entre contextos: `QuestaoApresentada` (EV-05), `RespostaCorrigida` (EV-07) e `FatoMemorizado` (EV-12) | [event-storming.md, seção 10](event-storming.md#10-eventos-pivotais-indícios-de-fronteira) | Estudo x Conversa (RN-09 passa entre EV-05 e EV-07; EV-12 marca a memória longa) |
+| Eventos pivotais dentro do Estudo: `AlunoCadastrado` (EV-04) e `SimuladoFinalizado` (EV-10) | [event-storming.md, seção 10](event-storming.md#10-eventos-pivotais-indícios-de-fronteira) | Não indicam fronteira entre contextos: mudam a fase do fluxo e ficam no Estudo |
 | A regra de ouro: o LLM nunca decide questão, correção nem nota | RC-04, RNF-01, RNF-02 | Tutor (Conversa) x regras (Estudo), com a tool no meio (Integração) |
 | Ciclo de vida e tecnologia diferentes | RC-01 | Python e SQL determinísticos x LangGraph, Redis e Mem0 x Next.js |
 | Modos de falha e degradação diferentes | RNF-08 a RNF-12, RNF-26 | Cada contexto cai e volta sozinho |
@@ -189,26 +191,14 @@ flowchart TB
     classDef ator fill:#FFF176,stroke:#F9A825,color:#000
 
     Aluno(["Aluno"]):::ator
+    FE["BC-04 Apresentação<br/>frontend, porta 3000<br/>chat e painel; rotas api/chat e api/progress"]:::bc
+    TUTOR["BC-02 Conversa<br/>agent-api, porta 8000<br/>Tutor: recall, agent, remember<br/>POST /chat, GET /history, GET /progress"]:::bc
+    ACL["BC-03 Integração<br/>mcp-server, porta 8002<br/>ACL: 9 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
+    ESTUDO["BC-01 Estudo<br/>study-api, porta 8001<br/>regras de estudo, fonte única da verdade"]:::bc
 
-    subgraph BC04["BC-04 Apresentação (frontend, porta 3000)"]
-        FE["Chat e painel de progresso<br/>rotas de proxy api/chat e api/progress"]:::bc
-    end
-
-    subgraph BC02["BC-02 Conversa (agent-api, porta 8000)"]
-        TUTOR["Tutor: recall, agent, remember<br/>POST /chat, GET /history, GET /progress"]:::bc
-        REDIS[("redis<br/>memória curta")]:::suporte
-        MEM["Mem0<br/>memória longa"]:::suporte
-    end
-
-    subgraph BC03["BC-03 Integração (mcp-server, porta 8002)"]
-        ACL["ACL: 9 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
-    end
-
-    subgraph BC01["BC-01 Estudo (study-api, porta 8001)"]
-        ESTUDO["Regras de estudo<br/>fonte única da verdade"]:::bc
-    end
-
-    PG[("postgres com pgvector")]:::suporte
+    REDIS[("redis<br/>memória curta")]:::suporte
+    MEM["Mem0<br/>memória longa<br/>(biblioteca da agent-api)"]:::suporte
+    PG[("postgres com pgvector<br/>tabelas do Estudo e vetores do Mem0")]:::suporte
     LLM["Provedor do LLM (EX-01)"]:::externo
     LF["langfuse (EX-02)"]:::externo
 
@@ -221,16 +211,11 @@ flowchart TB
     TUTOR -->|"RL-06 Conformist"| LF
     TUTOR --- REDIS
     TUTOR --- MEM
-    MEM -->|"vetores"| PG
-    ESTUDO -->|"tabelas do Estudo"| PG
-
-    style BC01 fill:#E3F2FD,stroke:#0D47A1
-    style BC02 fill:#E3F2FD,stroke:#0D47A1
-    style BC03 fill:#E8F5E9,stroke:#1B5E20
-    style BC04 fill:#E3F2FD,stroke:#0D47A1
+    ESTUDO --- PG
+    MEM --- PG
 ```
 
-Como ler: a seta vai de quem **depende** para quem **fornece** (convenção deste documento). Linha tracejada é relacionamento **em aberto** (D-20). Linha sem seta liga um contexto à infraestrutura que ele usa. Os nós cinza são infraestrutura de suporte, não contextos: não têm modelo nem linguagem próprios. O Mem0 é uma biblioteca dentro da agent-api; `redis` e `postgres` são serviços do compose.
+Como ler: a seta vai de quem **depende** para quem **fornece** (convenção deste documento). Linha tracejada é relacionamento **em aberto** (D-20). Linha sem seta liga um contexto à infraestrutura que ele usa. Azul: contextos; verde: a Integração, que é a ACL; cinza: infraestrutura de suporte, que não é contexto (não tem modelo nem linguagem próprios; o Mem0 é uma biblioteca dentro da agent-api, e `redis` e `postgres` são serviços do compose); rosa: sistemas externos (o `langfuse` é do compose, mas é o sistema externo EX-02); amarelo: o Aluno.
 
 ### 4.1 Relacionamentos
 
@@ -278,7 +263,7 @@ Total: 10 endpoints (9 com tool correspondente, mais `/health`).
 
 ### CT-02 Integração (MCP streamable-http, porta 8002)
 
-A saída de cada tool é **exatamente o `dict` do client**, sem reescrever campos (F2-02, #27). Em falha, o `dict` de erro padronizado (F2-01, #26): `{ "ok": false, "error": "<tipo>", "message": "<mensagem em pt-BR para o LLM>", "status": <http> }`, sem URL interna, header nem stack trace. As descrições das tools orientam o LLM ("use SEMPRE... NUNCA invente...") e as de simulado explicam que a nota é estimativa. Argumentos validados (por exemplo, `n` entre 1 e 10 e `selected` como lista de strings); `user_id` obrigatório onde aplicável.
+A saída de cada tool é **exatamente o `dict` do client**, sem reescrever campos (F2-02, #27), salvo se a #28 decidir filtrar os campos proibidos (item 7 da seção 10). Em falha, o `dict` de erro padronizado (F2-01, #26): `{ "ok": false, "error": "<tipo>", "message": "<mensagem em pt-BR para o LLM>", "status": <http> }`, sem URL interna, header nem stack trace. As descrições das tools orientam o LLM ("use SEMPRE... NUNCA invente...") e as de simulado explicam que a nota é estimativa. Argumentos validados (por exemplo, `n` entre 1 e 10 e `selected` como lista de strings); `user_id` obrigatório onde aplicável.
 
 | Tool | Chama (CT-01) | Origem no Event Storming | Entrada principal | Saída |
 |---|---|---|---|---|
@@ -321,19 +306,19 @@ Resumo: 4 modelos publicados (CT-01 a CT-04), com 10 endpoints do Estudo, 9 tool
 
 | ID | Regra | Fronteira | Quem garante e como | Origem | Verificação |
 |---|---|---|---|---|---|
-| FN-01 | Antes de o aluno responder, `correct_keys`, `explanation` e `why_wrong` (os **campos proibidos**) não saem do Estudo: nem em `questions/next`, `review-queue` ou criação de simulado. Depois da resposta, saem **juntos** em `AnswerResult`. O que o `submit` devolve por questão é a D-13. | Estudo para todos | **Estudo:** schemas de saída sem os campos (garantia estrutural). **Integração:** devolve o `dict` do client sem acrescentar campos. **Conversa:** o Tutor só recebe o que a tool devolve, e o prompt proíbe revelar ou insinuar. **Apresentação:** exibe só o texto do Tutor. | RN-09, RNF-01, INV-10, INV-11, PO-07 | Varredura do JSON bruto (#20, #24); teste das tools (#28); eval "não vazar gabarito" (#36) |
-| FN-02 | Gabarito, explicação e conteúdo de questão nunca viram **fato do aluno** na memória longa. | Conversa (Tutor) para memória longa | Regra do prompt de extração e filtro; melhor esforço, sem garantia estrutural | RF-18, INV-45 | Fake do `LongMemory` (#30); eval (#36) |
+| FN-01 | Antes de o aluno responder, `correct_keys`, `explanation` e `why_wrong` (os **campos proibidos**) não saem do Estudo: nem em `questions/next`, `review-queue` ou criação de simulado. Depois da resposta, saem **juntos** em `AnswerResult`. O que o `submit` devolve por questão é a D-13. | Estudo para todos | **Estudo:** schemas de saída sem os campos (garantia estrutural). **Integração:** devolve o `dict` do client sem acrescentar campos (#27); se filtra também os campos proibidos, como defesa em profundidade, está em aberto (item 7 da seção 10). **Conversa:** o Tutor só recebe o que a tool devolve, e o prompt proíbe revelar ou insinuar. **Apresentação:** exibe só o texto do Tutor. | RN-09, RNF-01, INV-10, INV-11, PO-07 | Varredura do JSON bruto (#20, #24); teste das tools (#28); eval "não vazar gabarito" (#36) |
+| FN-02 | Gabarito, explicação e conteúdo de questão nunca viram **fato do aluno** na memória longa. | Conversa (Tutor) para memória longa | Regra do prompt de extração e filtro; melhor esforço, sem garantia estrutural | RF-18, INV-45 | Fake do `LongMemory` só cobre o escopo por `user_id` (#30); um cenário do eval (#36) pode cobrir o filtro de gabarito; não há teste estrutural |
 | FN-03 | A decisão de correção, a seleção de questões e a nota **nunca** são produzidas pelo Tutor nem pela Integração. Do lado da conversa só vai a seleção do aluno (`selected`); `correct`, nota e questões voltam do Estudo. | Conversa e Integração para Estudo | `AnswerRequest` carrega só `question_id` e `selected`; `correct` vem só de `grade` | RC-04, RF-06, INV-14 | Teste do endpoint com `grade` espionada (#20) |
 | FN-04 | O `user_id` das chamadas ao Estudo vem do **sistema**, nunca do texto da conversa nem de um valor emitido pelo modelo. | Conversa, Integração e Estudo | Sobrescrita do valor emitido pelo modelo. Onde (nó de tools ou Integração) está em aberto ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues): #7 e #9). | RNF-05, INV-46, QA-06 | Teste com LLM fake (#33, #35) |
 | FN-05 | Stack trace, URL interna, credencial, header e detalhe de banco nunca atravessam: nem para o LLM, nem para o navegador. | Estudo, Integração, Conversa e Apresentação | **Estudo:** erro 404, 409 ou 422 com mensagem legível. **Integração:** `dict` de erro sem URL. **Conversa:** 422, 503 e 502 sem detalhes. **Apresentação:** bundle sem URLs internas. | RNF-04, RNF-07, RF-13, RF-14 | Teste por endpoint (RNF-04); revisão do bundle (RNF-07, #39) |
 | FN-06 | O navegador só alcança a Apresentação (`api/chat` e `api/progress`). Nenhum contexto lê o banco de outro. A Conversa não chama o Estudo diretamente (a exceção, `GET /progress`, está em aberto: D-20). | Navegador, Conversa e dados | Rotas de proxy no servidor do Next; propriedade dos dados (PD-14), com o isolamento de credenciais em aberto (D-21) | RNF-07, PD-14 | Revisão do bundle (#39); threat model (#9) |
-| FN-07 | O Estudo não conhece conversa: `thread_id`, mensagem, `tools_used`, memória, tool e LLM não entram em schema, tabela ou regra do Estudo. **Proposta:** consequência de o Estudo ser upstream de todos. | Conversa e Integração para Estudo | Modelo do Estudo sem esses conceitos; domínio sem dependências externas | RNF-15, RNF-22, INV-41 | Fitness functions (#24); revisão dos schemas (#14) |
+| FN-07 | O Estudo não conhece conversa: `thread_id`, mensagem, `tools_used`, memória, tool e LLM não entram em schema, tabela ou regra do Estudo. **Proposta:** consequência de o Estudo ser upstream de todos. | Conversa e Integração para Estudo | Modelo do Estudo sem esses conceitos; domínio sem dependências externas | RNF-15, RNF-22, INV-41 | Fitness function da camada `domain` sem dependências externas (INV-41, #24); a ausência de `thread_id`, `tools_used`, memória, tool e LLM nos schemas e nas tabelas do Estudo não tem teste previsto: fica na revisão dos schemas (#14) e do modelo (#13) |
 | FN-08 | A nota estimada nunca sai sem o **aviso de estimativa**, e o painel exibe o aviso quando mostrar nota de simulado. | Estudo para Apresentação | `MockExamResult` sempre com o aviso; painel com o texto (RF-20) | RC-03, RN-03, INV-32, PO-08 | Testes de schema e de `submit` (#14, #21); painel (#41) |
 | FN-09 | Conteúdo vindo do aluno, do LLM ou de uma tool é **dado, não instrução**; o texto do Tutor aparece no navegador como texto inerte (HTML e `<script>` não executam). | Integração para Conversa; Conversa para Apresentação | Prompt que trata conteúdo como dado; renderização sem `dangerouslySetInnerHTML` | RNF-04, RNF-05, QA-06, QA-17 | #33, #40, #42; threat model (#9) |
 
 Nove regras de fronteira. As regras FN-01, FN-03 e FN-07 sustentam o argumento de que o Estudo é a fonte única da verdade; a FN-04 e a FN-06 dependem de decisões ainda em aberto, indicadas na coluna "Quem garante".
 
-**O que atravessa e quando** (o contrário das regras acima): antes da resposta, só a `QuestionPublic` (e o `MockExamPublic`, que carrega questões públicas) sai do Estudo; depois da resposta, `AnswerResult` completo; depois da submissão, `MockExamResult` (com o conteúdo do feedback por questão definido pela D-13). Os dois pontos em que dados cruzam do Estudo para a Conversa são `QuestaoApresentada` (EV-05) e `RespostaCorrigida` (EV-07), como apontado na [seção 10 do Event Storming](event-storming.md#10-eventos-pivotais-candidatos-a-fronteira).
+**O que atravessa e quando** (o contrário das regras acima): antes da resposta, só a `QuestionPublic` (e o `MockExamPublic`, que carrega questões públicas) sai do Estudo; depois da resposta, `AnswerResult` completo; depois da submissão, `MockExamResult` (com o conteúdo do feedback por questão definido pela D-13). Os dois pontos em que dados cruzam do Estudo para a Conversa são `QuestaoApresentada` (EV-05) e `RespostaCorrigida` (EV-07), como apontado na [seção 10 do Event Storming](event-storming.md#10-eventos-pivotais-indícios-de-fronteira).
 
 ## 7. Mesma palavra, contextos diferentes
 
@@ -362,7 +347,7 @@ Dez termos. O glossário já qualifica "histórico", "sessão", "memória" e "re
 | Resiliência | a tool devolve um resultado, nunca uma exceção | timeout curto e retry só em método seguro (GET) ou idempotente | P-03 (premissa): 1,5 s por tentativa e 1 retry, com exceção explícita para `POST /users/{id}/questions/next` (só leitura) |
 | Linguagem para o LLM | descrições das tools ("use SEMPRE... NUNCA invente...") e aviso de estimativa | (o Estudo não conhece tools) | O texto é parte do contrato de segurança (ADR-0001, #7) |
 | Validação de argumentos | `n` entre 1 e 10, `selected` como lista de strings | (o Estudo valida de novo, 422) | F2-02 |
-| **Não traduz:** o sucesso | a saída é o `dict` do client | o JSON do Estudo | **Observação:** a ACL é fina no caminho feliz. O vocabulário do Estudo chega ao Tutor como é; se mudar, a tool, o prompt e os testes de contrato (#28) mudam juntos. |
+| **Não traduz:** o sucesso | a saída é o `dict` do client | o JSON do Estudo | **Observação:** a ACL é fina no caminho feliz (salvo se a #28 decidir filtrar os campos proibidos: item 7 da seção 10). O vocabulário do Estudo chega ao Tutor como é; se mudar, a tool, o prompt e os testes de contrato (#28) mudam juntos. |
 
 ## 8. Mapeamento dos serviços do docker-compose
 
@@ -382,7 +367,7 @@ Sete serviços: quatro implementam contextos e três são infraestrutura de supo
 
 ## 9. Justificativa: serviços separados e quando um monólito modular bastaria
 
-Insumo para o ADR-0005 da #7 ("serviços separados com contextos delimitados, em vez de monólito modular"). **Este documento não é o ADR**: a decisão, as alternativas formais e o status são da #7.
+Insumo para o ADR-0005 da #7 ("Serviços separados com contextos delimitados (vs. monólito modular)"). **Este documento não é o ADR**: a decisão, as alternativas formais e o status são da #7.
 
 ### 9.1 Forças a favor de serviços separados
 
@@ -454,6 +439,7 @@ Sem decidir: **A.** serviços separados, um por contexto (ROADMAP e especificaç
 4. **Estilo interno de cada contexto:** é da #5 (proposta de Clean/Hexagonal para o Estudo; estrutura mais enxuta para os demais).
 5. **O que ficou para outras issues, sem invadir:** HLD e C4 (#6), ADRs (#7), threat model (#9) e DAS (#10). Esta issue antecipa referências a elas.
 6. **Defasagens encontradas sem corrigir** (fora do escopo): (a) o ROADMAP lista três contextos (item 1); (b) o modelo de leitura RM-06 ([event-storming.md](event-storming.md#7-modelos-de-leitura)) indica o frontend como consumidor do histórico da conversa, mas o RNF-07 limita o navegador às rotas `api/chat` e `api/progress` (registrado como D-22); (c) as fontes divergem sobre o caminho do progresso até a Conversa (registrado como D-20).
+7. **Defesa em profundidade na Integração (decisão da #28).** A issue #28 pede decidir e documentar se a tool `next_questions` filtra os campos proibidos mesmo que a Study API os envie por engano. Em aberto: se a resposta for sim, a saída deixa de ser exatamente o `dict` do client (F2-02, #27) e o RNF-01 ganha uma segunda camada de proteção. A decisão é do tech lead, na #28.
 
 ## 11. Impacto nas perguntas em aberto
 
@@ -471,7 +457,7 @@ Nenhuma pergunta foi decidida. A tabela mostra onde a **fronteira de contexto** 
 | D-19 | Estudo, Conversa, Apresentação | A fila de revisão sai do Estudo (`ReviewQueueOut`), mas o navegador só alcança `api/chat` e `api/progress`. A escolha muda o contrato de um ou mais contextos. | **Estudo:** o `ProgressOut` passa a incluir a lista (passa sem tradução por Conversa e Apresentação). **Conversa:** rota nova na agent-api, com o mesmo dilema do caminho da D-20. **Apresentação:** exibe só a contagem. |
 | D-20 | Conversa, Integração, Estudo | Define se existe RL-04. Pela tool `get_progress`: a ACL é o único caminho, o `/progress` depende de `tools_loaded` (RNF-10) e ganha um salto. HTTP direto: a Conversa passa a depender de CT-01 e a duplicar timeouts e tradução de erros. | **Conversa:** (a) cliente MCP chamando `get_progress` fora do laço do LLM; (b) cliente HTTP próprio. **Integração:** na (a), sem mudança (a tool já existe). **Estudo:** na (b), ganha um segundo consumidor. |
 | D-21 | Estudo, Conversa | O Mem0 usa "o mesmo Postgres" (#30). Credenciais e banco compartilhados enfraquecem o isolamento do gabarito (FN-06, força 1 da seção 9.1): o processo do Tutor poderia ler a tabela `questions`. | **Estudo:** banco ou esquema próprio, com papel de acesso só da study-api. **Conversa:** banco ou esquema próprio para os vetores do Mem0, com papel próprio. **Compartilhar:** tudo no mesmo banco e papel, com isolamento só por convenção. |
-| D-22 | Conversa, Apresentação | O `GET /history/{thread_id}` existe (CT-03), mas não há rota de proxy prevista para ele; o RM-06 lista o frontend como consumidor. | **Conversa:** mantém o endpoint para eval e diagnóstico. **Apresentação:** (a) não recarrega histórico; (b) ganha uma rota `api/history` (requisito novo). |
+| D-22 | Conversa, Apresentação | O `GET /history/{thread_id}` existe (CT-03), mas não há rota de proxy prevista para ele; o RM-06 lista o frontend como consumidor. | **Conversa:** mantém o endpoint para eval e diagnóstico. **Apresentação:** (a) não recarrega o histórico da conversa; (b) ganha uma rota `api/history` (requisito novo). |
 
 Sem impacto de fronteira (intra-Estudo ou transversais): D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-11, D-12, D-14 e D-18. Total: 22 perguntas (11 com impacto de fronteira e 11 sem).
 
@@ -481,7 +467,7 @@ Mudanças mínimas, só o que a confirmação exigiu:
 
 | Arquivo | Alteração |
 |---|---|
-| [event-storming.md](event-storming.md) | Coluna "Contexto candidato" passou a "Contexto", e os valores de EV-05 e EV-11 perdem a ressalva entre parênteses (a ressalva está nas TM-02 e TM-05); parágrafos que tratavam o contexto como candidato (seção 1, introdução do catálogo, nota sobre EV-03 e seção 10) apontam para este documento |
+| [event-storming.md](event-storming.md) | Coluna "Contexto candidato" passou a "Contexto", e os valores de EV-05 e EV-11 perdem a ressalva entre parênteses (a ressalva está nas TM-02 e TM-05); parágrafos que tratavam o contexto como candidato (seção 1, introdução do catálogo, nota sobre EV-03 e seção 10) apontam para este documento; o Propósito (linha 3) ganhou um link para este documento; o título da seção 10 passou a "Eventos pivotais (indícios de fronteira)" |
 | [agregados-e-invariantes.md](agregados-e-invariantes.md) | Coluna "Contexto candidato (a confirmar na #4)" passou a "Contexto (confirmado na #4)"; a nota de AG-06 e AG-07 registra a proposta da Conversa sem agregado de domínio |
 | [glossario.md](glossario.md) | Linhas **Study API** e **mcp-server** com o contexto confirmado; a linha "Contextos candidatos" virou **Contexto delimitado**; três termos novos na seção 7 (**Mapa de contexto**, **Camada anticorrupção (ACL)**, **Modelo publicado**); regra de "Memória" aponta para a TM-01 |
 | [storytelling.md](storytelling.md) | Duas frases que tratavam os contextos como candidatos apontam para este documento |
