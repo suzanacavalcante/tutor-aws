@@ -1,10 +1,49 @@
 # Domínio
 
-Espaço para os artefatos de DDD, a preencher nas issues #3 (storytelling, event storming, linguagem ubíqua) e #4 (Bounded Contexts e Context Map):
+Artefatos de DDD do Tutor AWS: descoberta do domínio antes de modelar o código. Diagramas em Mermaid (convenção em [../README.md](../README.md)). Documentação em português (RC-08).
 
-- Linguagem ubíqua (glossário)
-- Domain Storytelling de uma sessão de estudo
-- Event Storming simplificado
-- Bounded Contexts: Estudo, Conversa e Integração
+## Índice
 
-Diagramas em Mermaid (convenção em [../README.md](../README.md)).
+| Documento | Propósito | Issue | Estado |
+|---|---|---|---|
+| [storytelling.md](storytelling.md) | Domain Storytelling: 6 histórias (cadastro e data da prova, responder e ser corrigido, simulado e nota por domínio, e 3 variações ou complementos), com atores, atividades, objetos de trabalho e o papel do Tutor (LLM) vs. Study API | #3 | pronto para revisão |
+| [event-storming.md](event-storming.md) | Event Storming simplificado: eventos (laranja), comandos, atores, políticas, modelos de leitura, sistemas externos, hot spots; cada evento aponta para o comando, endpoint ou tool que o dispara | #3 | pronto para revisão |
+| [glossario.md](glossario.md) | Linguagem ubíqua: definição, nome no código (EN) e sinônimos proibidos de cada termo; termos ambíguos; nomes dos contratos | #3 | pronto para revisão |
+| [agregados-e-invariantes.md](agregados-e-invariantes.md) | Agregados candidatos e invariantes, com critério de teste e a issue F1-xx que deve cobri-los (entrada para os testes da Fase 1) | #3 | pronto para revisão |
+| [duvidas-em-aberto.md](duvidas-em-aberto.md) | Perguntas em aberto (para o refinamento) e premissas assumidas | #3 | pronto para revisão |
+| Bounded Contexts e Context Map | Contextos Estudo, Conversa, Integração e Apresentação, e como se relacionam | #4 | a fazer |
+
+Os documentos da #3 **antecipam** nomes de contextos apenas como "candidato (a confirmar na #4)". Nada na #3 decide a divisão em contextos.
+
+## Ordem de leitura
+
+1. [glossario.md](glossario.md): o vocabulário.
+2. [storytelling.md](storytelling.md): as histórias, na linguagem do domínio.
+3. [event-storming.md](event-storming.md): o que acontece, o que dispara e onde estão as dúvidas.
+4. [agregados-e-invariantes.md](agregados-e-invariantes.md): as regras que viram teste.
+5. [duvidas-em-aberto.md](duvidas-em-aberto.md): o que ainda precisa de decisão.
+
+## Rótulos de apoio usados neste diretório
+
+| Prefixo | Significado | Onde |
+|---|---|---|
+| EV-NN | Evento de domínio | [event-storming.md](event-storming.md) |
+| CM-NN | Comando | [event-storming.md](event-storming.md) |
+| PO-NN | Política | [event-storming.md](event-storming.md) |
+| RM-NN | Modelo de leitura | [event-storming.md](event-storming.md) |
+| EX-NN | Sistema externo | [event-storming.md](event-storming.md) |
+| HS-NN | Hot spot (ponto de atenção) | [event-storming.md](event-storming.md) |
+| AG-NN | Agregado candidato | [agregados-e-invariantes.md](agregados-e-invariantes.md) |
+| NM-NN | Nota de modelagem | [agregados-e-invariantes.md](agregados-e-invariantes.md) |
+| INV-NN | Invariante | [agregados-e-invariantes.md](agregados-e-invariantes.md) |
+| D-NN | Pergunta em aberto | [duvidas-em-aberto.md](duvidas-em-aberto.md) |
+| PD-NN | Premissa de domínio | [duvidas-em-aberto.md](duvidas-em-aberto.md) |
+
+São rótulos de apoio, como os P-NN, Q-NN e T-NN de [../requisitos.md](../requisitos.md): não substituem os IDs estáveis RF, RNF, RN, RC e QA, que continuam sendo a fonte da rastreabilidade no [DAS](../das.md) (issue #10).
+
+## Como manter
+
+- Um termo novo entra primeiro em [glossario.md](glossario.md), com o nome no código e os sinônimos proibidos; só depois aparece em requisito, código ou prompt.
+- Um evento ou comando novo entra em [event-storming.md](event-storming.md) com o endpoint ou a tool que o dispara.
+- Uma invariante nova entra em [agregados-e-invariantes.md](agregados-e-invariantes.md) com o critério de teste e a issue que a cobre.
+- Uma dúvida resolvida sai de [duvidas-em-aberto.md](duvidas-em-aberto.md) e vira requisito, ADR ou LLD; registre onde.
