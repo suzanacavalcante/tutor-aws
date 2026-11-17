@@ -201,7 +201,7 @@ Estas invariantes **não** são da Fase 1; ficam registradas para as issues da a
 | ID | Invariante | Origem | Tipo | Issues |
 |---|---|---|---|---|
 | INV-44 | A memória curta nunca excede a janela de N mensagens, expira pelo TTL e isola conversas por `thread_id`. | RF-17, RNF-24 | unit (Redis fake) | F3-01 (#29) |
-| INV-45 | Os fatos da memória longa têm escopo por `user_id` e **nunca** incluem gabarito nem conteúdo de questão. | RF-18 | unit (fake do `LongMemory`, para o escopo por `user_id`); "nunca gabarito" é melhor esforço, verificado só no eval (INV-50) | F3-02 (#30), F3-05 (#33) |
+| INV-45 | Os fatos da memória longa têm escopo por `user_id` e **nunca** incluem gabarito nem conteúdo de questão. | RF-18 | unit (fake do `LongMemory`, para o escopo por `user_id`); "nunca gabarito" é melhor esforço, sem garantia estrutural; um cenário do eval pode cobri-lo (INV-50 trata do que o tutor diz, não do que a memória guarda) | F3-02 (#30), F3-05 (#33) |
 | INV-46 | O `user_id` das chamadas às tools vem do sistema; um valor diferente emitido pelo modelo é sobrescrito. | RNF-05, QA-06 | unit (LLM fake) | F3-05 (#33), F3-07 (#35) |
 | INV-47 | `tools_used` lista apenas as tools realmente executadas. | RF-15 | unit (LLM fake) | F3-05 (#33) |
 | INV-48 | A mensagem do aluno é validada: não vazia e até `MAX_MESSAGE_CHARS` (premissa P-04: 2000). | RF-15, RNF-04 | integração | F3-06 (#34) |
