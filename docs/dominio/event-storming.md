@@ -151,7 +151,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 
 12 eventos. Os oito pedidos na issue #3 (`AlunoCadastrado`, `QuestaoApresentada`, `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `SimuladoIniciado`, `SimuladoFinalizado`, `ProgressoAtualizado`) são EV-04 a EV-11; os quatro acrescentados (`BancoDeQuestoesCarregado`, `ConversaIniciada`, `FatosRecuperados`, `FatoMemorizado`) vêm dos requisitos de banco curado (RF-03), memória curta (RF-17) e memória longa (RF-18).
 
-**O que não é evento (e por quê):**
+**O que não é evento (e por quê), e um evento mantido com ressalva:**
 
 - **Revisão vencida**: é um estado derivado do tempo (`due_at <= agora`), não algo que "acontece" no sistema; não há agendador nem notificação no MVP. Aparece como modelo de leitura (RM-03) e como entrada da política de seleção (PO-06). Ver PD-04.
 - **Prontidão alterada** e **ponto fraco identificado**: derivados do progresso, calculados na consulta; não há comando nem registro. Se algum dia precisarem notificar o aluno, viram eventos (pergunta em aberto, não registrada como necessidade nos requisitos).
@@ -190,7 +190,7 @@ Regra "quando evento, então comando" (roxo). Onde a regra não é disparada por
 | PO-04 | O progresso e a prontidão passam a refletir a correção; o painel refaz a consulta após cada resposta do agente. | EV-07, EV-10 | EV-11 | RF-11, RF-12, RF-20 |
 | PO-05 | Ao fim de cada turno, extrair fatos duráveis do aluno (nunca gabarito nem conteúdo de questão). | CM-02 (fim do turno) | CM-11 | RF-18 |
 | PO-06 | Ao escolher questões: revisões vencidas primeiro, depois o domínio de menor percentual de acerto; nunca a recém-respondida; respeitar filtros. | CM-05 | EV-05 | RN-07, RF-05 |
-| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06 (depois) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
+| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06 (depois; o feedback de CM-10 é a D-13) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
 | PO-08 | Toda nota de simulado é acompanhada do aviso de que é estimativa. | EV-10 | (conteúdo do resultado) | RC-03, RN-03 |
 | PO-09 | Questão de simulado só é respondida pelo fluxo do simulado; repetir a resposta ou submeter simulado finalizado é recusado com conflito (409) e nada é gravado. | CM-06, CM-10 | (recusa, sem evento: PD-12) | RN-06, RF-10, RNF-06 |
 | PO-10 | Se a Study API estiver indisponível, o Tutor informa a indisponibilidade em pt-BR e não inventa questão. | falha da tool | (mensagem ao aluno) | RNF-09, QA-01 |
