@@ -233,7 +233,7 @@ Agrupando comandos e eventos pelo objeto principal de cada passo. O detalhe (atr
 | Memória longa do aluno (`LongMemory`) | CM-03, CM-11 | EV-03, EV-12 |
 | (modelo de leitura) Progresso | (nenhum) | EV-11 |
 
-## 10. Eventos pivotais (candidatos a fronteira)
+## 10. Eventos pivotais (indícios de fronteira)
 
 Eventos que mudam a fase do fluxo e costumam indicar contextos delimitados. Foram os **indícios** usados na issue #4 para confirmar os contextos ([contextos-delimitados.md, seção 2](contextos-delimitados.md#2-como-os-contextos-foram-confirmados)).
 
