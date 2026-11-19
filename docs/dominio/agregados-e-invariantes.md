@@ -69,7 +69,7 @@ classDiagram
 
 Os atributos do diagrama são os principais, não a lista completa de campos (a lista completa é a de F1-03, #13; as chaves de referência são `user_id`, `question_id` e `mock_exam_id`). As setas tracejadas são **referências por identificador** (como as chaves estrangeiras de F1-03, #13), não composição: nenhum agregado guarda o objeto de outro.
 
-| ID | Agregado candidato | Raiz (código) | Identidade | Contexto candidato (a confirmar na #4) | Comandos e eventos ([event-storming.md](event-storming.md)) | Issues de implementação |
+| ID | Agregado candidato | Raiz (código) | Identidade | Contexto (confirmado na #4) | Comandos e eventos ([event-storming.md](event-storming.md)) | Issues de implementação |
 |---|---|---|---|---|---|---|
 | AG-01 | **Aluno** | `User` | `id` (referenciado como `user_id`) | Estudo | CM-04 `CadastrarAluno`; EV-04 | F1-03 (#13), F1-09 (#19) |
 | AG-02 | **Questão** | `Question` | `id` (referenciado como `question_id`; estável) | Estudo | CM-01, CM-05; EV-01, EV-05 | F1-03 (#13), F1-08 (#18), F1-13 (#23) |
@@ -79,7 +79,7 @@ Os atributos do diagrama são os principais, não a lista completa de campos (a 
 | AG-06 | **Conversa** | `ShortMemory` (port) | `thread_id` | Conversa | CM-02; EV-02 | F3-01 (#29) |
 | AG-07 | **Memória longa do aluno** | `LongMemory` (port) | `user_id` | Conversa | CM-03, CM-11; EV-03, EV-12 | F3-02 (#30) |
 
-AG-06 e AG-07 são candidatos **fracos**: são portas de infraestrutura (Redis e Mem0), não agregados no sentido tático do DDD. Entram aqui para completar o mapa de comandos e eventos; a issue #4 decide se a Conversa tem agregado de domínio ou só portas.
+AG-06 e AG-07 são candidatos **fracos**: são portas de infraestrutura (Redis e Mem0), não agregados no sentido tático do DDD. Entram aqui para completar o mapa de comandos e eventos; a issue #4 propõe que a Conversa não tem agregado de domínio, só portas ([contextos-delimitados.md, seção 2](contextos-delimitados.md#2-como-os-contextos-foram-confirmados)).
 
 Não são agregados:
 

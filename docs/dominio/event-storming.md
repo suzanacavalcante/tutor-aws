@@ -1,6 +1,6 @@
 # Event Storming (simplificado)
 
-Propósito: mapear o que **acontece** no domínio do Tutor AWS (eventos), o que faz acontecer (comandos, atores, políticas) e onde estão as dúvidas (hot spots), apontando cada evento para o **comando, endpoint ou tool MCP que o dispara**. Responde à issue #3 (F0.5-03). É a base dos [agregados e invariantes](agregados-e-invariantes.md), da modelagem de `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` na issue F1-03 (#13) e, depois, dos contextos delimitados (issue #4).
+Propósito: mapear o que **acontece** no domínio do Tutor AWS (eventos), o que faz acontecer (comandos, atores, políticas) e onde estão as dúvidas (hot spots), apontando cada evento para o **comando, endpoint ou tool MCP que o dispara**. Responde à issue #3 (F0.5-03). É a base dos [agregados e invariantes](agregados-e-invariantes.md), da modelagem de `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` na issue F1-03 (#13) e, depois, dos [contextos delimitados](contextos-delimitados.md) (issue #4).
 
 Os requisitos (RF-xx, RN-xx, RC-xx, RNF-xx) estão em [../requisitos.md](../requisitos.md); os termos, no [glossário](glossario.md); as histórias que originaram os eventos, em [storytelling.md](storytelling.md).
 
@@ -13,7 +13,7 @@ Premissas deste documento (detalhadas em [PD-01 a PD-13](duvidas-em-aberto.md#2-
 - Os eventos são **conceituais**: no MVP não há barramento nem publicação de eventos; `RevisaoAgendada` e `SimuladoFinalizado` "são documentados" (issues #16 e #21), isto é, aparecem no fluxo e na regra, não necessariamente como classes (PD-02).
 - Nomes de eventos e comandos em português são da **linguagem ubíqua**, não nomes de classes ou funções do código (PD-06).
 - Rejeições (404, 409, 422) são respostas de erro, **não** eventos de domínio (PD-12).
-- Onde aparece "contexto candidato" é só uma antecipação: o desenho oficial é da issue #4 (PD-07).
+- A coluna "Contexto" do catálogo de eventos foi confirmada na issue #4: o desenho oficial está em [contextos-delimitados.md](contextos-delimitados.md) (PD-07).
 
 ### Legenda (cores do Event Storming)
 
@@ -132,21 +132,21 @@ flowchart LR
 
 ## 4. Catálogo de eventos
 
-Todo evento aponta para o comando que o dispara e, quando existe, para o endpoint HTTP e a tool MCP correspondentes. "Contexto candidato" é antecipação para a issue #4 (a confirmar lá). "Estado persistido" diz se o evento deixa registro no banco (relevante para a modelagem de F1-03).
+Todo evento aponta para o comando que o dispara e, quando existe, para o endpoint HTTP e a tool MCP correspondentes. "Contexto" é o contexto delimitado confirmado na issue #4 ([contextos-delimitados.md](contextos-delimitados.md)); cada evento pertence a exatamente um. "Estado persistido" diz se o evento deixa registro no banco (relevante para a modelagem de F1-03).
 
-| ID | Evento (laranja) | Quando ocorre | Comando que o dispara | Endpoint / tool | Requisitos | Agregado | Contexto candidato | Estado persistido |
+| ID | Evento (laranja) | Quando ocorre | Comando que o dispara | Endpoint / tool | Requisitos | Agregado | Contexto | Estado persistido |
 |---|---|---|---|---|---|---|---|---|
 | EV-01 | `BancoDeQuestoesCarregado` | O banco de questões do seed é carregado (ou recarregado) no startup da Study API, sem duplicar nem apagar tentativas. | CM-01 `CarregarBancoDeQuestoes` (Sistema, no startup) | Sem endpoint: carregador idempotente do startup (F1-08, #18) | RF-03, RNF-06 | Questão | Estudo | Sim (`Question`) |
 | EV-02 | `ConversaIniciada` | Chega uma mensagem sem `thread_id` e o sistema gera um. | CM-02 `EnviarMensagem` | `POST /chat` (agent-api); frontend: botão "nova conversa" | RF-15, RF-17, RF-19 | Conversa | Conversa | Sim, na memória curta (Redis, com TTL) |
 | EV-03 | `FatosRecuperados` | O nó `recall` busca fatos do aluno na Memória longa antes de o agente responder. | CM-03 `RecuperarFatos` (Sistema, por PO-01) | Sem endpoint: nó `recall` do grafo (F3-05, #33) | RF-15, RF-18 | Memória longa do aluno | Conversa | Não (leitura) |
 | EV-04 | `AlunoCadastrado` | Um aluno é criado com nome, nível e (opcionalmente) data da prova. | CM-04 `CadastrarAluno` (Aluno, via Tutor) | `POST /users`; tool `create_user` | RF-01 | Aluno | Estudo | Sim (`User`) |
-| EV-05 | `QuestaoApresentada` | A Study API entrega ao Tutor uma **questão pública** (sem gabarito) escolhida para o aluno. | CM-05 `SolicitarQuestoes` (Aluno, via Tutor) | `POST /users/{id}/questions/next`; tool `next_questions` | RF-04, RF-05, RN-07, RN-09 | Questão (projeção pública) | Estudo (a exibição ao aluno é da Conversa) | **Não** (PD-03, HS-03) |
+| EV-05 | `QuestaoApresentada` | A Study API entrega ao Tutor uma **questão pública** (sem gabarito) escolhida para o aluno. | CM-05 `SolicitarQuestoes` (Aluno, via Tutor) | `POST /users/{id}/questions/next`; tool `next_questions` | RF-04, RF-05, RN-07, RN-09 | Questão (projeção pública) | Estudo | **Não** (PD-03, HS-03) |
 | EV-06 | `QuestaoRespondida` | O aluno responde uma questão (resposta avulsa) ou as respostas de um simulado são submetidas. | CM-06 `ResponderQuestao` (avulsa) ou CM-10 `SubmeterSimulado` (uma por questão) | `POST /users/{id}/answers`; tool `submit_answer`; ou `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-06, RF-07, RF-10 | Tentativa | Estudo | Sim (`Attempt`, junto com EV-07: PD-09) |
 | EV-07 | `RespostaCorrigida` | A resposta é corrigida de forma determinística; o resultado (`correct`) fica gravado. | CM-07 `CorrigirResposta` (Sistema, por PO-02) | Mesma chamada de EV-06 (sem endpoint próprio): função `grade` | RF-06, RF-07, RN-04, RC-04 | Tentativa | Estudo | Sim (`Attempt.correct`) |
 | EV-08 | `RevisaoAgendada` | A caixa de Leitner da questão é atualizada e a próxima revisão fica marcada (`due_at`). | CM-08 `AgendarRevisao` (Sistema, por PO-03) | Mesma chamada de EV-06: funções `update_leitner` e `next_due` (F1-06, #16) | RF-08, RN-02 | Estado de revisão | Estudo | Sim (`ReviewState`) |
 | EV-09 | `SimuladoIniciado` | Um simulado é criado, com as questões distribuídas pelos pesos dos domínios, e entregue sem gabarito. | CM-09 `IniciarSimulado` (Aluno, via Tutor) | `POST /users/{id}/mock-exams`; tool `start_mock_exam` | RF-09, RN-05 | Simulado | Estudo | Sim (`MockExam`) |
 | EV-10 | `SimuladoFinalizado` | As respostas do simulado são corrigidas, a nota (percentual de acerto, nota estimada e nota por domínio, cujo formato é a D-09) é calculada e o simulado é marcado como finalizado. | CM-10 `SubmeterSimulado` (Aluno, via Tutor) | `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-10, RN-03, RN-06, RC-03 | Simulado | Estudo | Sim (`MockExam.finished_at` e notas) |
-| EV-11 | `ProgressoAtualizado` | O progresso do aluno (acerto por domínio e tópico, pontos fracos, prontidão, revisões vencidas) passa a refletir uma nova correção. | Sem comando próprio: PO-04 reage a EV-07 e EV-10, que vêm de CM-06 e CM-10 | Escrita: `POST /users/{id}/answers` e `POST /mock-exams/{id}/submit`. Leitura: `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api, painel) | RF-11, RF-12, RF-20 | (Progresso é modelo de leitura, não agregado) | Estudo (exibido pela Apresentação) | **Não**: derivado por consulta (PD-04) |
+| EV-11 | `ProgressoAtualizado` | O progresso do aluno (acerto por domínio e tópico, pontos fracos, prontidão, revisões vencidas) passa a refletir uma nova correção. | Sem comando próprio: PO-04 reage a EV-07 e EV-10, que vêm de CM-06 e CM-10 | Escrita: `POST /users/{id}/answers` e `POST /mock-exams/{id}/submit`. Leitura: `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api, painel) | RF-11, RF-12, RF-20 | (Progresso é modelo de leitura, não agregado) | Estudo | **Não**: derivado por consulta (PD-04) |
 | EV-12 | `FatoMemorizado` | Um fato durável do aluno ("confundo S3 com EBS", "minha prova é dia 20") é gravado na Memória longa. | CM-11 `MemorizarFatos` (Sistema, por PO-05) | Sem endpoint: nó `remember` do grafo (F3-05, #33), ao fim de cada turno do `POST /chat` | RF-18, RNF-08 | Memória longa do aluno | Conversa | Sim (Mem0 + pgvector), melhor esforço |
 
 12 eventos. Os oito pedidos na issue #3 (`AlunoCadastrado`, `QuestaoApresentada`, `QuestaoRespondida`, `RespostaCorrigida`, `RevisaoAgendada`, `SimuladoIniciado`, `SimuladoFinalizado`, `ProgressoAtualizado`) são EV-04 a EV-11; os quatro acrescentados (`BancoDeQuestoesCarregado`, `ConversaIniciada`, `FatosRecuperados`, `FatoMemorizado`) vêm dos requisitos de banco curado (RF-03), memória curta (RF-17) e memória longa (RF-18).
@@ -155,7 +155,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 
 - **Revisão vencida**: é um estado derivado do tempo (`due_at <= agora`), não algo que "acontece" no sistema; não há agendador nem notificação no MVP. Aparece como modelo de leitura (RM-03) e como entrada da política de seleção (PO-06). Ver PD-04.
 - **Prontidão alterada** e **ponto fraco identificado**: derivados do progresso, calculados na consulta; não há comando nem registro. Se algum dia precisarem notificar o aluno, viram eventos (pergunta em aberto, não registrada como necessidade nos requisitos).
-- **`FatosRecuperados` (EV-03)** é um evento de leitura: nada muda no domínio ao recuperar fatos. Foi mantido para registrar onde a Memória longa entra no turno (PO-01); a issue #4 ou o LLD podem reclassificá-lo como modelo de leitura.
+- **`FatosRecuperados` (EV-03)** é um evento de leitura: nada muda no domínio ao recuperar fatos. Foi mantido para registrar onde a Memória longa entra no turno (PO-01); a issue #4 o manteve no contexto Conversa (reclassificá-lo como modelo de leitura não mudaria o contexto), e o LLD pode reclassificá-lo.
 - **Data da prova alterada**: não há comando para isso nos requisitos (só `POST /users`); ver HS-02 e D-02.
 
 ## 5. Comandos
@@ -233,9 +233,9 @@ Agrupando comandos e eventos pelo objeto principal de cada passo. O detalhe (atr
 | Memória longa do aluno (`LongMemory`) | CM-03, CM-11 | EV-03, EV-12 |
 | (modelo de leitura) Progresso | (nenhum) | EV-11 |
 
-## 10. Eventos pivotais (candidatos a fronteira)
+## 10. Eventos pivotais (indícios de fronteira)
 
-Eventos que mudam a fase do fluxo e costumam indicar contextos delimitados. São **indícios** para a issue #4, não decisões.
+Eventos que mudam a fase do fluxo e costumam indicar contextos delimitados. Foram os **indícios** usados na issue #4 para confirmar os contextos ([contextos-delimitados.md, seção 2](contextos-delimitados.md#2-como-os-contextos-foram-confirmados)).
 
 | Evento | Por que é pivotal |
 |---|---|
