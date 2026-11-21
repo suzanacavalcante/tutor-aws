@@ -1,0 +1,213 @@
+# Estilo arquitetural dos serviços
+
+Propósito: escolher e justificar a estrutura interna dos serviços Python (e do frontend), comparando Hexagonal, Onion, Clean e Vertical Slice. Responde à issue #5 (F0.5-05). A decisão está registrada no [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Serviços e fronteiras vêm de [contextos-delimitados.md](../dominio/contextos-delimitados.md); requisitos, de [requisitos.md](../requisitos.md).
+
+Estado: **proposta para aprovação do responsável** (ADR com status "proposto"). Fatos sobre a origem dos estilos (autores e anos) conferidos em fonte online na revisão do tech lead: Hexagonal (Cockburn, 2005), Onion (Palermo, 2008), Clean (Martin, 2012) e Vertical Slice (Bogard, 2018, [post original](https://www.jimmybogard.com/vertical-slice-architecture/)).
+
+## 1. Resumo da decisão
+
+| Serviço | Contexto | Estilo | Por quê (uma linha) |
+|---|---|---|---|
+| study-api | Estudo (BC-01) | **Clean/Hexagonal em 4 pastas**: `domain`, `application`, `infrastructure`, `api` | Tem as regras de negócio e a regra de ouro (RC-04, RNF-01, RNF-15, RC-05) |
+| agent-api | Conversa (BC-02) | **Enxuto, com portas** `ShortMemory` e `LongMemory` | Não tem agregado de domínio ([contextos-delimitados.md, seção 2, item 3](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados); AG-06 e AG-07 são portas); as bordas trocáveis são Redis e Mem0 (RNF-08, T-05) |
+| mcp-server | Integração (BC-03) | **Plano**: `config`, `client`, `server` | Só traduz; sem estado nem regra (PD-15) |
+| frontend | Apresentação (BC-04) | **Convenção do Next.js (App Router)** | Só exibe e repassa; o framework já dá a estrutura |
+
+## 2. Os quatro estilos
+
+| | Hexagonal (Ports & Adapters) | Onion | Clean | Vertical Slice |
+|---|---|---|---|---|
+| **Origem** | Alistair Cockburn, 2005 | Jeffrey Palermo, 2008 | Robert C. Martin, 2012 | Jimmy Bogard, 2018 |
+| **Ideia central** | O núcleo fala com o mundo só por **portas**; **adaptadores** conectam UI, banco e serviços | Modelo de domínio no centro; tudo depende dele, em círculos concêntricos | Regra de dependência: o código-fonte aponta só para dentro; casos de uso no centro | Organizar por **funcionalidade** (fatia vertical), não por camada técnica |
+| **Princípios** | Isolar o núcleo; inversão de dependência (portas como interfaces); simetria entre entrada e saída | Domínio sem dependência de infraestrutura; inversão de dependência | Regra de dependência; casos de uso como unidade; frameworks são detalhe | Coesão por funcionalidade; acoplar dentro da fatia, desacoplar entre fatias |
+| **Camadas ou partes** | Núcleo (domínio + aplicação), portas, adaptadores *driving* (entrada) e *driven* (saída) | Modelo de domínio, serviços de domínio, serviços de aplicação, infraestrutura e UI | Entidades, casos de uso, adaptadores de interface, frameworks e drivers | Uma pasta por funcionalidade, com tudo dela (rota, lógica, acesso a dados) |
+| **Vantagens** | Testa o núcleo com fakes das portas; troca de borda sem tocar o núcleo | Domínio protegido e testável | Casos de uso explícitos e nomeados; dependência verificável | Pouca cerimônia; mudar uma funcionalidade toca poucos lugares |
+| **Limitações** | Não prescreve a organização interna do núcleo; risco de uma porta por tudo | Camadas de nomes parecidos com Clean; pouca prescrição de como organizar casos de uso | Mais classes e mapeamentos (entidade, modelo ORM, schema); cerimônia excessiva em CRUD | Sem regra de dependência embutida: a regra de negócio pode duplicar entre fatias ou vazar para o framework |
+| **Custo de adoção** (1 pessoa) | Médio: definir portas e a composição | Médio | Médio a alto: mais pastas e mapeamentos | Baixo no início; sobe quando as fatias passam a compartilhar regra |
+
+Hexagonal, Onion e Clean são variações da mesma ideia (dependência apontando para o domínio); as diferenças são de vocabulário e de quanto prescrevem. Vertical Slice responde a outra pergunta (como agrupar o código) e é **combinável** com os demais.
+
+## 3. Critérios de decisão
+
+Os critérios saem dos RNFs e dos trade-offs já registrados (T-05 em [requisitos.md](../requisitos.md)). A avaliação é qualitativa (alto, médio, baixo); **não há pesos nem notas numéricas**, porque seriam precisão inventada.
+
+| ID | Critério | Origem | Hexagonal | Onion | Clean | Vertical Slice |
+|---|---|---|---|---|---|---|
+| CR-01 | Regras puras testáveis sem framework, banco nem rede | RNF-15, RNF-16, RNF-17 | alto | alto | alto | médio (depende de disciplina) |
+| CR-02 | Domínio proibido de importar `fastapi` e `sqlalchemy`, **verificável por script** | RNF-15, RNF-22 | alto | alto | alto | baixo (não há camada a verificar) |
+| CR-03 | Borda trocável e fake em teste (Redis, Mem0, banco) | RNF-08, RNF-17, RNF-22 | alto | médio | alto | baixo |
+| CR-04 | Fronteira de transação explícita (`Attempt` + `ReviewState` atômicos) | RNF-06 | médio (a camada de aplicação cuida) | médio | alto (caso de uso é a unidade) | alto (a fatia é a unidade) |
+| CR-05 | Schema público separado da entidade com `correct_keys` (anti-vazamento estrutural) | RNF-01 | alto | médio | alto | médio |
+| CR-06 | Simplicidade e custo para equipe de uma pessoa | T-05, issue #5 | médio | médio | baixo a médio | alto |
+| CR-07 | Manutenibilidade e navegabilidade (achar onde mudar e mudar sem efeito colateral) | RNF-22 | médio | médio | médio (alto com casos de uso nomeados) | alto |
+
+Leitura: Vertical Slice vence em simplicidade e manutenibilidade, mas perde onde o projeto tem **requisitos verificáveis de dependência** (CR-02, CR-03, CR-05). Hexagonal e Clean empatam no essencial; Onion fica um nível abaixo em CR-03 e CR-05 (menos prescrição de portas e de schema); a escolha é de vocabulário e de custo.
+
+## 4. Decisão
+
+### 4.1 study-api: Clean/Hexagonal pragmático
+
+Adota-se o **núcleo do Clean** (regra de dependência e casos de uso) com o **vocabulário do Hexagonal** (portas na aplicação, adaptadores na borda), em quatro pastas, as mesmas da proposta da issue #5 e da F1-02 (#12):
+
+| Pasta | Papel | Equivale a |
+|---|---|---|
+| `domain` | Entidades e regras puras (`rules.py`), `exam_spec.py`, erros de domínio | Entidades (Clean); núcleo (Hexagonal) |
+| `application` | Casos de uso e **portas** (repositórios, unidade de trabalho, relógio) | Casos de uso (Clean); portas (Hexagonal) |
+| `infrastructure` | Adaptadores *driven*: SQLAlchemy, repositórios, seed, relógio | Frameworks e drivers; adaptadores de saída |
+| `api` | Adaptadores *driving*: routers FastAPI, schemas Pydantic, dependências | Adaptadores de interface; adaptadores de entrada |
+
+Dentro de `application`, **um arquivo por caso de uso** (empréstimo do Vertical Slice, sem adotá-lo por inteiro): ajuda a navegar (CR-07) e a achar a fronteira de transação (CR-04).
+
+Por que não Vertical Slice puro: a study-api concentra as regras da regra de ouro e o RNF-15 exige provar que o domínio não importa o framework; sem camadas não há o que verificar (CR-02). Por que não Onion: tem o mesmo efeito do Clean com mais camadas nominais (serviços de domínio e de aplicação) do que o projeto precisa.
+
+### 4.2 Demais serviços
+
+| Serviço | Estrutura | Justificativa |
+|---|---|---|
+| agent-api | Plana, com `ports.py` e `adapters/` | Não há regra de negócio (PD-15 para a Integração; para a Conversa, [seção 2, item 3 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados): AG-06 e AG-07 são portas, não agregados). A abstração só entra onde há borda externa trocável (T-05): `ShortMemory` (Redis) e `LongMemory` (Mem0). O grafo LangGraph é a "aplicação" e depende das portas |
+| mcp-server | `config`, `client`, `server` | É uma camada anticorrupção sem estado nem regra (PD-15); três módulos bastam (F2-01 e F2-02) |
+| frontend | `app/` (páginas e rotas de proxy), `components/`, `lib/` | Convenção do framework; adicionar camadas seria cerimônia sem requisito que a exija |
+
+## 5. Estrutura de pastas final
+
+### 5.1 study-api
+
+```text
+study-api/
+├── app/
+│   ├── main.py                  # cria o FastAPI e monta as dependências (raiz de composição)
+│   ├── config.py                # pydantic-settings (RNF-21)
+│   ├── domain/                  # só biblioteca padrão
+│   │   ├── entities.py          # User, Question, Attempt, ReviewState, MockExam
+│   │   ├── rules.py             # funções puras; `now` e `seed` por parâmetro (RNF-15)
+│   │   ├── exam_spec.py         # valores do exame, único lugar (RNF-21)
+│   │   └── errors.py            # erros de domínio (não são HTTP)
+│   ├── application/             # depende só de domain
+│   │   ├── ports.py             # Protocols: repositórios, UnitOfWork, Clock
+│   │   └── use_cases/           # um arquivo por caso de uso (cadastrar aluno, próximas questões, responder, simulado, progresso, fila de revisão, tópicos)
+│   ├── infrastructure/          # implementa as portas; depende de application e domain
+│   │   ├── db.py                # engine e sessão SQLAlchemy 2
+│   │   ├── models.py            # modelos ORM (separados das entidades)
+│   │   ├── repositories.py      # adaptadores dos repositórios
+│   │   ├── unit_of_work.py      # transação atômica (RNF-06)
+│   │   ├── clock.py
+│   │   └── seed.py              # carrega seed/questions.json (RNF-22)
+│   └── api/                     # adaptadores de entrada; depende de application
+│       ├── routers/
+│       ├── schemas.py           # schemas públicos, sem campos proibidos (RNF-01)
+│       ├── dependencies.py      # liga casos de uso aos adaptadores (raiz de composição)
+│       └── errors.py            # erro de domínio -> 404, 409, 422 (RF-13)
+├── seed/questions.json
+└── tests/
+    ├── unit/                    # domain (sem fakes) e application (com fakes das portas)
+    ├── integration/             # infrastructure e api (SQLite em memória)
+    └── architecture/            # fitness functions (F1-14)
+```
+
+### 5.2 agent-api
+
+```text
+agent-api/
+├── app/
+│   ├── main.py                  # FastAPI e composição (escolhe adaptadores reais ou fakes)
+│   ├── config.py
+│   ├── ports.py                 # ShortMemory e LongMemory (Protocols)
+│   ├── adapters/                # redis_memory.py, mem0_memory.py (falha vira log, RNF-08)
+│   ├── graph.py                 # LangGraph: recall -> agent -> remember
+│   ├── prompts.py               # system prompt do Tutor
+│   ├── tools.py                 # carga das tools MCP com retry e backoff (RNF-10)
+│   ├── observability.py         # handler do Langfuse, condicional às chaves
+│   └── routes.py                # /chat, /history, /progress, /health
+└── tests/                       # tudo com fakes (RNF-17)
+```
+
+### 5.3 mcp-server
+
+```text
+mcp-server/
+├── app/
+│   ├── config.py                # STUDY_API_URL, timeouts, retries, porta
+│   ├── client.py                # único módulo que usa httpx; erros viram dict (F2-01)
+│   └── server.py                # FastMCP e as 9 tools; saída = dict do client (F2-02)
+└── tests/
+```
+
+### 5.4 frontend
+
+```text
+frontend/
+├── app/                         # App Router
+│   ├── page.tsx                 # chat e painel de progresso
+│   └── api/{chat,progress}/route.ts   # únicas rotas que falam com a agent-api (RNF-07)
+├── components/
+└── lib/                         # tipos e cliente das rotas de proxy
+```
+
+Os nomes de arquivo são a **forma-alvo**; o LLD de cada serviço pode dividir ou unir módulos sem mudar a regra de dependência. A raiz do repositório (onde ficam as pastas dos serviços) é decisão da F1-02.
+
+## 6. Regra de dependência
+
+**Regra:** as dependências de código apontam para dentro. Vale por inteiro na study-api; nos demais serviços há regras mais leves (regra 4).
+
+```mermaid
+flowchart LR
+    api[api] --> application[application]
+    infrastructure[infrastructure] --> application
+    application --> domain[domain]
+    api --> domain
+    infrastructure --> domain
+    main[main.py] -.->|compõe| api
+    main -.->|compõe| infrastructure
+```
+
+| Regra | Pode importar | Não pode importar |
+|---|---|---|
+| 1. `domain` | biblioteca padrão e o próprio `domain` | `fastapi`, `sqlalchemy`, `application`, `infrastructure`, `api`; `pydantic` depende da [D-23](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| 2. `application` | `domain` e a biblioteca padrão | `fastapi`, `sqlalchemy`, `pydantic`, `infrastructure`, `api` |
+| 3. `infrastructure` e `api` | `application` e `domain` | um ao outro. Exceção: a raiz de composição (`main.py` e `api/dependencies.py`) importa `infrastructure` para ligar as portas |
+| 4. Outros serviços (proposta; verificação: [D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)) | agent-api: `graph` e `routes` dependem de `ports`, não de `adapters`; mcp-server: só `client` usa `httpx`, e `server` só importa `client`; frontend: só `app/api/*` lê as URLs internas | os módulos acima importarem as bibliotecas de borda (`redis`, `mem0`, `httpx`) diretamente |
+
+**Como será verificada:** a fitness function de dependência da F1-14 (#24) analisa os imports de cada arquivo com `ast` e falha o teste se uma regra for violada (RNF-15, RNF-22). O texto da issue #24 cobre apenas parte da regra 1 (`domain` sem `fastapi`, `sqlalchemy`, `pydantic` se decidido, `infrastructure` e `api`); o import de `application` pelo `domain` e as regras 2, 3 e 4 **não estão no escopo atual da #24** e exigem ampliá-lo (D-24). Complementos já previstos: `rules.py` sem `datetime.now()` nem `random` global; todo endpoint com `response_model` (RF-13). Até a F1-14 existir, a regra vale por revisão de PR.
+
+## 7. Princípios aplicados
+
+| Princípio | Onde aparece |
+|---|---|
+| **Separação de responsabilidades (SoC)** | Quatro pastas na study-api: regra (`domain`), orquestração (`application`), tecnologia (`infrastructure`), protocolo HTTP (`api`). Entre serviços, a fronteira dos contextos ([seção 4 do Context Map](../dominio/contextos-delimitados.md#4-context-map)) |
+| **Inversão de dependência (DIP)** | `application` define as portas e `infrastructure` as implementa; a agent-api depende de `ShortMemory` e `LongMemory`, não de Redis nem de Mem0 |
+| **S, responsabilidade única** | Um caso de uso por arquivo; `rules.py` só tem regra; `client.py` só fala HTTP |
+| **O, aberto/fechado** | Trocar Mem0 por outra memória é um adaptador novo (RNF-22); questão nova entra pelo `seed/questions.json`, sem mudar código |
+| **L, substituição de Liskov** | O fake em memória e o adaptador real cumprem o mesmo contrato da porta; o mesmo teste de contrato pode rodar nos dois |
+| **I, segregação de interfaces** | Portas pequenas e por papel (repositório por agregado, `Clock`, `UnitOfWork`), sem um "repositório geral" |
+| **D, inversão de dependência** | Mesmo item do DIP acima |
+
+## 8. O que NÃO será adotado
+
+| Não adotar | Motivo |
+|---|---|
+| Vertical Slice puro na study-api | Sem camadas, a regra de dependência não é verificável (CR-02); só se empresta "um arquivo por caso de uso" |
+| Um pacote ou distribuição por camada | Cerimônia de empacotamento sem ganho para uma pessoa; a fronteira é a pasta, checada por `ast` |
+| Interface (porta) para tudo | Só onde há borda externa ou regra de negócio (T-05). Funções puras e módulos internos não ganham interface |
+| Repositório genérico e *mediator*/barramento de comandos | Abstrai pouco e esconde o fluxo; o caso de uso é chamado diretamente |
+| CQRS e barramento de eventos | Os eventos são conceituais (PD-02, D-16); consultas de progresso são SQL direto (RNF-13) |
+| Contêiner de injeção de dependência | O `Depends` do FastAPI e uma raiz de composição simples bastam |
+| DDD tático completo (fábricas, objetos de valor para tudo, serviços de domínio por padrão) | Os agregados são cinco e pequenos ([agregados-e-invariantes.md](../dominio/agregados-e-invariantes.md)); só entra o que uma regra exigir |
+| Apresentadores e portas de saída por caso de uso (Clean ortodoxo) | O retorno do caso de uso é um objeto simples; o router o converte em schema |
+| Camadas Clean/Hexagonal em agent-api, mcp-server e frontend | Não têm regra de negócio (PD-15 para Integração e Apresentação; [seção 2 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados) para a Conversa); a camada só adicionaria arquivos |
+| Mapeamento entre entidade, ORM e schema em cada salto | Só dois mapeamentos, ambos com motivo: ORM <-> entidade (RNF-15) e entidade -> schema (RNF-01) |
+
+**Custo assumido:** o mapeamento ORM <-> entidade duplica campos nos cinco agregados. É o preço de manter o domínio sem SQLAlchemy (RNF-15); se virar incômodo, registra-se em [debito-tecnico.md](../debito-tecnico.md) em vez de afrouxar a regra.
+
+## 9. Rastreabilidade
+
+| Item | Origem |
+|---|---|
+| Study API em Clean/Hexagonal | RC-05, RNF-22 |
+| Domínio sem `fastapi` e `sqlalchemy`; fitness function | RNF-15; F1-14 (#24) |
+| Estrutura de pastas da study-api | F1-02 (#12) |
+| Portas `ShortMemory` e `LongMemory` | T-05; F3-01 (#29), F3-02 (#30); RNF-08, RNF-11 |
+| Estrutura do mcp-server | F2-01 (#26), F2-02 (#27) |
+| ADR | [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) (número reservado pela #7; ver o ADR) |
+| Dúvidas | [D-23 e D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
+
+A linha do [DAS](../das.md) (requisito, ADR, componente, teste) para RNF-15 e RNF-22 será preenchida na issue #10, que cria a matriz.
