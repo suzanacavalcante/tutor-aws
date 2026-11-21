@@ -32,8 +32,11 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-22 | O `GET /history/{thread_id}` da agent-api é consumido por quem? O RM-06 lista o frontend, mas o RNF-07 limita o navegador a `api/chat` e `api/progress` e a F5-01 (#39) só prevê essas duas rotas. O frontend precisa recarregar o histórico da conversa (rota de proxy nova, que seria requisito novo) ou o endpoint serve só ao eval e ao diagnóstico? | Hoje o endpoint não tem consumidor no navegador. | Responsável | RF-17, RNF-07; F3-06 (#34), F5-01 (#39) |
 | D-23 | A camada `domain` da study-api pode usar `pydantic` (validação e entidades) ou fica só com a biblioteca padrão (`dataclasses`)? A issue #24 trata como "se decidido". A proposta do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) é só biblioteca padrão. | Muda a regra de dependência verificada pela fitness function e o esforço de mapear entidade <-> schema. | Tech lead | F1-02 (#12), F1-14 (#24), RNF-15 |
 | D-24 | A fitness function de dependência (#24) trata só `app/domain` (parte da regra 1). Devem ser verificadas por script também a regra entre `infrastructure` e `api` e as regras dos demais serviços (agent-api, mcp-server, frontend), ou valem só por revisão de PR? | Sem verificação, a regra de dependência dos outros serviços é só convenção; ampliar a #24 muda o seu escopo. | Tech lead | F1-14 (#24), F2-01 (#26), F3-06 (#34), RNF-22, ADR-0008 |
+| D-25 | O RNF-14 (p95 <= 20 s, teto de 30 s) foi pensado para a API do Claude. Para o LLM local (Ollama, candidato `qwen3:8b`, atrás de `LLMProvider`), o responsável adotou, em 2026-11-21, **sem thinking como padrão, p95 <= 10 s e teto de 30 s, a validar na Fase 3** (DS-02 em [system-design.md](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)). O RNF-14, o P-02, o QA-10 e, na parte do provedor, o RNF-03, o RNF-12, o RL-05 e o EX-01 (que citam a Anthropic) precisam ser revisados? Não foram editados. | `requisitos.md` e o system design divergem até a revisão; sem ela, o critério de aceite do RNF-14 testa a meta errada. | Responsável | RNF-14, RNF-12, RNF-03, QA-10, P-02, RL-05, EX-01; F3-05 (#33), F3-06 (#34), #63 |
+| D-26 | Como a Study API sabe que uma questão **foi servida a esse aluno e ainda está aberta** (para recusar resposta fora de contexto, idempotente por questão servida)? (a) registro de "questão servida" (ex.: `QuestionServed` ou campo em `ReviewState`); (b) deduzir de `next_questions` com expiração. Qual o código HTTP da resposta repetida (409 ou devolver o mesmo resultado)? Liga-se à D-03 (a Study API hoje não guarda a apresentação, PD-03) e à D-08. Proposta do tech lead nas notas das issues #13 e #20, não decidida. | Sem isso, a guarda A3 do [system design](../arquitetura/system-design.md#111-ação-garantia-em-código) não tem como ser implementada; muda INV-17 e o schema. | Responsável (registrar antes da implementação) | RNF-06, RNF-01; F1-03 (#13), F1-10 (#20), D-03, D-08, #63 |
+| D-27 | Guarda de escrita da `agent-api` (proposta do tech lead, #33): (1) vale também para `submit_mock_exam` (respostas vindas de mensagens do aluno, `mock_exam_id` do estado)? (2) o `user_id` é sobrescrito na guarda ou no `mcp-server` (RNF-05)? (3) como a questão pendente se comporta com `n` > 1 e com a questão do simulado? (4) com Redis fora (Q-03 decidida), `next_questions` entrega uma questão que não poderá ser respondida: o Tutor avisa, ou a tool é retirada? (5) a estrutura da agent-api do [estilo, 5.2](../arquitetura/estilo-arquitetural.md#52-agent-api) ganha `LLMProvider` (3ª porta) e o módulo da guarda? | Define o alcance da garantia e se o ADR-0008 precisa de ajuste na pasta da agent-api. | Tech lead (aceite em ADR: responsável) | RNF-05, RNF-11, FN-04, ADR-0008; F3-01 (#29), F3-05 (#33), #7, #63 |
 
-24 perguntas em aberto (D-01 a D-24). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4 e D-23 e D-24, pela issue #5. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
+27 perguntas em aberto (D-01 a D-27). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4 D-23 e D-24, pela issue #5; D-25 a D-27, pela issue #63. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
 ### Perguntas já registradas em `requisitos.md` que tocam o domínio
 
@@ -42,6 +45,7 @@ Não são repetidas como D-NN; ficam como referência para o refinamento.
 | ID | Resumo | Onde aparece neste diretório |
 |---|---|---|
 | [Q-01](../requisitos.md#92-perguntas-em-aberto) | A versão vigente do exame é o CLF-C02, com os mesmos domínios e pesos? | [glossário](glossario.md#1-o-exame-e-o-aluno): Exame, Domínio do exame |
+| [Q-03](../requisitos.md#92-perguntas-em-aberto) | **Decidida pelo responsável em 2026-11-21** (referência para o LLD da #29; `requisitos.md` não editado): com o Redis fora, o chat continua para conversa e leitura, sem histórico, e `submit_answer` é recusado com mensagem clara, pois a guarda não valida a questão pendente. Consequências em D-27 | [system-design.md](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo), DS-03 |
 | [Q-04](../requisitos.md#92-perguntas-em-aberto) | Questões não respondidas contam como erradas? Tamanho do simulado com banco menor que o exame? | INV-25, INV-30; HS-14 |
 | [Q-08](../requisitos.md#92-perguntas-em-aberto) | Os níveis mudam o comportamento ou só são registrados? | [glossário](glossario.md#1-o-exame-e-o-aluno): Nível |
 | [Q-09](../requisitos.md#92-perguntas-em-aberto) | Limiares de prontidão | INV-40; D-06 |
@@ -80,27 +84,28 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #3 (esta issue) | D-18 |
 | #4 (Bounded Contexts) | D-15, D-17; impacto de fronteira também em D-01, D-02, D-10, D-13, D-16, D-19, D-20, D-21 e D-22 |
 | #5 (estilo arquitetural) | D-23, D-24 |
+| #63 (system design) | D-25, D-26, D-27 (Q-03 decidida) |
 | #6 (HLD, C4) | D-20, D-21 |
 | #7 (ADRs) | D-15, D-16, D-17, D-20, D-21 |
 | #9 (threat model) | D-10, D-21 |
 | #10 (DAS e aprovação da Fase 0.5) | D-18 |
 | #11 (F1-01, `exam_spec`) | Q-01, D-07 |
 | #12 (F1-02, esqueleto da study-api) | D-23 |
-| #13 (F1-03, modelo) | D-02, D-14 |
+| #13 (F1-03, modelo) | D-02, D-14, D-26 |
 | #14 (F1-04, schemas) | D-02, D-09 |
 | #15 (F1-05, seleção) | D-03 |
 | #16 (F1-06, Leitner) | D-04, D-16 |
 | #17 (F1-07, simulado, nota e prontidão) | D-06, D-09, D-11, Q-09 |
 | #18 (F1-08) e #23 (F1-13) | D-12 |
 | #19 (F1-09, `/users` e tópicos) | D-02, D-12 |
-| #20 (F1-10, respostas) | D-03, D-08, D-12 |
+| #20 (F1-10, respostas) | D-03, D-08, D-12, D-26 |
 | #21 (F1-11, simulado) | D-07, D-08, D-09, D-10, D-11, D-13, D-16, Q-04 |
 | #22 (F1-12, progresso) | D-05, D-06, D-19 |
 | #24 (F1-14, fitness functions) | D-23, D-24 |
 | #25 (F1-15, fechamento) | D-16 |
 | #27 (F2-02, tools) | D-13 |
 | #30 (F3-02, memória longa) | D-21 |
-| #33 (F3-05, grafo) | D-01, D-14, D-15 |
+| #33 (F3-05, grafo) | D-01, D-14, D-15, D-25, D-27 |
 | #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22 |
 | #39 (F5-01, rotas de proxy) | D-22 |
 | #40 (F5-02, chat) | D-01 |
