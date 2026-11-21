@@ -30,7 +30,6 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-20 | O `GET /progress/{user_id}` da agent-api (proxy fino para o progresso da Study API) chega ao Estudo pela tool `get_progress`, via mcp-server (a camada anticorrupção, único caminho entre Conversa e Estudo), ou por HTTP direto da agent-api à study-api? A issue #34 pede "via MCP client ou HTTP; decidir e documentar". | Define se existe o relacionamento RL-04 do Context Map (segunda dependência da Conversa sobre o Estudo, fora da camada anticorrupção), se o painel passa a depender de `tools_loaded` (RNF-10) e onde ficam timeouts e tradução de erros do progresso. | Tech lead (candidato a ADR) | RNF-07, RNF-10; F3-06 (#34), #6, #7; [contextos-delimitados.md](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto) |
 | D-21 | O Mem0 usa "mesmo Postgres" (#30) e a extensão `vector` fica "no banco da aplicação" (#43). As tabelas do Mem0 e as do Estudo ficam no mesmo banco e com as mesmas credenciais, ou em banco ou esquema separados, com papel de acesso próprio por contexto? | Com credenciais compartilhadas, o isolamento do gabarito entre Estudo e Conversa fica só por convenção (PD-14): o processo do Tutor poderia ler a tabela de questões. | Tech lead e threat model | RNF-01, RNF-05; F3-02 (#30), F6-01 (#43), F6-02 (#44), #6, #7, #9 |
 | D-22 | O `GET /history/{thread_id}` da agent-api é consumido por quem? O RM-06 lista o frontend, mas o RNF-07 limita o navegador a `api/chat` e `api/progress` e a F5-01 (#39) só prevê essas duas rotas. O frontend precisa recarregar o histórico da conversa (rota de proxy nova, que seria requisito novo) ou o endpoint serve só ao eval e ao diagnóstico? | Hoje o endpoint não tem consumidor no navegador. | Responsável | RF-17, RNF-07; F3-06 (#34), F5-01 (#39) |
-
 | D-23 | A camada `domain` da study-api pode usar `pydantic` (validação e entidades) ou fica só com a biblioteca padrão (`dataclasses`)? A issue #24 trata como "se decidido". A proposta do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) é só biblioteca padrão. | Muda a regra de dependência verificada pela fitness function e o esforço de mapear entidade <-> schema. | Tech lead | F1-02 (#12), F1-14 (#24), RNF-15 |
 | D-24 | A fitness function de dependência (#24) trata só `app/domain` (parte da regra 1). Devem ser verificadas por script também a regra entre `infrastructure` e `api` e as regras dos demais serviços (agent-api, mcp-server, frontend), ou valem só por revisão de PR? | Sem verificação, a regra de dependência dos outros serviços é só convenção; ampliar a #24 muda o seu escopo. | Tech lead | F1-14 (#24), F2-01 (#26), F3-06 (#34), RNF-22, ADR-0008 |
 
@@ -85,9 +84,8 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #7 (ADRs) | D-15, D-16, D-17, D-20, D-21 |
 | #9 (threat model) | D-10, D-21 |
 | #10 (DAS e aprovação da Fase 0.5) | D-18 |
-| #12 (F1-02, esqueleto da study-api) | D-23 |
-| #24 (F1-14, fitness functions) | D-23, D-24 |
 | #11 (F1-01, `exam_spec`) | Q-01, D-07 |
+| #12 (F1-02, esqueleto da study-api) | D-23 |
 | #13 (F1-03, modelo) | D-02, D-14 |
 | #14 (F1-04, schemas) | D-02, D-09 |
 | #15 (F1-05, seleção) | D-03 |
@@ -98,6 +96,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #20 (F1-10, respostas) | D-03, D-08, D-12 |
 | #21 (F1-11, simulado) | D-07, D-08, D-09, D-10, D-11, D-13, D-16, Q-04 |
 | #22 (F1-12, progresso) | D-05, D-06, D-19 |
+| #24 (F1-14, fitness functions) | D-23, D-24 |
 | #25 (F1-15, fechamento) | D-16 |
 | #27 (F2-02, tools) | D-13 |
 | #30 (F3-02, memória longa) | D-21 |
