@@ -10,6 +10,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [hld.md](hld.md) | Visão de alto nível (C4 níveis 1 e 2) e estilo arquitetural |
 | [das.md](das.md) | Design Approval Sheet: rastreabilidade e aprovação por fase |
 | [debito-tecnico.md](debito-tecnico.md) | Registro de débito técnico |
+| [arquitetura/estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) | Comparação Hexagonal, Onion, Clean e Vertical Slice, decisão e estrutura de pastas de cada serviço |
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`) |

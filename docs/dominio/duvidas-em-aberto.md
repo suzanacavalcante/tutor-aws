@@ -31,7 +31,10 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-21 | O Mem0 usa "mesmo Postgres" (#30) e a extensão `vector` fica "no banco da aplicação" (#43). As tabelas do Mem0 e as do Estudo ficam no mesmo banco e com as mesmas credenciais, ou em banco ou esquema separados, com papel de acesso próprio por contexto? | Com credenciais compartilhadas, o isolamento do gabarito entre Estudo e Conversa fica só por convenção (PD-14): o processo do Tutor poderia ler a tabela de questões. | Tech lead e threat model | RNF-01, RNF-05; F3-02 (#30), F6-01 (#43), F6-02 (#44), #6, #7, #9 |
 | D-22 | O `GET /history/{thread_id}` da agent-api é consumido por quem? O RM-06 lista o frontend, mas o RNF-07 limita o navegador a `api/chat` e `api/progress` e a F5-01 (#39) só prevê essas duas rotas. O frontend precisa recarregar o histórico da conversa (rota de proxy nova, que seria requisito novo) ou o endpoint serve só ao eval e ao diagnóstico? | Hoje o endpoint não tem consumidor no navegador. | Responsável | RF-17, RNF-07; F3-06 (#34), F5-01 (#39) |
 
-22 perguntas em aberto (D-01 a D-22). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
+| D-23 | A camada `domain` da study-api pode usar `pydantic` (validação e entidades) ou fica só com a biblioteca padrão (`dataclasses`)? A issue #24 trata como "se decidido". A proposta do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) é só biblioteca padrão. | Muda a regra de dependência verificada pela fitness function e o esforço de mapear entidade <-> schema. | Tech lead | F1-02 (#12), F1-14 (#24), RNF-15 |
+| D-24 | A fitness function de dependência (#24) cobre só `domain` (e `application`, conforme a regra 2). Devem ser verificadas por script também a regra entre `infrastructure` e `api` e as regras dos demais serviços (agent-api, mcp-server, frontend), ou valem só por revisão de PR? | Sem verificação, a regra de dependência dos outros serviços é só convenção; ampliar a #24 muda o seu escopo. | Tech lead | F1-14 (#24), F2-01 (#26), F3-06 (#34), RNF-22, ADR-0008 |
+
+24 perguntas em aberto (D-01 a D-24). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4 e D-23 e D-24, pela issue #5. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
 ### Perguntas já registradas em `requisitos.md` que tocam o domínio
 
@@ -77,6 +80,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 |---|---|
 | #3 (esta issue) | D-18 |
 | #4 (Bounded Contexts) | D-15, D-17; impacto de fronteira também em D-01, D-02, D-10, D-13, D-16, D-19, D-20, D-21 e D-22 |
+| #5 (estilo arquitetural) | D-23, D-24 |
 | #6 (HLD, C4) | D-20, D-21 |
 | #7 (ADRs) | D-15, D-16, D-17, D-20, D-21 |
 | #9 (threat model) | D-10, D-21 |
