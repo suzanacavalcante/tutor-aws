@@ -2,7 +2,7 @@
 
 Propósito: escolher e justificar a estrutura interna dos serviços Python (e do frontend), comparando Hexagonal, Onion, Clean e Vertical Slice. Responde à issue #5 (F0.5-05). A decisão está registrada no [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Serviços e fronteiras vêm de [contextos-delimitados.md](../dominio/contextos-delimitados.md); requisitos, de [requisitos.md](../requisitos.md).
 
-Estado: **proposta para aprovação do responsável** (ADR com status "proposto"). Fatos sobre a origem dos estilos (autores e anos) vêm de conhecimento geral e **não foram conferidos em fonte online** nesta issue.
+Estado: **proposta para aprovação do responsável** (ADR com status "proposto"). Fatos sobre a origem dos estilos (autores e anos) conferidos em fonte online na revisão do tech lead: Hexagonal (Cockburn, 2005), Onion (Palermo, 2008), Clean (Martin, 2012) e Vertical Slice (Bogard, 2018, [post original](https://www.jimmybogard.com/vertical-slice-architecture/)).
 
 ## 1. Resumo da decisão
 
@@ -17,7 +17,7 @@ Estado: **proposta para aprovação do responsável** (ADR com status "proposto"
 
 | | Hexagonal (Ports & Adapters) | Onion | Clean | Vertical Slice |
 |---|---|---|---|---|
-| **Origem** | Alistair Cockburn, ~2005 | Jeffrey Palermo, ~2008 | Robert C. Martin, ~2012 | Jimmy Bogard, ~2018 |
+| **Origem** | Alistair Cockburn, 2005 | Jeffrey Palermo, 2008 | Robert C. Martin, 2012 | Jimmy Bogard, 2018 |
 | **Ideia central** | O núcleo fala com o mundo só por **portas**; **adaptadores** conectam UI, banco e serviços | Modelo de domínio no centro; tudo depende dele, em círculos concêntricos | Regra de dependência: o código-fonte aponta só para dentro; casos de uso no centro | Organizar por **funcionalidade** (fatia vertical), não por camada técnica |
 | **Princípios** | Isolar o núcleo; inversão de dependência (portas como interfaces); simetria entre entrada e saída | Domínio sem dependência de infraestrutura; inversão de dependência | Regra de dependência; casos de uso como unidade; frameworks são detalhe | Coesão por funcionalidade; acoplar dentro da fatia, desacoplar entre fatias |
 | **Camadas ou partes** | Núcleo (domínio + aplicação), portas, adaptadores *driving* (entrada) e *driven* (saída) | Modelo de domínio, serviços de domínio, serviços de aplicação, infraestrutura e UI | Entidades, casos de uso, adaptadores de interface, frameworks e drivers | Uma pasta por funcionalidade, com tudo dela (rota, lógica, acesso a dados) |
