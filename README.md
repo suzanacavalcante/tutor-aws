@@ -1,10 +1,73 @@
 # Tutor AWS
 
-Tutor virtual em chat para estudar o AWS Certified Cloud Practitioner. Projeto de portfólio de AI Engineer (FastAPI, LangGraph, MCP, Redis, Mem0, Langfuse, Next.js).
+Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> Em construção. README completo ao final do projeto.
+> **Estado em 2026-11-21: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+
+## A ideia central
+
+**O LLM nunca inventa perguntas, respostas nem correções.** Uma API de estudo (Study API) é a fonte única da verdade: ela escolhe as questões, corrige e guarda o progresso. O LLM só conversa, explica e chama as ferramentas. Por isso o gabarito de uma questão só sai da Study API depois de o aluno responder (RNF-01 em [requisitos.md](docs/requisitos.md)).
+
+## Arquitetura planejada
+
+Quatro contextos delimitados (DDD), cada um um serviço ([contextos-delimitados.md](docs/dominio/contextos-delimitados.md)):
+
+```mermaid
+flowchart LR
+    Aluno([Aluno]) --> Frontend["Apresentação<br/>frontend :3000"]
+    Frontend --> Agent["Conversa<br/>agent-api :8000"]
+    Agent --> MCP["Integração<br/>mcp-server :8002"]
+    MCP --> Study["Estudo<br/>study-api :8001"]
+```
+
+| Contexto | Serviço | Papel |
+|---|---|---|
+| Estudo | `study-api` (8001) | Regras de estudo e fonte única da verdade (questões, correção, progresso) |
+| Conversa | `agent-api` (8000) | O tutor: conversa, memória e orquestração do LLM |
+| Integração | `mcp-server` (8002) | Traduz entre o modelo da conversa e a API de estudo (camada anticorrupção) |
+| Apresentação | `frontend` (3000) | Chat e painel de progresso |
+
+**Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse, PostgreSQL, Next.js e Docker Compose.
+
+**Estilo interno dos serviços Python:** Clean/Hexagonal na `study-api`, com estrutura mais enxuta nos demais ([estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) e [ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), ainda com status "proposto").
+
+**Direções em estudo, ainda sem decisão registrada em ADR:** executar o LLM localmente (Ollama) em vez de uma API paga, e tratar a AWS como cloud-alvo, com infraestrutura como código (Terraform) validada estaticamente e **não aplicada**, por causa do custo.
+
+## O que já está pronto
+
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #5 concluídas:
+
+| Entregável | Onde |
+|---|---|
+| Estrutura de `docs/` e templates (ADR, RFC, DAS, LLD) | [docs/](docs/README.md) |
+| Requisitos funcionais e não funcionais, cenários de qualidade | [requisitos.md](docs/requisitos.md) |
+| DDD: Domain Storytelling, Event Storming, glossário (linguagem ubíqua), agregados e invariantes | [docs/dominio/](docs/dominio/README.md) |
+| DDD: contextos delimitados e Context Map | [contextos-delimitados.md](docs/dominio/contextos-delimitados.md) |
+| Comparação Hexagonal, Onion, Clean e Vertical Slice, com decisão por serviço | [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) |
+| Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
+
+## O que vem a seguir
+
+O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 62 issues do projeto estão no [GitHub](https://github.com/suzanacavalcante/tutor-aws/issues), organizadas em milestones.
+
+| Fase | Foco |
+|---|---|
+| 0.5 | Arquitetura e domínio (em andamento): HLD com C4, ADRs, RFC "LLM como componente não confiável", threat model, DAS, system design e cloud AWS |
+| 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
+| 2 | `mcp-server` |
+| 3 | `agent-api` (LangGraph, memória, observabilidade) |
+| 4 | eval (cenários E2E com BDD) |
+| 5 | `frontend` |
+| 6 e 6.5 | Docker Compose, segurança e infraestrutura como código para a AWS (não aplicada) |
+| 7 e 8 | README final, revisão e evolução |
+
+## Como o projeto é conduzido
+
+- Cada entrega é uma issue com descrição detalhada, critérios de aceite e dependências, resolvida em um pull request próprio.
+- Toda mudança passa por revisão antes do merge, e o merge é sempre feito pela responsável pelo projeto.
+- A documentação é escrita em português e fica versionada junto ao código.
 
 ## Documentação
 
-- [docs/](docs/README.md): arquitetura, requisitos, templates de ADR, RFC e LLD, DAS e débito técnico.
-- [ROADMAP.md](ROADMAP.md): fases e entregas do projeto.
+- [docs/](docs/README.md): índice de arquitetura, requisitos, domínio, ADRs, RFCs, DAS e débito técnico.
+- [ROADMAP.md](ROADMAP.md): fases, entregas, Definition of Ready/Done e a relação com as disciplinas da pós-graduação.
