@@ -9,7 +9,7 @@ Estado: **proposta para aprovação do responsável** (ADR com status "proposto"
 | Serviço | Contexto | Estilo | Por quê (uma linha) |
 |---|---|---|---|
 | study-api | Estudo (BC-01) | **Clean/Hexagonal em 4 pastas**: `domain`, `application`, `infrastructure`, `api` | Tem as regras de negócio e a regra de ouro (RC-04, RNF-01, RNF-15, RC-05) |
-| agent-api | Conversa (BC-02) | **Enxuto, com portas** `ShortMemory` e `LongMemory` | Não tem regra de negócio (PD-15); as bordas trocáveis são Redis e Mem0 (RNF-08, T-05) |
+| agent-api | Conversa (BC-02) | **Enxuto, com portas** `ShortMemory` e `LongMemory` | Não tem agregado de domínio ([contextos-delimitados.md, seção 2, item 3](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados); AG-06 e AG-07 são portas); as bordas trocáveis são Redis e Mem0 (RNF-08, T-05) |
 | mcp-server | Integração (BC-03) | **Plano**: `config`, `client`, `server` | Só traduz; sem estado nem regra (PD-15) |
 | frontend | Apresentação (BC-04) | **Convenção do Next.js (App Router)** | Só exibe e repassa; o framework já dá a estrutura |
 
@@ -39,9 +39,9 @@ Os critérios saem dos RNFs e dos trade-offs já registrados (T-05 em [requisito
 | CR-04 | Fronteira de transação explícita (`Attempt` + `ReviewState` atômicos) | RNF-06 | médio (a camada de aplicação cuida) | médio | alto (caso de uso é a unidade) | alto (a fatia é a unidade) |
 | CR-05 | Schema público separado da entidade com `correct_keys` (anti-vazamento estrutural) | RNF-01 | alto | médio | alto | médio |
 | CR-06 | Simplicidade e custo para equipe de uma pessoa | T-05, issue #5 | médio | médio | baixo a médio | alto |
-| CR-07 | Navegabilidade (achar onde mudar) | RNF-22 | médio | médio | médio (alto com casos de uso nomeados) | alto |
+| CR-07 | Manutenibilidade e navegabilidade (achar onde mudar e mudar sem efeito colateral) | RNF-22 | médio | médio | médio (alto com casos de uso nomeados) | alto |
 
-Leitura: Vertical Slice vence em simplicidade e navegabilidade, mas perde onde o projeto tem **requisitos verificáveis de dependência** (CR-02, CR-03, CR-05). Os três estilos de camadas empatam no essencial; a escolha entre eles é de vocabulário e de custo.
+Leitura: Vertical Slice vence em simplicidade e manutenibilidade, mas perde onde o projeto tem **requisitos verificáveis de dependência** (CR-02, CR-03, CR-05). Hexagonal e Clean empatam no essencial; Onion fica um nível abaixo em CR-03 e CR-05 (menos prescrição de portas e de schema); a escolha é de vocabulário e de custo.
 
 ## 4. Decisão
 
@@ -64,7 +64,7 @@ Por que não Vertical Slice puro: a study-api concentra as regras da regra de ou
 
 | Serviço | Estrutura | Justificativa |
 |---|---|---|
-| agent-api | Plana, com `ports.py` e `adapters/` | Não há regra de negócio (PD-15 vale para a Integração; na Conversa, AG-06 e AG-07 são portas, não agregados). A abstração só entra onde há borda externa trocável (T-05): `ShortMemory` (Redis) e `LongMemory` (Mem0). O grafo LangGraph é a "aplicação" e depende das portas |
+| agent-api | Plana, com `ports.py` e `adapters/` | Não há regra de negócio (PD-15 para a Integração; para a Conversa, [seção 2, item 3 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados): AG-06 e AG-07 são portas, não agregados). A abstração só entra onde há borda externa trocável (T-05): `ShortMemory` (Redis) e `LongMemory` (Mem0). O grafo LangGraph é a "aplicação" e depende das portas |
 | mcp-server | `config`, `client`, `server` | É uma camada anticorrupção sem estado nem regra (PD-15); três módulos bastam (F2-01 e F2-02) |
 | frontend | `app/` (páginas e rotas de proxy), `components/`, `lib/` | Convenção do framework; adicionar camadas seria cerimônia sem requisito que a exija |
 
@@ -154,6 +154,7 @@ flowchart LR
     api[api] --> application[application]
     infrastructure[infrastructure] --> application
     application --> domain[domain]
+    api --> domain
     infrastructure --> domain
     main[main.py] -.->|compõe| api
     main -.->|compõe| infrastructure
@@ -166,7 +167,7 @@ flowchart LR
 | 3. `infrastructure` e `api` | `application` e `domain` | um ao outro. Exceção: a raiz de composição (`main.py` e `api/dependencies.py`) importa `infrastructure` para ligar as portas |
 | 4. Outros serviços (proposta; verificação: [D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)) | agent-api: `graph` e `routes` dependem de `ports`, não de `adapters`; mcp-server: só `client` usa `httpx`, e `server` só importa `client`; frontend: só `app/api/*` lê as URLs internas | os módulos acima importarem as bibliotecas de borda (`redis`, `mem0`, `httpx`) diretamente |
 
-**Como será verificada:** a fitness function de dependência da F1-14 (#24) analisa os imports de cada arquivo com `ast` e falha o teste se uma regra for violada (RNF-15, RNF-22). O texto da issue #24 lista `fastapi`, `sqlalchemy`, `pydantic` (se decidido) e `infrastructure`/`api`, o que cobre as regras 1 e 2; a regra 3 (entre `infrastructure` e `api`) e a 4 **não estão no escopo atual da #24** e exigem ampliá-lo (D-24). Complementos já previstos: `rules.py` sem `datetime.now()` nem `random` global; todo endpoint com `response_model` (RF-13). Até a F1-14 existir, a regra vale por revisão de PR.
+**Como será verificada:** a fitness function de dependência da F1-14 (#24) analisa os imports de cada arquivo com `ast` e falha o teste se uma regra for violada (RNF-15, RNF-22). O texto da issue #24 cobre apenas parte da regra 1 (`domain` sem `fastapi`, `sqlalchemy`, `pydantic` se decidido, `infrastructure` e `api`); o import de `application` pelo `domain` e as regras 2, 3 e 4 **não estão no escopo atual da #24** e exigem ampliá-lo (D-24). Complementos já previstos: `rules.py` sem `datetime.now()` nem `random` global; todo endpoint com `response_model` (RF-13). Até a F1-14 existir, a regra vale por revisão de PR.
 
 ## 7. Princípios aplicados
 
@@ -192,7 +193,7 @@ flowchart LR
 | Contêiner de injeção de dependência | O `Depends` do FastAPI e uma raiz de composição simples bastam |
 | DDD tático completo (fábricas, objetos de valor para tudo, serviços de domínio por padrão) | Os agregados são cinco e pequenos ([agregados-e-invariantes.md](../dominio/agregados-e-invariantes.md)); só entra o que uma regra exigir |
 | Apresentadores e portas de saída por caso de uso (Clean ortodoxo) | O retorno do caso de uso é um objeto simples; o router o converte em schema |
-| Camadas Clean/Hexagonal em agent-api, mcp-server e frontend | Não têm regra de negócio (PD-15); a camada só adicionaria arquivos |
+| Camadas Clean/Hexagonal em agent-api, mcp-server e frontend | Não têm regra de negócio (PD-15 para Integração e Apresentação; [seção 2 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados) para a Conversa); a camada só adicionaria arquivos |
 | Mapeamento entre entidade, ORM e schema em cada salto | Só dois mapeamentos, ambos com motivo: ORM <-> entidade (RNF-15) e entidade -> schema (RNF-01) |
 
 **Custo assumido:** o mapeamento ORM <-> entidade duplica campos nos cinco agregados. É o preço de manter o domínio sem SQLAlchemy (RNF-15); se virar incômodo, registra-se em [debito-tecnico.md](../debito-tecnico.md) em vez de afrouxar a regra.
