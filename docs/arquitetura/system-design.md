@@ -2,7 +2,7 @@
 
 Propósito: descrever como o Tutor AWS **se comporta** sob carga e sob falha, o que o C4 (quem fala com quem) não mostra. Responde à issue #63 (F0.5-11). Serviços e fronteiras vêm de [contextos-delimitados.md](../dominio/contextos-delimitados.md); requisitos, de [requisitos.md](../requisitos.md); estrutura interna, do [estilo arquitetural](estilo-arquitetural.md) e do [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) (proposto). O documento é **independente de provedor de nuvem**: a AWS e o Terraform ainda não estão decididos (#64); só aparecem como ponte para #64 e #50 (seção 9).
 
-Estado: **proposta para aprovação do responsável**. Tudo o que não tem fonte é rotulado **premissa** (`PS-NN`, seção 14) ou vira dúvida em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md) (D-25 a D-27).
+Estado: **proposta para aprovação do responsável**. Tudo o que não tem fonte é rotulado **premissa** (`PS-NN`, seção 14) ou vira dúvida em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md) (D-25 a D-28).
 
 ## 1. Decisões do responsável e escopo
 
@@ -16,7 +16,7 @@ Decisões tomadas pelo responsável em **2026-11-21**, em conversa, e registrada
 
 Premissa de LLM (entrada, não decisão fechada): o provedor padrão é **local, via Ollama, atrás da porta `LLMProvider`** (#33), com `qwen3:8b` como candidato. Não há ADR de provedor; `RL-05` e `EX-01` ainda citam o provedor Anthropic (D-25).
 
-**Medição informal (2026-11-21), a repetir com as ferramentas reais:** RTX 5070 de 12 GB, `qwen3:8b`, ferramentas **ilustrativas**, 5 repetições, conversas curtas, temperatura 0,3. Sem thinking: ~0,3 a 0,5 s por chamada com o modelo já carregado; primeira chamada ~11 s (carga a frio). Com thinking: ~1,5 a 3 s, com picos maiores (um timeout de 5 min em um caso). `qwen3:14b` não coube na máquina; `gemma3:12b` não suporta tools. Os valores servem **só como ordem de grandeza**.
+**Medição informal (2026-11-21), a repetir com as ferramentas reais:** RTX 5070 de 12 GB, `qwen3:8b`, ferramentas **ilustrativas**, 5 repetições, conversas curtas, temperatura 0,3. Sem thinking: ~0,3 a 0,5 s por chamada com o modelo já carregado; primeira chamada ~11 s (carga a frio). Com thinking: ~1,5 a 3 s, com picos maiores (um timeout de 5 min em um caso). `qwen3:14b` não coube na máquina; `gemma3:12b` não suporta tools. Origem: relato do responsável em conversa, 2026-11-21, sem registro em issue (a nota da #63 traz só ~0,5 s e 1,5 a 3 s). Os valores servem **só como ordem de grandeza**.
 
 Fora do escopo: alta disponibilidade (Won't, RNF-26), autenticação (RC-07, #55), implantação em nuvem (#64, #47).
 
@@ -34,7 +34,7 @@ Nomes iguais aos de [contextos-delimitados.md, seção 8](../dominio/contextos-d
 | `[S1]` a `[S3]` | Guardas de **saída** (seção 11.2). |
 | `[E1]` a `[E3]` | Guardas de **entrada** (seção 11.3). |
 
-**Questão pendente** (termo desta seção, a levar ao glossário se aprovado): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11).
+**Questão pendente** (termo novo, a levar ao glossário se aprovado; não confundir com revisão vencida, para a qual "pendente" é sinônimo proibido): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11).
 
 ## 3. Fluxos críticos
 
@@ -59,7 +59,7 @@ sequenceDiagram
     AG->>M0: recall de fatos do aluno (opcional)
     Note over AG,M0: [SEM CAMPOS PROIBIDOS] memória longa nunca guarda questão nem gabarito (FN-02, S3)
     AG->>LL: prompt, histórico, fatos e tools expostas
-    Note over AG,LL: [A1] tools de escrita só expostas com questão pendente. [E3] conteúdo do aluno e das tools é dado
+    Note over AG,LL: [A1] submit_answer só exposta com questão pendente. [E3] conteúdo do aluno e das tools é dado
     LL-->>AG: texto final ou chamada de tool
     loop até AGENT_MAX_ITERATIONS
         Note over AG: [A2] guarda valida chamadas de escrita. [E2] user_id vem da sessão
@@ -93,7 +93,7 @@ sequenceDiagram
     participant ST as study-api
     participant PG as postgres
     Aluno->>AG: quero uma questão de segurança
-    Note over AG,LL: [A1] sem questão pendente, só tools de leitura são expostas
+    Note over AG,LL: [A1] sem questão pendente, submit_answer não é exposta
     AG->>LL: mensagem e tools de leitura
     LL-->>AG: chama next_questions com domain e n
     Note over AG: [E2] user_id injetado pelo código
@@ -109,11 +109,11 @@ sequenceDiagram
     Note over AG,RD: [A1] a questão pendente vem do resultado da tool, não do texto do LLM
     AG->>LL: resultado da tool
     LL-->>AG: apresenta enunciado e alternativas como vieram (RF-16)
-    Note over AG: [S2] filtro heurístico: reply não pode afirmar a alternativa correta
+    Note over AG: [S2] filtro heurístico: reply não pode afirmar o gabarito (correct_keys)
     AG-->>Aluno: questão pública
 ```
 
-Hoje a Study API não registra que a questão foi **servida** (EV-05 não deixa estado, PD-03): a rede de segurança `[A3]` da seção 3.3 depende da modelagem em aberto, [D-26](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (liga D-03). A seleção da questão (qual servir) é regra pura da `study-api` (RF-05); o Tutor não escolhe.
+Hoje a Study API não registra que a questão foi **servida** (= questão apresentada, EV-05 e PD-03, que não deixam estado; o termo final é decidido na D-26): a rede de segurança `[A3]` da seção 3.3 depende da modelagem em aberto, [D-26](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (liga D-03). A seleção da questão (qual servir) é regra pura da `study-api` (RF-05); o Tutor não escolhe.
 
 ### 3.3 Responder questão
 
@@ -206,7 +206,7 @@ A guarda de `submit_mock_exam` **não** está na proposta do tech lead (que cobr
 
 **Meta adotada (DS-02):** sem thinking como padrão, **p95 do `/chat` <= 10 s e teto duro de 30 s** (timeout), a validar na Fase 3 com as ferramentas reais. A meta do requisito (RNF-14, p95 <= 20 s, teto 30 s) fica como referência até a revisão (D-25). Os termos por etapa de recall <= 1 s e ida e volta de tool <= 0,5 s são do RNF-14 e de P-02.
 
-Premissas do orçamento (PS-01, PS-02): cada chamada ao LLM custa **2 s** no orçamento (~4x a medição informal sem thinking, de 0,3 a 0,5 s, para cobrir prompt real com tools, histórico de até `SHORT_MEMORY_WINDOW` mensagens e resultado de tool); sobrecarga (rede interna, validação, serialização) de 0,5 s.
+Premissas do orçamento (PS-01, PS-02): cada chamada ao LLM custa **2 s** no orçamento (de 4x, a 0,5 s, a ~7x, a 0,3 s, a medição informal sem thinking, para cobrir prompt real com tools, histórico de até `SHORT_MEMORY_WINDOW` mensagens e resultado de tool); sobrecarga (rede interna, validação, serialização) de 0,5 s.
 
 | Cenário (fluxo) | Recall | Chamadas ao LLM | Tools (MCP + Study API) | Sobrecarga | Total | Cabe em 10 s? |
 |---|---|---|---|---|---|---|
@@ -215,10 +215,10 @@ Premissas do orçamento (PS-01, PS-02): cada chamada ao LLM custa **2 s** no or�
 | C. Duas tools | 1 s | 3 x 2 s | 2 x 0,5 s | 0,5 s | **8,5 s** | Sim |
 | D. C com `remember` bloqueante (+1 chamada de 2 s) | 1 s | 4 x 2 s | 2 x 0,5 s | 0,5 s | **10,5 s** | **Não** |
 | E. B com `remember` bloqueante | 1 s | 3 x 2 s | 1 x 0,5 s | 0,5 s | **8,0 s** | Sim |
-| F. Study API fora (RNF-09) | 1 s | 2 x 2 s | 3 s (1,5 s x 2 tentativas, P-03) | 0,5 s | **8,5 s** | Sim (RNF-09 pede <= 10 s) |
+| F. Study API fora (RNF-09) | 1 s | 2 x 2 s | 3 s (1,5 s x 2 tentativas, P-03) | 0,5 s | **8,5 s** | Sim (RNF-09 pede <= 10 s; o RNF-09 usa 2,5 s e 3 s por chamada, 10 s no total, e aqui são 2 s por chamada, PS-01) |
 | G. C com thinking ligado (3 s por chamada, medição informal) | 1 s | 3 x 3 s | 2 x 0,5 s | 0,5 s | **11,5 s** | **Não** |
 
-Leituras: (1) o `remember` bloqueante só cabe se o turno tiver no máximo uma tool, e o Mem0 também usa o LLM (EX-01, PO-05), disputando a mesma GPU; manter o `remember` **fora do caminho crítico** (depois de responder) é a opção que preserva o orçamento (decisão de F3-05/F3-06, [requisitos 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)). (2) Thinking estoura o orçamento, por isso é desligado por padrão (DS-02). (3) **Carga a frio:** a primeira chamada custou ~11 s na medição informal; o cenário A passaria a ~14,5 s, dentro do teto de 30 s mas fora do p95. Mitigação proposta: pré-carregar o modelo na subida e manter a carga (PS-08, mecanismo do Ollama a conferir). (4) Recall usa o embedder local do Mem0 (Q-05) e não foi medido.
+Leituras: (1) o `remember` bloqueante só cabe se o turno tiver no máximo uma tool, e o Mem0 também usa o LLM (EX-01, PO-05), disputando a mesma GPU; manter o `remember` **fora do caminho crítico** (depois de responder) é a opção que preserva o orçamento (decisão de F3-05/F3-06, [requisitos 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)). (2) Thinking estoura o orçamento, por isso é desligado por padrão (DS-02). (3) **Carga a frio:** a primeira chamada custou ~11 s na medição informal; o cenário A passaria a ~14,5 s, dentro do teto de 30 s mas fora do p95. Com o padrão de 5 minutos de `keep_alive` do Ollama, **toda pausa maior que 5 minutos** na demonstração traz de volta a carga a frio de ~11 s. Mitigação proposta: pré-carregar o modelo na subida (requisição vazia) e configurar `OLLAMA_KEEP_ALIVE=-1` (PS-08). (4) Recall usa o embedder local do Mem0 (Q-05) e não foi medido.
 
 | Fluxo sem LLM | Meta | Origem |
 |---|---|---|
@@ -237,7 +237,7 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | **redis** | **Decidido (DS-03, Q-03):** conversa e leitura seguem **sem histórico**; `submit_answer` **recusado** com mensagem clara (a guarda não valida a questão pendente). Consequência: `next_questions` entregaria uma questão que não poderia ser respondida, então o Tutor deve avisar (detalhe do LLD #29, D-27). | Timeout curto na porta `ShortMemory` (PS-05); falha vira log, nunca exceção solta. Sem retry (2 s a mais por turno não se justificam). | Sim, para responder questões; opcional para conversar | RNF-11, QA-07 |
 | **Mem0 e pgvector** | Chat segue sem memória longa (menos personalização); `remember` perdido. | Timeout de 1 s no recall (RNF-14). Sem retry. Após falha, **pular o recall por uma janela curta** (PS-06) para não pagar o timeout em todo turno. Inicialização preguiçosa, sem derrubar a subida. | **Opcional** | RNF-08 |
 | **langfuse** | Nada: só ficam sem trace. | Envio assíncrono, em segundo plano; falha vira log. Só ativo com chaves. | **Opcional** | RNF-08, RNF-18 |
-| **LLM** (`LLMProvider`, local) | Erro claro (502 ou mensagem ao aluno), sem detalhe interno; nenhuma tool é chamada sem o LLM. | Timeout configurável, teto de 30 s (RNF-12). **Sem retry** do LLM no mesmo turno (um retry dobraria o teto) e **sem modelo de fallback** (seção 13). | Sim | RNF-12 |
+| **LLM** (`LLMProvider`, local) | Erro claro (502 ou mensagem ao aluno), sem detalhe interno; inclui o 503 do Ollama com a fila cheia (PS-08), tratado como provedor indisponível; nenhuma tool é chamada sem o LLM. | Timeout configurável, teto de 30 s (RNF-12). **Sem retry** do LLM no mesmo turno (um retry dobraria o teto) e **sem modelo de fallback** (seção 13). | Sim | RNF-12 |
 | **mcp-server** | Antes de carregar as tools: **503** claro no `/chat` e `tools_loaded=false` em `/health`. Depois de carregado e caído: a tool devolve erro e o Tutor o explica. | Carga das tools com retry e backoff de 2 s a 30 s (P-03); a `agent-api` sobe sem bloquear (RNF-10). Reconexão em execução: LLD #32. | Sim, para estudar | RNF-10, QA-04 |
 | **study-api** | Mensagem clara em pt-BR; **nenhuma questão inventada**. | `mcp-server` -> `study-api`: 1,5 s por tentativa e **1 retry só em leituras** (GET e `questions/next`); `create_user`, `submit_answer` e `submit_mock_exam` **nunca** repetem (P-03). Total de até 3 s por tool. | Sim | RNF-09, QA-01 |
 
@@ -290,7 +290,7 @@ Escala-alvo **DS-01**: 1 a 3 alunos simultâneos. Os números abaixo são **prem
 
 **Custo:** com o LLM local, o custo variável por aluno é **zero em moeda** (a máquina e a energia estão fora do cálculo). Se o provedor mudar para uma API paga, o custo por sessão é `tokens de entrada x preço de entrada + tokens de saída x preço de saída`; os **preços não foram verificados** e não são afirmados aqui. O teto de custo por conversa (Q-06) segue em aberto.
 
-**Gargalo (DS-01):** o LLM local. A GPU atende poucas chamadas por vez, e o número de chamadas em paralelo que o Ollama aceita **não foi verificado** (PS-08). Se as chamadas forem atendidas em série, um turno de 3,5 chamadas ocupa a GPU por ~1,75 s (a 0,5 s por chamada, medição informal) a ~7 s (a 2 s, orçamento da seção 4); três turnos simultâneos esperam, no pior caso, de ~5 s a ~21 s. O limite superior passa do p95 de 10 s e fica dentro do teto de 30 s. Conclusão: para 1 a 3 alunos o sistema cabe, mas a fila do LLM é a primeira coisa a medir na Fase 3. `study-api`, `postgres` e `redis` sobram para essa escala.
+**Gargalo (DS-01):** o LLM local. Pela documentação do Ollama (PS-08), o padrão é **1 requisição por vez por modelo**, com fila e resposta 503 quando a fila enche; logo as chamadas de turnos simultâneos esperam umas pelas outras. O "3,5 chamadas por turno" é um valor **conservador** (a faixa é de 2 a 4 e inclui o `remember`), não a média. Um turno ocupa a GPU por ~1,75 s (a 0,5 s por chamada, medição informal) a ~7 s (a 2 s, orçamento da seção 4); três turnos simultâneos esperam, no pior caso, de ~5 s a ~21 s, e com carga a frio (+11 s) o último passaria do teto de 30 s. **Conclusão: para 1 a 3 alunos o teto de 30 s se mantém no cenário médio, mas a meta de p95 de 10 s (DS-02) não está garantida com 3 turnos simultâneos** (21 s no orçamento; ~5 s a 0,5 s por chamada). Medir a fila do LLM na Fase 3 antes de afirmar que a meta cabe. Como tratar isso (o p95 vale por turno sem fila; reduzir a premissa para 1 a 2 alunos; aceitar a fila) é a [D-28](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), do responsável; DS-01 e DS-02 não foram reabertas. `study-api`, `postgres` e `redis` sobram para essa escala.
 
 ## 9. Escalabilidade
 
@@ -332,8 +332,8 @@ Princípio (proposta do tech lead/arquitetura, a aceitar em ADR depois; notas na
 
 | ID | Guarda | Onde atua | Tipo | Cobre | Não cobre | Fonte |
 |---|---|---|---|---|---|---|
-| A1 | Ferramentas de **escrita** só são expostas ao LLM quando há questão pendente; a questão pendente é gravada pelo código a partir do resultado de `next_questions`. | `agent-api` (montagem das tools e do estado) | Garantia (código) | O LLM não consegue sequer propor `submit_answer` sem questão pendente | Proposta de `submit_mock_exam`: D-27 | #33 |
-| A2 | **Nó de guarda** entre `agent` e `tools`, para `submit_answer`: (1) `choice` aparece na **última mensagem do aluno** (parser pequeno: "B", "letra B", "alternativa B", "a segunda"); (2) `question_id` é o da questão pendente do estado, não do texto do LLM; (3) `user_id` vem da sessão; (4) não repetida. Reprovou: descarta a chamada e pede ao aluno que escolha. | `agent-api` (grafo) | Garantia (código determinístico) | O caso do teste: escolha que o aluno não deu | Mapeamento errado de uma resposta livre válida ("a segunda" lida como C) passa se o parser aceitar; cobertura por eval (#36, #37) | #33, RNF-02 |
+| A1 | A ferramenta `submit_answer` só é exposta ao LLM quando há questão pendente; a questão pendente é gravada pelo código a partir do resultado de `next_questions`. | `agent-api` (montagem das tools e do estado) | Garantia (código) | O LLM não consegue sequer propor `submit_answer` sem questão pendente | Quais outras ferramentas de escrita (`create_user`, `start_mock_exam`, `submit_mock_exam`) entram na A1: D-27 | #33 |
+| A2 | **Nó de guarda** entre `agent` e `tools`, para `submit_answer`: (1) `choice` aparece na **última mensagem do aluno** (parser pequeno: "B", "letra B", "alternativa B", "a segunda"); (2) `question_id` é o da questão pendente do estado, não do texto do LLM; (3) `user_id` vem da sessão; (4) não repetida. Reprovou: descarta a chamada e pede ao aluno que escolha. | `agent-api` (grafo) | **Garantia parcial** (código): o LLM não escolhe sozinho; erro de interpretação do parser passa | O caso do teste: escolha que o aluno não deu | Mapeamento errado de uma resposta livre válida ("a segunda" lida como C) passa se o parser aceitar; a palavra "a" (artigo) pode ser lida como alternativa A, então o parser deve aceitar só formas explícitas ("A", "letra A", "alternativa A") ou confirmar com o aluno na ambiguidade; cobertura por eval (#36, #37) | #33, RNF-02 |
 | A3 | **Invariante na Study API:** só aceita resposta de questão **servida a esse aluno e ainda aberta**, com erro de domínio claro, **idempotente** por questão servida (rede de segurança, independente do chamador). Testes: sem questão servida, repetida, de outro aluno. | `study-api` (`application`/`domain`) | Garantia (código) | Qualquer chamador, inclusive um bug da guarda | Depende de saber que a questão foi servida: **D-26** | #20, #13 |
 
 ### 11.2 Saída
@@ -341,10 +341,10 @@ Princípio (proposta do tech lead/arquitetura, a aceitar em ADR depois; notas na
 | ID | Guarda | Onde atua | Tipo | Observação |
 |---|---|---|---|---|
 | S1 | Os schemas anteriores à resposta não possuem os campos proibidos (`QuestionPublic`, `review-queue`, simulado público); o LLM nunca os recebe antes da resposta. | `study-api` | **Garantia estrutural** | RNF-01, INV-10, FN-01 |
-| S2 | **Filtro de gabarito** no texto final: bloqueia ou reescreve respostas que afirmam qual alternativa é a correta de uma questão ainda pendente. | `agent-api` (após o LLM) | **Mitigação heurística, sem garantia** | Cobre o que passou por S1 mas o modelo "sabe" por conta própria |
+| S2 | **Filtro de gabarito** no texto final: bloqueia ou reescreve respostas que afirmam qual é o gabarito de uma questão ainda pendente. | `agent-api` (após o LLM) | **Mitigação heurística, sem garantia** | Cobre o que passou por S1 mas o modelo "sabe" por conta própria |
 | S3 | A extração de fatos do `remember` não grava gabarito, explicação nem conteúdo de questão como fato do aluno. | `agent-api` (prompt e filtro de extração) | **Mitigação** (melhor esforço) | FN-02, INV-45 |
 
-**Risco residual aceito na proposta:** o modelo pode **afirmar em texto** a alternativa correta por conhecimento próprio (o enunciado é público, o modelo pode saber a resposta). S1 impede o vazamento **pelo sistema**; nenhum código impede o modelo de "chutar" ou "lembrar" a resposta. A regra de ouro (o LLM nunca inventa correção) é garantida para a **correção registrada** (A2, A3, INV-14), não para o que o modelo diz em texto livre.
+**Risco residual aceito na proposta:** o modelo pode **afirmar em texto** o gabarito por conhecimento próprio (o enunciado é público, o modelo pode saber a resposta). S1 impede o vazamento **pelo sistema**; nenhum código impede o modelo de "chutar" ou "lembrar" a resposta. A regra de ouro (o LLM nunca inventa correção) é garantida para a **correção registrada** (A2, A3, INV-14), não para o que o modelo diz em texto livre.
 
 ### 11.3 Entrada (ligada ao threat model, #9)
 
@@ -401,19 +401,19 @@ Cenários cobertos: QA-01 e QA-04 (seção 5), QA-07 (seção 5 e DS-03), QA-10 
 
 | ID | Premissa |
 |---|---|
-| PS-01 | Orçamento de 2 s por chamada ao LLM e 0,5 s de sobrecarga (a medição informal foi de 0,3 a 0,5 s, sem thinking, com ferramentas ilustrativas) |
+| PS-01 | Orçamento de 2 s por chamada ao LLM (de 4x a ~7x a medição informal) e 0,5 s de sobrecarga (a medição informal foi de 0,3 a 0,5 s, sem thinking, com ferramentas ilustrativas) |
 | PS-02 | 20 turnos por sessão, ~1.500 tokens de entrada e ~200 de saída por chamada, 2 a 4 chamadas por turno |
 | PS-03 | p95 < 1 s para criar e submeter simulado |
 | PS-04 | Falha do `postgres` vira 503 genérico na `study-api` |
 | PS-05 | Timeout curto na porta `ShortMemory`; a questão pendente fica no estado da sessão, por `thread_id`, no mesmo armazenamento da memória curta |
 | PS-06 | Contador simples que pula Mem0 e Langfuse por um intervalo após N falhas |
 | PS-07 | A corrida do Leitner e a submissão simultânea se resolvem com bloqueio de linha ou atualização condicional (mecanismo é do LLD da #20 e da #21) |
-| PS-08 | O Ollama pode atender chamadas em série e mantém o modelo carregado por um tempo configurável; **não conferido** na documentação oficial |
+| PS-08 | O Ollama processa por padrão 1 requisição por vez por modelo (`OLLAMA_NUM_PARALLEL`), enfileira até `OLLAMA_MAX_QUEUE` (512) e responde 503 quando a fila enche; mantém o modelo carregado por 5 minutos por padrão (`keep_alive`; `OLLAMA_KEEP_ALIVE=-1` mantém indefinidamente; pré-carga com requisição vazia). Fonte: docs.ollama.com/faq, conferida em 2026-11-21; comportamento na máquina do responsável não testado |
 | PS-09 | Backup do MVP local por `pg_dump` periódico |
 | PS-10 | Header `X-Request-ID` propagado entre serviços e logs em JSON |
 
 **Coerência com o ADR-0008:** nada aqui o contradiz na estrutura: a regra (guarda) é pequena e fica na `agent-api`, que o estilo define como "enxuta, com portas" (`ShortMemory`, `LongMemory`); `LLMProvider` seria a **terceira porta** e a guarda, um módulo próprio ao lado de `graph.py` (a pasta da [seção 5.2 do estilo](estilo-arquitetural.md#52-agent-api) não lista nenhum dos dois). A invariante A3 mora na camada `domain`/`application` da `study-api`, como o estilo manda. Registrado como [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), para o tech lead decidir se a estrutura da `agent-api` ganha esses arquivos.
 
-**Dúvidas novas** (em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md)): D-25 (revisar RNF-14 e o provedor do LLM), D-26 (modelagem de "questão servida"), D-27 (escopo e lugar da guarda de escrita). O Q-03 foi **decidido** (DS-03) e está registrado ali sem editar `requisitos.md`.
+**Dúvidas novas** (em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md)): D-25 (revisar RNF-14 e o provedor do LLM), D-26 (modelagem de "questão servida"), D-27 (escopo e lugar da guarda de escrita), D-28 (fila do LLM e a meta de p95). O Q-03 foi **decidido** (DS-03) e está registrado ali sem editar `requisitos.md`.
 
-**Não verificado:** a medição do LLM é informal; o paralelismo e a retenção de modelo do Ollama (PS-08) não foram conferidos em fonte oficial; nenhum número de latência do documento foi medido com a stack real; preços de API não foram levantados.
+**Não verificado:** a medição do LLM é informal; o paralelismo e a retenção de modelo do Ollama (PS-08) foram conferidos na documentação oficial (FAQ), mas não testados na máquina do responsável; nenhum número de latência do documento foi medido com a stack real; preços de API não foram levantados.
