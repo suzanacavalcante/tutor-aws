@@ -40,13 +40,13 @@ O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, la
 - **Escala-alvo:** 1 a 3 alunos simultâneos (demonstração e portfólio). O gargalo é o LLM local, e o que mudaria para escalar 100 vezes é descrito, mas não projetado.
 - **Latência:** meta de p95 ≤ 10 s por resposta e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
 - **Redis fora do ar:** o chat segue para conversa e leitura, sem histórico, e o registro de resposta é recusado com mensagem clara.
-Proposta, ainda a aceitar em ADR:
+Proposta, em discussão na [RFC-0001](docs/rfc/0001-llm-como-componente-nao-confiavel.md) (ainda não aceita):
 
 - **Guardrails:** o LLM propõe e o código decide. A chamada de registrar resposta só passa se a escolha veio do aluno naquele turno. Isso protege o registro e a correção, mas não impede o modelo de dizer em texto qual alternativa acha correta; esse risco fica documentado.
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #6, #63 e #64 concluídas e a #7 (ADRs, PR #72) com os ADRs 0001 a 0008, 0010 e 0011 aceitos e o 0009 proposto:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #7, #63 e #64 concluídas (na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto) e a #8 com a RFC-0001 em discussão (PR #74):
 
 | Entregável | Onde |
 |---|---|
@@ -59,6 +59,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
 | ADRs 0001 a 0011 (PR #72): **aceitos** o 0001 a 0008, o 0010 e o 0011; o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
+| RFC-0001, LLM como componente não confiável (PR #74; em discussão): fronteira de confiança e guardas de ação propostas | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
@@ -67,7 +68,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 63 issues do p
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): falta a RFC "LLM como componente não confiável" (#8), o threat model (#9) e o DAS (#10); o ADR-0009 segue proposto (#73) |
+| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) está escrita e **em discussão** (as guardas de ação A1 a A3 aguardam o aceite individual da responsável); faltam o threat model (#9) e o DAS (#10); o ADR-0009 segue proposto (#73) |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |
