@@ -97,7 +97,7 @@ Cada componente do compose ligado a um serviço AWS **candidato**, com duas alte
 
 ## 4. Well-Architected e exame CLF-C02 por serviço
 
-**Pilares** (seis, [guia do usuário do Well-Architected](https://docs.aws.amazon.com/wellarchitected/latest/userguide/waf.html), consulta de 2026-11-22; a página do Framework tem "última atualização" de 2026-11-16 e cita pilares "atualizados" em uma lente, **não conferida**). **Domínios do CLF-C02** com peso, do [guia oficial do exame](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) (consulta de 2026-11-22): 1 Cloud Concepts (24%), 2 Security and Compliance (30%), 3 Cloud Technology and Services (34%), 4 Billing, Pricing, and Support (12%). As tarefas 3.x abaixo foram lidas no guia; as tarefas 2.x e 4.x também foram lidas no guia (conferência do tech lead no PR #70). A fonte da verdade futura é o `exam_spec.py` (F1-01, #11), que **ainda não existe**: se divergir (Q-01), este mapa muda.
+**Pilares** (seis, [guia do usuário do Well-Architected](https://docs.aws.amazon.com/wellarchitected/latest/userguide/waf.html), consulta de 2026-11-22; a página do Framework tem "última atualização" de 2026-11-16 e cita pilares "atualizados" em uma lente, **não conferida**). **Domínios do CLF-C02** com peso, do [guia oficial do exame](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) (consulta de 2026-11-22): 1 Cloud Concepts (24%), 2 Security and Compliance (30%), 3 Cloud Technology and Services (34%), 4 Billing, Pricing, and Support (12%). As tarefas 3.x abaixo foram lidas no guia; as tarefas 2.x e 4.x também foram lidas no guia (consulta de 2026-11-22). A fonte da verdade futura é o `exam_spec.py` (F1-01, #11), que **ainda não existe**: se divergir (Q-01), este mapa muda.
 
 | Serviço | Pilar principal | Domínio e tarefa do CLF-C02 |
 |---|---|---|
@@ -112,10 +112,17 @@ Cada componente do compose ligado a um serviço AWS **candidato**, com duas alte
 | Modelo de responsabilidade compartilhada | Segurança | 2 (2.1) |
 | ECR | Excelência operacional | 3 (contêineres) |
 | CloudWatch e CloudTrail | Excelência operacional | 2 (2.2, monitoramento com CloudWatch e auditoria com CloudTrail) |
+| Cognito (se a #55 for implantada) | Segurança | 2 (2.3, gestão de identidade e autenticação; o guia não nomeia o Cognito, que consta da lista de serviços no escopo) |
+| Route 53 | Confiabilidade | 3 (3.5, finalidade do Route 53) |
+| ACM (se a D-33 pedir HTTPS) | Segurança | 2 (2.2, criptografia em trânsito; o guia não nomeia o ACM, que consta da lista de serviços no escopo) |
+| WAF (não adotado) | Segurança | 2 (2.4, serviços de segurança como o AWS WAF) |
+| ECS Service Connect e Cloud Map (descoberta de serviços) | Excelência operacional | 3 (3.3, contêineres); **não constam da lista de serviços no escopo** |
 | Budgets e Cost Explorer | Otimização de custos | 4 (4.2, AWS Budgets e Cost Explorer) |
 | Pagar por uso e `destroy` | Otimização de custos | 1 (economia da nuvem) |
 | IaC | Excelência operacional | 3 (3.1, IaC como método de implantação) |
 | Bedrock | Eficiência de desempenho | **Fora da lista de serviços no escopo** (lista consultada em 2026-11-22) |
+
+Serviços citados só como alternativa descartada (Amplify, EKS, Aurora, API Gateway, CloudFront, SSM, CloudFormation e outros) não têm linha; os candidatos e os serviços do mapa da seção 3 têm.
 
 Sustentabilidade: nada específico além de usar o mínimo necessário e destruir o ambiente depois. **Terraform não é serviço AWS**: o exame cobre IaC como conceito, com o AWS CloudFormation na lista de serviços no escopo; a escolha do Terraform (DC-04) custa esse alinhamento direto (ADR-0011).
 
