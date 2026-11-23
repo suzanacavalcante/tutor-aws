@@ -49,7 +49,7 @@ Adotamos a **nota estimada**: a proporção de acertos do simulado mapeada **lin
 - **Falsa precisão:** um número de três ou quatro algarismos parece mais exato do que é; a dificuldade do banco não foi calibrada ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)).
 - **O simulado do projeto difere do exame real:** o seed tem cerca de 60 questões para 65 do exame (Q-04), e as questões não respondidas contam como erradas, política proposta na issue #21 e coerente com o guia consultado, mas não decidida como requisito.
 - **Duas leituras da mesma nota** (percentual de acerto, nota estimada e nota de aprovação) exigem sempre o termo completo no texto e no painel (glossário, seção 8).
-- A duração do exame (90 minutos, usada como referência no `exam_spec`) **não foi confirmada** na consulta do guia desta sessão; a conferência é da #11. O RF-10 pede também a nota por domínio, cujo formato segue aberto (D-09).
+- A duração do exame (90 minutos, usada como referência no `exam_spec`) **não foi confirmada** na consulta do guia de 2026-11-22; a conferência é da #11. O RF-10 pede também a nota por domínio, cujo formato segue aberto (D-09).
 
 ### Riscos
 

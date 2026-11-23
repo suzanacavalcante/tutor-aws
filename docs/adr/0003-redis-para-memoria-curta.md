@@ -6,7 +6,7 @@
 
 ## Contexto
 
-A **memória curta** é o histórico recente da conversa por `thread_id`, em janela das últimas N mensagens e com TTL (RF-17, RNF-24; padrões P-04: 10 mensagens e 24 h, a validar). É carregada e salva na camada HTTP da `agent-api`, antes e depois de invocar o grafo (RF-17, issue #29), atrás da porta `ShortMemory` (`load`, `save`). Pelo [system design](../arquitetura/system-design.md#7-dados-e-estado), a questão entregue e ainda não respondida ficaria no mesmo estado, por `thread_id`: isso é **premissa PS-05**, ligada à guarda de escrita proposta (D-26, D-27), e não é o objeto desta decisão. O que o aluno **conquistou** não mora aqui: está só no `postgres` da `study-api` (regra da seção 7 do system design).
+A **memória curta** é o histórico recente da conversa por `thread_id`, em janela das últimas N mensagens e com TTL (RF-17, RNF-24; padrões P-04: 10 mensagens e 24 h, a validar). É carregada e salva na camada HTTP da `agent-api`, antes e depois de invocar o grafo (RF-17, issue #29), atrás da porta `ShortMemory` (`load`, `save`). Pelo [system design](../arquitetura/system-design.md#7-dados-e-estado), a questão entregue e ainda não respondida ficaria no mesmo estado, por `thread_id`: isso é **premissa PS-05**, ligada à guarda de escrita proposta (D-26, D-27), e não é o objeto desta decisão. O que o aluno **conquistou** não mora no Redis: está só no `postgres` da `study-api` (regra da seção 7 do system design).
 
 ## Decisão
 

@@ -8,7 +8,7 @@
 
 A study-api guarda as regras de negócio (`rules.py`) e a fonte única da verdade; o LLM nunca decide questão, correção nem nota (RC-04). O RNF-15 exige regras puras e domínio sem `fastapi` nem `sqlalchemy`, o RNF-22 pede Clean/Hexagonal verificável e memória longa atrás de uma porta, e o RNF-01 exige que o schema público não tenha o gabarito. A equipe é de uma pessoa (PD-16) e há trade-off declarado entre testabilidade e simplicidade (T-05). O mcp-server e o frontend não têm regra de negócio (PD-15) e a agent-api não tem agregado de domínio ([contextos-delimitados.md, seção 2, item 3](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados)). Comparação completa em [estilo-arquitetural.md](../arquitetura/estilo-arquitetural.md).
 
-Numeração: a issue #7 reserva o ADR-0008 para esta decisão; os ADR-0001 a ADR-0007 serão escritos por ela.
+Numeração: a issue #7 reserva o ADR-0008 para esta decisão; os ADR-0001 a 0007, 0009 e 0010 são escritos pela mesma issue (#7).
 
 ## Decisão
 

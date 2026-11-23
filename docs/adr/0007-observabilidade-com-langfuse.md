@@ -44,7 +44,7 @@ Motivos: (1) **dados pessoais:** com D, o texto das conversas e o `user_id` saem
 
 ### Alternativa C′: v4 self-hosted em profile opcional do Compose (sob demanda)
 
-- **Prós:** mantém os dados na máquina (T-04, sem transferência internacional); só sobe quando o responsável liga o profile (recurso do Compose, não verificado aqui), então o custo de memória é temporário; valida o RNF-18 sem tocar no padrão.
+- **Prós:** mantém os dados na máquina (T-04, sem transferência internacional); só sobe quando o responsável liga o profile (recurso `profiles` do Docker Compose; documentação oficial conferida pelo tech lead em 2026-11-23), então o custo de memória é temporário; valida o RNF-18 sem tocar no padrão.
 - **Contras:** mesmo conjunto e mesmo peso da C enquanto ligado (sem medição); exige SDK v4 ou v5; o RNF-20 ("um comando") passa a ter um profile à parte; o Compose oficial não tem backup. **Custo:** memória só quando ligado; **risco:** subida mais complexa e estouro de memória com o LLM local ligado.
 
 ### Alternativa D: Langfuse Cloud (só com dados de demonstração)
@@ -70,7 +70,7 @@ Motivos: (1) **dados pessoais:** com D, o texto das conversas e o `user_id` saem
 - **Sem traces por padrão:** o RNF-18 (Must) fica sem validação enquanto o Langfuse estiver desligado, e a issue #31 e o eval com scores (#38) perdem o destino padrão.
 - **Se D for usada:** o texto das conversas e o `user_id` saem da máquina, em região fora do Brasil, com **LGPD, consentimento e transferência internacional não resolvidos** (D-31, Q-07, Q-11), **sem gestão de retenção no Hobby** e com o DPA não confirmado para o Hobby; só dados de demonstração.
 - **Se C′ for usada:** memória e subida pesadas (sem medição) e um profile a mais no compose.
-- **Muda requisitos e issues já escritos, sem que eu os edite:** RC-01 (`langfuse<3`, "self-hosted"), RNF-20 (o compose lista `langfuse`), a premissa do RNF-18, HR-06 e o mapa da AWS (D-32).
+- **Muda requisitos e issues já escritos, sem que este PR os edite:** RC-01 (`langfuse<3`, "self-hosted"), RNF-20 (o compose lista `langfuse`), a premissa do RNF-18, HR-06 e o mapa da AWS (D-32).
 - O SDK deixa de ser `langfuse<3` em qualquer opção exceto A e B: a base de código das issues #31 e #38 muda.
 
 ### Riscos
@@ -81,17 +81,17 @@ Motivos: (1) **dados pessoais:** com D, o texto das conversas e o `user_id` saem
 
 ## Impacto nas issues que citam Langfuse v2 (não editadas)
 
-| Issue | Onde cita | Muda se D, C′ ou E | Muda se C |
-|---|---|---|---|
-| #31 (F3-03) | SDK `langfuse<3`, `CallbackHandler`, "validado com a stack no ar" | SDK atual; host da Cloud; validação sem stack local | SDK v4 ou v5 |
-| #43 (F6-01) | "banco separado do Langfuse" no init do Postgres | Some o banco do Langfuse | O banco continua, mais ClickHouse e S3 fora do init |
-| #44 (F6-02) | serviço `langfuse` (v2) no compose | Serviço removido | Vários serviços (web, worker, ClickHouse, Redis, MinIO) |
-| #45 (F6-03) | `.env.example` com chaves e geração das chaves | Host e chaves da Cloud | Variáveis de ClickHouse, Redis e S3 |
-| #38 (F4-03) | publicar scores no Langfuse | Mesmo SDK novo; scores na Cloud | SDK v4 ou v5 |
-| #35 (F3-07) | testes de degradação, "Langfuse real" sem teste | Sem mudança de fundo | Idem |
-| #46 (F6-04) | só cita `pip-audit`; o impacto (o alvo da auditoria muda com o SDK) é **inferido** | Inferido | Inferido |
-| #64 | [cloud-aws.md](../arquitetura/cloud-aws.md) (Langfuse v2 em Fargate, banco no RDS) | Contêiner e banco saem do mapa | Fargate com mais serviços e ClickHouse |
-| Documentos | [system-design.md](../arquitetura/system-design.md) (seção 7), [hld.md](../hld.md), ROADMAP.md (linhas 84 e 105), [requisitos.md](../requisitos.md) (RC-01, RNF-18, RNF-20) | Texto do Langfuse local e do banco separado muda | Idem, com os serviços adicionais |
+| Issue | Onde cita | Muda se D ou E | Muda se C′ | Muda se C |
+|---|---|---|---|---|
+| #31 (F3-03) | SDK `langfuse<3`, `CallbackHandler`, "validado com a stack no ar" | SDK atual; em D, host da Cloud; validação sem stack local | SDK v4 ou v5; host do Langfuse local ligado pelo profile | SDK v4 ou v5 |
+| #43 (F6-01) | "banco separado do Langfuse" no init do Postgres | Some o banco do Langfuse | O banco continua, num profile; ClickHouse e S3 fora do init | O banco continua, mais ClickHouse e S3 fora do init |
+| #44 (F6-02) | serviço `langfuse` (v2) no compose | Serviço removido do padrão | Serviços do Langfuse (web, worker, ClickHouse, Redis, MinIO) passam para um profile | Vários serviços (web, worker, ClickHouse, Redis, MinIO) sempre ligados |
+| #45 (F6-03) | `.env.example` com chaves e geração das chaves | Em D, host e chaves da Cloud; em E, nenhuma | Variáveis de ClickHouse, Redis e S3 | Variáveis de ClickHouse, Redis e S3 |
+| #38 (F4-03) | publicar scores no Langfuse | Mesmo SDK novo; em D, scores na Cloud | SDK v4 ou v5 | SDK v4 ou v5 |
+| #35 (F3-07) | testes de degradação, "Langfuse real" sem teste | Sem mudança de fundo | Idem | Idem |
+| #46 (F6-04) | só cita `pip-audit`; o impacto (o alvo da auditoria muda com o SDK) é **inferido** | Inferido | Inferido | Inferido |
+| #64 | [cloud-aws.md](../arquitetura/cloud-aws.md) (Langfuse v2 em Fargate, banco no RDS) | Contêiner e banco saem do mapa | Fora do mapa padrão; mais serviços se ligado | Fargate com mais serviços e ClickHouse |
+| Documentos | [system-design.md](../arquitetura/system-design.md) (seção 7), [hld.md](../hld.md), ROADMAP.md (linhas 84 e 105), [requisitos.md](../requisitos.md) (RC-01, RNF-18, RNF-20) | Texto do Langfuse local e do banco separado muda | Idem, com o profile | Idem, com os serviços adicionais |
 
 ## Links
 
