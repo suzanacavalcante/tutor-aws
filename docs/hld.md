@@ -217,17 +217,17 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-Todos os ADRs estão com status **proposto** (aceite do responsável ainda não dado), da issue #7, exceto o 0011, da issue #64:
+Todos os ADRs estão com status **proposto** (aceite do responsável ainda não dado); o 0008 é da issue #5, o 0011 da #64 e os demais da #7:
 
 | ADR | Decisão | Onde este HLD a usa |
 |---|---|---|
 | [ADR-0001](adr/0001-correcao-e-gabarito-fora-do-llm.md) | Correção, seleção, nota e gabarito fora do LLM | Regra de ouro, HR-01 |
 | [ADR-0002](adr/0002-mcp-como-camada-de-tools.md) | MCP como camada de tools (`mcp-server`) | Nível 2 |
-| [ADR-0003](adr/0003-redis-para-memoria-curta.md) | Redis para a memória curta e a questão apresentada | Seções 5 e 6 |
+| [ADR-0003](adr/0003-redis-para-memoria-curta.md) | Redis para a memória curta | Seções 5 e 6 |
 | [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md) | Mem0 e pgvector para a memória longa | Seção 5, HR-08 |
 | [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md) | Serviços separados, um por contexto (contra monólito modular; análise em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)) | Nível 2 |
 | [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md) | LangGraph com grafo de três nós | Fluxo principal |
-| [ADR-0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse e a versão v2 (recomenda a Cloud, ativada por configuração; decisão do responsável, D-32) | HR-06 |
+| [ADR-0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse e a versão v2 (recomenda o padrão sem traces e o Langfuse ligado por configuração; decisão do responsável, D-32) | HR-06 |
 | [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) | Estilo interno Clean/Hexagonal na `study-api` (issue #5) | Nível 2 |
 | [ADR-0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear | RC-03 |
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | RC-02 |

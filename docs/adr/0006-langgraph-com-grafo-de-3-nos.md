@@ -10,7 +10,7 @@ A `agent-api` orquestra, a cada mensagem: recuperar fatos do aluno, deixar o LLM
 
 ## Decisão
 
-Adotamos o **LangGraph com um grafo de três nós** na ordem `recall`, `agent`, `remember`. O `agent` contém o ciclo ReAct (LLM e execução das tools MCP); os outros dois nós são passos determinísticos de memória, fora do ciclo do LLM, para que a falha de um deles seja isolável e a ordem seja testável com fakes (issue #33). O histórico da memória curta é carregado e salvo na camada HTTP, **fora do grafo** (RF-17, [ADR-0003](0003-redis-para-memoria-curta.md)).
+Adotamos o **LangGraph com um grafo de três nós** na ordem `recall`, `agent`, `remember`. O `agent` contém o ciclo ReAct (LLM e execução das tools MCP); os outros dois nós são passos de memória fora do ciclo ReAct (o `recall` é uma busca; o `remember` chama o LLM para extrair fatos), com ordem fixa e falha isolada, testáveis com fakes (issue #33). O histórico da memória curta é carregado e salvo na camada HTTP, **fora do grafo** (RF-17, [ADR-0003](0003-redis-para-memoria-curta.md)).
 
 **Como o nó de guarda proposto se encaixa (não decidido):** o [system design, seção 11](../arquitetura/system-design.md#11-guardrails) propõe, entre `agent` e a execução das tools, um **nó de guarda** para `submit_answer` (A2) e a exposição condicional da tool (A1). Se o responsável aceitá-los (D-27), a guarda vive **dentro do ciclo do `agent`**, como um nó entre a decisão do modelo e a execução da tool; os três nós de nível superior não mudam, mas o `agent` deixa de ser um agente pronto e passa a ser um subgrafo próprio. Se a opção pronta do LangGraph ou do LangChain não permitir inserir esse passo, o subgrafo é escrito à mão (**não verificado**). Se, ao contrário, a guarda for tratada como um quarto nó de nível superior, este ADR deve ser substituído; a pergunta D-27 (item 5) inclui o módulo da guarda na estrutura da `agent-api`.
 
@@ -19,7 +19,7 @@ Adotamos o **LangGraph com um grafo de três nós** na ordem `recall`, `agent`, 
 ### Alternativa A: agente ReAct pronto, sem nós de memória (memória como tool)
 
 - **Prós:** o menos código; a memória vira uma tool que o modelo decide chamar; a documentação do LangChain v1 recomenda `create_agent` para construir agentes e diz que ele substitui o `create_react_agent` (guia de migração, consulta de 2026-11-22).
-- **Contras:** o `recall` e o `remember` dependeriam de o modelo escolher chamá-los (não determinístico), o que torna a degradação graciosa e o teste de ordem mais difíceis; fatos de memória entrariam no ciclo do LLM; fica difícil inserir um nó de guarda entre a decisão e a execução (sem verificação de que a opção pronta o permita).
+- **Contras:** o `recall` e o `remember` dependeriam de o modelo escolher chamá-los (a ordem e a chamada ficariam a critério do modelo), o que torna a degradação graciosa e o teste de ordem mais difíceis; fatos de memória entrariam no ciclo do LLM; fica difícil inserir um nó de guarda entre a decisão e a execução (sem verificação de que a opção pronta o permita).
 
 ### Alternativa B: AgentExecutor do LangChain clássico
 
@@ -33,7 +33,7 @@ Adotamos o **LangGraph com um grafo de três nós** na ordem `recall`, `agent`, 
 
 ### Alternativa D: LangGraph com `StateGraph` de três nós (adotada)
 
-- **Prós:** fluxo explícito e testável com LLM fake (ordem dos nós, uso da memória no prompt, `tools_used`); os passos de memória são determinísticos e opcionais; abre espaço para o nó de guarda se aceito.
+- **Prós:** fluxo explícito e testável com LLM fake (ordem dos nós, uso da memória no prompt, `tools_used`); os passos de memória têm ordem fixa e são opcionais (falha isolada, RNF-08); abre espaço para o nó de guarda se aceito.
 - **Contras:** ver consequências negativas.
 
 ## Consequências

@@ -22,7 +22,7 @@ Adotamos um **banco de questões curado e original**, mantido em arquivo version
 ### Alternativa B: o LLM gera as questões em tempo de execução
 
 - **Prós:** banco ilimitado e conversa flexível.
-- **Contras:** contraria RC-04 e RNF-02 (gabarito e enunciado vindos do modelo); sem revisão nem teste determinístico; é a alternativa A da RFC da issue #8 e do [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md).
+- **Contras:** contraria RC-04 e RNF-02 (gabarito e enunciado vindos do modelo); sem revisão nem teste determinístico; é a alternativa (a) da issue #8 e do [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md).
 
 ### Alternativa C: o LLM gera um banco offline, publicado sem revisão
 
@@ -60,6 +60,6 @@ Adotamos um **banco de questões curado e original**, mantido em arquivo version
 ## Links
 
 - **Requisitos:** [RC-02, RC-04, RF-03, RF-07, RNF-02, RNF-06, RNF-22, RNF-25, RN-08, Q-01, Q-04](../requisitos.md)
-- **RFC:** a RFC da issue #8 (ainda sem arquivo em `docs/rfc/`)
+- **RFC:** a RFC da issue #8 (ainda não escrita; sem arquivo em `docs/rfc/`)
 - **LLD / componentes afetados:** `study-api` (`seed/questions.json`, `infrastructure/seed.py`); issues #18 (F1-08) e #23 (F1-13); [glossário](../dominio/glossario.md#2-questões) (Banco de questões, Fonte)
 - **ADRs relacionados:** [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md), [ADR-0009](0009-nota-do-simulado-como-estimativa-linear.md); dúvidas [D-12 e D-37](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)

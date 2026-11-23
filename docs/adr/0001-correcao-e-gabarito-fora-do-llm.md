@@ -6,7 +6,7 @@
 
 ## Contexto
 
-O objetivo do produto é estudo confiável para o exame (CLF-C02). Um LLM, se escolher a questão, corrigir ou calcular a nota, pode inventar enunciado, alternativa, gabarito ou nota, e pode vazar o gabarito antes de o aluno responder. Os requisitos já fixam a regra: **a correção, a seleção de questões e a nota ficam fora do LLM** (RC-04), o LLM nunca recebe os campos proibidos (`correct_keys`, `explanation`, `why_wrong`) antes da resposta (RNF-01) e tudo o que é apresentado vem do banco ou da API (RNF-02). A tensão com latência e simplicidade está registrada como T-01 (segurança e integridade prevalecem). Este ADR registra a decisão e o que ela garante de fato; a RFC que a fundamenta é a issue #8 (em escrita em paralelo, ainda sem arquivo).
+O objetivo do produto é estudo confiável para o exame (CLF-C02). Um LLM, se escolher a questão, corrigir ou calcular a nota, pode inventar enunciado, alternativa, gabarito ou nota, e pode vazar o gabarito antes de o aluno responder. Os requisitos já fixam a regra: **a correção, a seleção de questões e a nota ficam fora do LLM** (RC-04), o LLM nunca recebe os campos proibidos (`correct_keys`, `explanation`, `why_wrong`) antes da resposta (RNF-01) e tudo o que é apresentado vem do banco ou da API (RNF-02). A tensão com latência e simplicidade está registrada como T-01 (segurança e integridade prevalecem). Este ADR registra a decisão e o que ela garante de fato; a RFC que a fundamenta é a issue #8 (ainda não escrita; sem arquivo em `docs/rfc/`).
 
 ## Decisão
 
@@ -70,6 +70,6 @@ Adotamos a **regra de ouro**: o **Tutor (LLM) só conversa e explica**; a **Stud
 ## Links
 
 - **Requisitos:** [RC-04, RNF-01, RNF-02, RNF-05, RF-04, RF-06, RF-07, RF-14, RF-16, RN-09, T-01](../requisitos.md)
-- **RFC:** a RFC da issue #8 (ainda sem arquivo em `docs/rfc/`)
+- **RFC:** a RFC da issue #8 (ainda não escrita; sem arquivo em `docs/rfc/`)
 - **LLD / componentes afetados:** `study-api` (schemas e `rules.py`), `mcp-server` (tools), `agent-api` (grafo e prompt); [system-design.md, seção 11](../arquitetura/system-design.md#11-guardrails); [contextos-delimitados.md](../dominio/contextos-delimitados.md#6-o-que-nunca-atravessa-a-fronteira)
 - **ADRs relacionados:** [ADR-0002](0002-mcp-como-camada-de-tools.md) (a camada de tools), [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (isolamento por processo), [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md) (onde entraria o nó de guarda), [ADR-0009](0009-nota-do-simulado-como-estimativa-linear.md), [ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md); dúvidas [D-26](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) e D-27

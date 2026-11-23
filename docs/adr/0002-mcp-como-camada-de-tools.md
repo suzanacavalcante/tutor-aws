@@ -35,7 +35,7 @@ Adotamos o **MCP como a camada de tools**: o `mcp-server` expõe as nove tools s
 
 - Um contrato de tools estável e testável, separado do contrato HTTP (CT-02 e CT-01 em [contextos-delimitados.md](../dominio/contextos-delimitados.md#5-modelo-publicado-contratos)).
 - O Tutor sobe sem bloquear se o `mcp-server` ainda não está de pé (`tools_loaded` em `/health`, RNF-10, RNF-19).
-- O transporte `streamable-http` é um dos dois transportes padrão do MCP (junto com `stdio`) e substitui o antigo HTTP+SSE desde a versão 2024-11-05 do protocolo (especificação 2025-06-18, consulta de 2026-11-22; pode haver versão mais nova, não verificado).
+- O transporte `streamable-http` é um dos dois transportes padrão do MCP (junto com `stdio`) e substitui o antigo transporte HTTP+SSE definido na versão 2024-11-05 do protocolo (especificação 2025-06-18, consulta de 2026-11-22; pode haver versão mais nova, não verificado).
 
 ### Negativas
 
