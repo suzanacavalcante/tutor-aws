@@ -25,7 +25,7 @@ O Tutor AWS é um tutor virtual, em chat, para estudar o **AWS Certified Cloud P
 
 ## 2. Requisitos funcionais
 
-Cada RF tem: ID estável, descrição, prioridade, critério de verificação e a fase/issue que o implementa. Onde o RF atravessa serviços, listam-se todas as issues.
+Cada RF tem: ID estável, descrição, prioridade, critério de verificação e a fase/issue que o implementa. Onde o RF atravessa serviços, listam-se todas as issues. Os IDs são estáveis e não seguem a ordem de leitura: RF-28 e RF-29 ficam na seção 2.2, por tema.
 
 ### 2.1 Cadastro e catálogo
 
