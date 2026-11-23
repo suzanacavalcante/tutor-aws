@@ -2,7 +2,7 @@
 
 Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> **Estado em 2026-11-22: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+> **Estado em 2026-11-23: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
 
 ## A ideia central
 
@@ -27,11 +27,11 @@ flowchart LR
 | Integração | `mcp-server` (8002) | Traduz entre o modelo da conversa e a API de estudo (camada anticorrupção) |
 | Apresentação | `frontend` (3000) | Chat e painel de progresso |
 
-**Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse, PostgreSQL, Next.js e Docker Compose.
+**Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse (a escolha da versão e do modo de uso está pendente, D-32), PostgreSQL, Next.js e Docker Compose.
 
 **Estilo interno dos serviços Python:** Clean/Hexagonal na `study-api`, com estrutura mais enxuta nos demais ([estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) e [ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), ainda com status "proposto").
 
-**Direção em estudo:** executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). **Decisão proposta (ADR-0011, aguardando aprovação):** AWS como cloud-alvo em `sa-east-1`, Terraform, Bedrock na nuvem e Ollama no desenvolvimento, infraestrutura **não aplicada por padrão** (aplicação pontual até ~US$ 50); ver [cloud-aws.md](docs/arquitetura/cloud-aws.md).
+**Direções ainda sem decisão aceita.** LLM local: executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento segue como direção, sem ADR (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). Nuvem: o [ADR-0011](docs/adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) está **proposto**, aguardando o aceite da responsável: AWS como cloud-alvo em `sa-east-1`, Terraform, Bedrock na nuvem e Ollama no desenvolvimento, infraestrutura **não aplicada por padrão** (aplicação pontual até ~US$ 50); ver [cloud-aws.md](docs/arquitetura/cloud-aws.md). Observabilidade: o [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md) (proposto) compara as opções e traz uma recomendação, mas a decisão sobre o Langfuse é da responsável (D-32 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)).
 
 ### Como o sistema se comporta
 
@@ -46,7 +46,7 @@ Proposta, ainda a aceitar em ADR:
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #5 e #63 concluídas:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #6, #63 e #64 concluídas (8 das 62) e a #7 (ADRs) em revisão no PR #72:
 
 | Entregável | Onde |
 |---|---|
@@ -55,7 +55,10 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | DDD: Domain Storytelling, Event Storming, glossário (linguagem ubíqua), agregados e invariantes | [docs/dominio/](docs/dominio/README.md) |
 | DDD: contextos delimitados e Context Map | [contextos-delimitados.md](docs/dominio/contextos-delimitados.md) |
 | Comparação Hexagonal, Onion, Clean e Vertical Slice, com decisão por serviço | [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) |
+| HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
+| Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
+| ADRs 0001 a 0011, **todos com status "proposto"**, aguardando o aceite da responsável (em revisão, PR #72); o 0007 depende da decisão D-32 | [docs/adr/](docs/README.md#adrs) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
@@ -64,7 +67,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 62 issues do p
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): HLD com C4, ADRs, RFC "LLM como componente não confiável", threat model, DAS e cloud AWS |
+| 0.5 | Arquitetura e domínio (em andamento): falta a RFC "LLM como componente não confiável" (#8), o threat model (#9) e o DAS (#10); os ADRs aguardam o aceite |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |
