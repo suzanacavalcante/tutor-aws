@@ -1,8 +1,9 @@
 # ADR-0010: Banco de questões curado e original, sem dumps, com `source_ref`
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; a proibição de dumps é da especificação (RC-02); aceite formal do responsável ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; a proibição de dumps é da especificação (RC-02); aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa D (banco curado e original) mantida e aceita, com a meta de pelo menos 130 questões (issue #73).
 
 ## Contexto
 
@@ -10,7 +11,7 @@ Todo o produto depende de as questões, os gabaritos e as explicações estarem 
 
 ## Decisão
 
-Adotamos um **banco de questões curado e original**, mantido em arquivo versionado (`seed/questions.json`), **sem dumps nem questões copiadas** (RC-02), em que cada questão traz `source_ref` (seção da documentação oficial da AWS) que sustenta a explicação. O banco é **expansível por arquivo, sem mudar código** (RNF-22), e a revisão factual é do responsável antes de cada lote (issue #18). A autoria é do projeto; **se um LLM for usado só para rascunhar questões, o conteúdo continua passando por revisão humana contra a fonte** e nenhuma questão entra no banco sem `source_ref`. Esse uso do LLM, se ocorrer, é fora do produto e **não é decidido aqui**.
+Adotamos um **banco de questões curado e original**, mantido em arquivo versionado (`seed/questions.json`), **sem dumps nem questões copiadas** (RC-02), em que cada questão traz `source_ref` (seção da documentação oficial da AWS) que sustenta a explicação. A meta do banco é de **pelo menos 130 questões** (decisão do responsável de 2026-11-23, issue #73). O banco é **expansível por arquivo, sem mudar código** (RNF-22), e a revisão factual é do responsável antes de cada lote (issue #18). A autoria é do projeto; **se um LLM for usado só para rascunhar questões, o conteúdo continua passando por revisão humana contra a fonte** e nenhuma questão entra no banco sem `source_ref`. Esse uso do LLM, se ocorrer, é fora do produto e **não é decidido aqui**.
 
 ## Alternativas consideradas
 
@@ -44,7 +45,7 @@ Adotamos um **banco de questões curado e original**, mantido em arquivo version
 
 ### Negativas
 
-- **Custo de autoria e revisão**, feito por uma pessoa: cerca de 60 questões para um exame de 65, então o simulado do projeto é menor ou repete questões (Q-04) e a cobertura dos tópicos é limitada.
+- **Custo de autoria e revisão**, feito por uma pessoa e **maior do que se previa**: a meta é de **pelo menos 130 questões** (decisão do responsável de 2026-11-23; requisito a registrar na issue #73, enquanto o RF-03 ainda diz cerca de 60), no mínimo 65 para um simulado completo (50 pontuadas e 15 não pontuadas, sempre de 65) e outras 65 para haver simulados diferentes. A **carga de revisão factual do responsável**, em lotes (issue #18), mais que dobra. A **Q-04** (`requisitos.md`, não editado): a parte sobre o tamanho do simulado com banco menor que o exame fica **superada** pelo simulado sempre completo de 65; a parte "não respondidas contam como erradas" segue vigente e coerente com o guia oficial.
 - **Um gabarito ou uma explicação errados são erro do projeto:** o banco é a fonte da verdade (RNF-02) e o Tutor os repetirá com confiança. Os testes de F1-13 verificam **estrutura**, não verdade factual; `source_ref` é validado como URL, **não** se a página sustenta a questão (conferência manual).
 - **A originalidade não é verificável por teste:** o projeto não pode comparar com dumps (que não usa); a semelhança acidental com questões reais é possível e não detectável.
 - **Dificuldade (`difficulty`) subjetiva e não calibrada**, o que afeta a leitura da nota estimada ([ADR-0009](0009-nota-do-simulado-como-estimativa-linear.md)).

@@ -1,8 +1,9 @@
 # ADR-0004: Mem0 e pgvector para a memória longa
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; Mem0 e pgvector constam da stack decidida (RC-01); aceite formal do responsável ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; Mem0 e pgvector constam da stack decidida (RC-01); aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa C (Mem0 OSS com pgvector) confirmada como está escrita.
 
 ## Contexto
 

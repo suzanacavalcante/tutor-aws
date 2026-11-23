@@ -1,8 +1,9 @@
 # ADR-0011: AWS como cloud-alvo, Terraform como IaC, infraestrutura não aplicada por padrão e Docker Compose para desenvolvimento
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** responsável do projeto (decisões de 2026-11-22, em conversa; aprovação formal pendente); proposta da issue #64
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** responsável do projeto (decisões de 2026-11-22, em conversa); proposta da issue #64
+- **Aceite:** decidido pelo responsável em 2026-11-23: aceito como está (Docker Compose no desenvolvimento; Terraform como material de estudo, aplicado só por ação explícita do responsável).
 
 ## Contexto
 

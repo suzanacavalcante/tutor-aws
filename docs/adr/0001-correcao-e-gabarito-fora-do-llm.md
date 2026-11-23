@@ -1,8 +1,9 @@
 # ADR-0001: Correção, seleção, nota e gabarito fora do LLM
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; decisão registrada pelo responsável como "regra de ouro" na especificação (RC-04); aceite formal do responsável ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; decisão registrada pelo responsável como "regra de ouro" na especificação (RC-04); aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23. O aceite cobre **a decisão (alternativa C: banco curado e correção determinística na Study API)**. As **guardas de ação A1 a A3 e o filtro S2 continuam PROPOSTA** (D-26, D-27) e não fazem parte do que foi aceito.
 
 ## Contexto
 

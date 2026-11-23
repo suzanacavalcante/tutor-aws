@@ -1,8 +1,9 @@
 # ADR-0006: LangGraph com grafo de três nós (recall, agent, remember)
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; LangGraph consta da stack decidida (RC-01) e o grafo de três nós, de RF-15; aceite formal do responsável ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; LangGraph consta da stack decidida (RC-01) e o grafo de três nós, de RF-15; aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa D (LangGraph com `StateGraph` de três nós) confirmada como está escrita. **O nó de guarda continua proposta** (D-27) e não faz parte do que foi aceito.
 
 ## Contexto
 

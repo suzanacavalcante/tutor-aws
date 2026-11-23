@@ -3,6 +3,7 @@
 - **Status:** proposto
 - **Data:** 2026-11-22
 - **Decisores:** proposta da issue #7; a regra consta da especificação (RC-03, RN-03); aceite formal do responsável ainda não dado
+- **Nota (2026-11-23):** **não aceito**: fica **proposto** até a [issue #73](https://github.com/suzanacavalcante/tutor-aws/issues/73) revisá-lo. O responsável decidiu que o simulado completo tem 65 questões (50 pontuadas e 15 não pontuadas) e a nota estimada incide só sobre as pontuadas; isso contradiz o motivo (2) abaixo, que diz que o simulado é feito só do banco curado e que 15 das 65 questões do exame real não contam.
 
 ## Contexto
 

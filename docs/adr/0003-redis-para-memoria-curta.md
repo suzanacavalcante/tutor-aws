@@ -1,8 +1,9 @@
 # ADR-0003: Redis para a memória curta
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; o Redis consta da stack decidida (RC-01); a política de falha (Q-03) foi decidida pelo responsável em 2026-11-21 (DS-03); aceite formal ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; o Redis consta da stack decidida (RC-01); a política de falha (Q-03) foi decidida pelo responsável em 2026-11-21 (DS-03); aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa C (Redis) confirmada como está escrita; a política de falha (Q-03, DS-03) já era decisão dele de 2026-11-21. O que depende da guarda de escrita (A2) continua proposta (D-27).
 
 ## Contexto
 
@@ -12,7 +13,7 @@ A **memória curta** é o histórico recente da conversa por `thread_id`, em jan
 
 Adotamos o **Redis** para a memória curta, atrás da porta `ShortMemory`, com janela e TTL configuráveis (RNF-21). Tratamos o conteúdo como **perdível sem dano ao estudo**: a conversa recomeça sem histórico.
 
-**Quando o Redis está fora (Q-03, decidida em DS-03):** o chat continua para conversa e leitura, **sem histórico**; `submit_answer` é **recusado** com mensagem clara, porque a guarda não consegue validar a questão pendente. Consequência registrada (sob a premissa PS-05): **o estado da questão apresentada depende do Redis**; sem ele, uma questão entregue por `next_questions` não poderia ser respondida, e o Tutor deve avisar o aluno (detalhe do LLD da #29, D-27 item 4). A falha vira log, nunca exceção solta (RNF-11); timeout curto e sem retry ([system design, seção 5](../arquitetura/system-design.md#5-falhas-e-degradação)). A política de falha do Redis foi **decidida pelo responsável em 2026-11-21** (Q-03, DS-03, [system design, seção 1](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)); este ADR a registra e segue proposto até o aceite. A Q-03 não foi editada em `requisitos.md`. O que depende da guarda de escrita (A2) continua proposta (D-27).
+**Quando o Redis está fora (Q-03, decidida em DS-03):** o chat continua para conversa e leitura, **sem histórico**; `submit_answer` é **recusado** com mensagem clara, porque a guarda não consegue validar a questão pendente. Consequência registrada (sob a premissa PS-05): **o estado da questão apresentada depende do Redis**; sem ele, uma questão entregue por `next_questions` não poderia ser respondida, e o Tutor deve avisar o aluno (detalhe do LLD da #29, D-27 item 4). A falha vira log, nunca exceção solta (RNF-11); timeout curto e sem retry ([system design, seção 5](../arquitetura/system-design.md#5-falhas-e-degradação)). A política de falha do Redis foi **decidida pelo responsável em 2026-11-21** (Q-03, DS-03, [system design, seção 1](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)); este ADR a registra e foi aceito em 2026-11-23. A Q-03 não foi editada em `requisitos.md`. O que depende da guarda de escrita (A2) continua proposta (D-27).
 
 ## Alternativas consideradas
 

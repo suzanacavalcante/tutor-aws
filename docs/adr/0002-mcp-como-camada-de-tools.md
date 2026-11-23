@@ -1,8 +1,9 @@
 # ADR-0002: MCP como camada de tools entre o Tutor e a Study API
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; o MCP já consta da stack decidida (RC-01); aceite formal do responsável ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; o MCP já consta da stack decidida (RC-01); aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa B (MCP com servidor separado) confirmada como está escrita.
 
 ## Contexto
 

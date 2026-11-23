@@ -1,8 +1,9 @@
 # ADR-0005: Serviços separados, um por contexto delimitado, em vez de monólito modular
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; a separação já consta do ROADMAP, da especificação e do RC-01; os contextos foram confirmados na issue #4 (PD-07), sujeitos à aprovação do responsável; aceite formal ainda não dado
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** proposta da issue #7; a separação já consta do ROADMAP, da especificação e do RC-01; os contextos foram confirmados na issue #4 (PD-07), sujeitos à aprovação do responsável; aceito pelo responsável em 2026-11-23
+- **Aceite:** decidido pelo responsável em 2026-11-23: alternativa A (serviços separados, um por contexto) confirmada como está escrita.
 
 ## Contexto
 
