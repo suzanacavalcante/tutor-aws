@@ -49,8 +49,13 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-39 | O RNF-22 diz "Study API em Clean/Hexagonal" e o RC-05, "Study API em Clean/Hexagonal"; o responsável decidiu em 2026-11-23 (ADR-0008) que o estilo vale nos quatro serviços. O RNF-22 e o RC-05 precisam ser revisados (`requisitos.md` não foi editado). | Requisito e ADR divergem até a revisão. | Responsável | RNF-22, RC-05, ADR-0008; #10 |
 | D-40 | A [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) propõe aceite **individual** das guardas A1, A2, A3, do filtro S2 e da opção de botões (recomendações da arquitetura; decisão é da responsável). O ADR-0001 já está aceito e não é editado (só a alternativa C). Onde registrar o aceite das guardas: um ADR novo (um ou um por guarda), ou a decisão final da RFC apenas? | Sem lugar definido, o aceite das guardas não vira decisão rastreável nem entra no DAS. | Responsável | RFC-0001, ADR-0001, D-26, D-27; #13, #20, #33 |
 | D-41 | O teste informal de 2026-11-21 (`qwen3:8b`, 10 de 10 chamadas indevidas de `submit_answer` no cenário de pressão; resumo na nota da #63) **não está versionado**. O cenário passa a ser eval repetível (#36, com `forbid_tools`) e é repetido com o modelo efetivamente escolhido (D-25, D-30)? Qual meta vale (a #36 diz zero escrita sem resposta do aluno)? | Sem o teste versionado, a taxa de falha do modelo escolhido é desconhecida e as guardas ficam sem medida de eficácia. | Responsável e tech lead | RFC-0001, RNF-02, RNF-05; #36, #37, #38, D-25, D-30 |
+| D-42 | Quais portas o compose publica no host (e, na AWS, quais serviços ficam alcançáveis além do ALB)? O RC-06 fixa os **números** 8000, 8001, 8002 e 3000, não a publicação. Se `mcp-server` e `study-api` ficarem publicados, qualquer processo local chama `submit_answer` sem passar pelas guardas da `agent-api`. O eval (#38) precisa alcançar a `agent-api`; precisa alcançar a `study-api`? Redis e Postgres ficam sem porta publicada? | Define o alcance do abuso de tools por chamada direta e a configuração insegura (AM-04, AM-27 do [threat model](../seguranca/threat-model.md#4-tabela-de-ameaças)); hoje a #44 só diz "expor apenas as portas necessárias". | Tech lead e quem responde pelo projeto | RC-06, RNF-07; #44, #38, #65, #66; AM-04, AM-27 |
+| D-43 | O projeto cria um RNF de privacidade (dados armazenados, retenção, exclusão, LGPD) e informa no README o que sai para o provedor de LLM? O [requisitos, seção 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues) encaminhou a pergunta à #9 e à #48; o threat model só registra o risco aceito (RA-05). | Sem decisão, o texto das conversas segue em Redis, Mem0, Langfuse e no provedor sem política (AM-17); relaciona-se com Q-07, Q-11 e D-31. | Quem responde pelo projeto | Q-07, Q-11, D-31, T-04; #48, #46; AM-17 |
+| D-44 | Qual o formato do `thread_id` (aleatório e imprevisível?) e ele fica vinculado ao `user_id` que o criou, de modo que `POST /chat` e `GET /history/{thread_id}` rejeitem a combinação diferente? Liga-se à D-22 (o `GET /history` precisa existir fora do eval?). | Sem formato nem vínculo, o histórico e a questão pendente de outro aluno podem ser lidos ou misturados (AM-03). | Tech lead (#34) | RF-15, RF-17, D-22; #34, #29; AM-03 |
+| D-45 | Antes da autenticação (EXT-04), o MVP aceita ficar sem limite de taxa, ou um limitador mínimo (por IP, na `agent-api` ou no proxy do `frontend`) entra no escopo? Na AWS com Bedrock, o alerta de orçamento basta? | O LLM local atende 1 requisição por vez (PS-08) e um cliente satura os demais; no Bedrock vira custo (AM-25, AM-26; LLM10). | Quem responde pelo projeto | RNF-24, RNF-12, EXT-04; #34, #55, #64; AM-25, AM-26 |
+| D-46 | Há forma de **listar e apagar** os fatos da memória longa de um aluno (fato contaminado por instrução, dado pessoal, pedido de exclusão)? A busca por `user_id` basta, ou o Mem0 precisa de rotina própria? A capacidade do Mem0 de listar e apagar **não foi verificada**. | A injeção de prompt indireta pela memória longa persiste entre conversas (AM-08) e a exclusão de dados pessoais depende disso (Q-11). | Tech lead (#30) | RF-18, Q-11; #30, #33; AM-08 |
 
-41 perguntas registradas (D-01 a D-41); a D-32 está **decidida** pelo responsável (2026-11-23) e as demais seguem em aberto. A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 a D-39, pela issue #7 (a D-32 também foi ampliada e fechada, e a D-24 reescrita); D-40 e D-41, pela issue #8. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
+46 perguntas registradas (D-01 a D-46); a D-32 está **decidida** pelo responsável (2026-11-23) e as demais seguem em aberto. A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 a D-39, pela issue #7 (a D-32 também foi ampliada e fechada, e a D-24 reescrita); D-40 e D-41, pela issue #8; D-42 a D-46, pela issue #9. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
 ### Perguntas já registradas em `requisitos.md` que tocam o domínio
 
@@ -101,7 +106,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #6 (HLD, C4) | D-20, D-21 |
 | #7 (ADRs) | D-15, D-16, D-17, D-20, D-21, D-27, D-32, D-36, D-37, D-38, D-39 |
 | #8 (RFC LLM não confiável) | D-25, D-26, D-27, D-34, D-40, D-41 |
-| #9 (threat model) | D-10, D-21 |
+| #9 (threat model) | D-10, D-21, D-42 a D-46 |
 | #10 (DAS e aprovação da Fase 0.5) | D-18, D-36, D-39 |
 | #11 (F1-01, `exam_spec`) | Q-01, D-07 |
 | #12 (F1-02, esqueleto da study-api) | D-23 |
@@ -120,20 +125,20 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #26 (F2-01, cliente HTTP do mcp-server) | D-24, D-38 |
 | #27 (F2-02, tools) | D-13 |
 | #29 (F3-01, memória curta) | D-27 |
-| #30 (F3-02, memória longa) | D-21 |
+| #30 (F3-02, memória longa) | D-21, D-46 |
 | #31 (F3-03, Langfuse) | D-32 (decidida; sem mudança com a alternativa A) |
 | #33 (F3-05, grafo) | D-01, D-14, D-15, D-25, D-27, D-28, D-38, D-40 |
-| #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28 |
+| #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28, D-44 |
 | #35 (F3-07, testes de resiliência) | D-32 (decidida; sem mudança com a alternativa A) |
 | #36 (F4-01, dataset do eval) e #37 (F4-02) | D-41 |
-| #38 (F4-03, scores no Langfuse) | D-32 (decidida; sem mudança com a alternativa A), D-41 |
+| #38 (F4-03, scores no Langfuse) | D-32 (decidida; sem mudança com a alternativa A), D-41, D-42 |
 | #39 (F5-01, rotas de proxy) | D-22, D-24, D-38 |
 | #40 (F5-02, chat) | D-01 |
 | #41 (F5-03, painel) | D-09, D-19 |
-| #43 (F6-01, init do Postgres) e #44 (F6-02, compose) | D-21, D-32 (decidida; sem mudança com a alternativa A) |
+| #43 (F6-01, init do Postgres) e #44 (F6-02, compose) | D-21, D-32 (decidida; sem mudança com a alternativa A), D-42 (só #44) |
 | #45 (F6-03, `.env.example`) | D-32 (decidida; sem mudança com a alternativa A) |
 | #46 (F6-04, auditoria de dependências) | D-32 (impacto inferido: a issue só cita `pip-audit`) |
-| #55 (EXT-04, autenticação) | D-10 |
+| #55 (EXT-04, autenticação) | D-10, D-45 |
 | #63 (system design) | D-25, D-26, D-27, D-28 (Q-03 decidida) |
 | #64 (cloud AWS) | D-29 a D-35 |
 | #65 a #67 (Terraform, análise estática, C4 de implantação) | D-29, D-33, D-35 |

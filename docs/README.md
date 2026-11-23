@@ -17,7 +17,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`; lista dos ADRs na seção [ADRs](#adrs)) |
 | [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`; lista das RFCs na seção [RFCs](#rfcs)) |
-| [seguranca/](seguranca/README.md) | Threat model e documentos de segurança |
+| [seguranca/](seguranca/README.md) | Threat model e documentos de segurança; [threat-model.md](seguranca/threat-model.md) é o threat model v1 (OWASP Top 10, ameaças de LLM, riscos aceitos) |
 
 ## ADRs
 

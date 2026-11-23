@@ -1,5 +1,9 @@
 # Segurança
 
-Espaço para o threat model (OWASP Top 10 e ameaças de LLM: prompt injection, vazamento de gabarito, abuso de tools), a preencher na issue #9 e revisado na Fase 6 (issue #46).
+| Documento | Propósito | Estado |
+|---|---|---|
+| [threat-model.md](threat-model.md) | Threat model v1: DFD com fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications 2025, ameaças de LLM, tabela de ameaças com controle, issue e risco residual, e riscos aceitos (issue #9) | v1, rascunho para revisão |
+
+A revisão com evidência por ameaça e o relatório de achados são da issue #46 (F6-04, Fase 6). Os riscos aceitos estão em [../debito-tecnico.md](../debito-tecnico.md).
 
 Convenções em [../README.md](../README.md).
