@@ -31,7 +31,7 @@ flowchart LR
 
 **Estilo interno dos serviços Python:** Clean/Hexagonal na `study-api`, com estrutura mais enxuta nos demais ([estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) e [ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), ainda com status "proposto").
 
-**Direções em estudo, ainda sem decisão registrada em ADR:** executar o LLM localmente (Ollama) em vez de uma API paga (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa), e tratar a AWS como cloud-alvo, com infraestrutura como código (Terraform) validada estaticamente e **não aplicada**, por causa do custo.
+**Direção em estudo:** executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). **Decisão proposta (ADR-0011, aguardando aprovação):** AWS como cloud-alvo em `sa-east-1`, Terraform, Bedrock na nuvem e Ollama no desenvolvimento, infraestrutura **não aplicada por padrão** (aplicação pontual até ~US$ 50); ver [cloud-aws.md](docs/arquitetura/cloud-aws.md).
 
 ### Como o sistema se comporta
 
@@ -70,7 +70,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 62 issues do p
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |
 | 4 | eval (cenários E2E com BDD) |
 | 5 | `frontend` |
-| 6 e 6.5 | Docker Compose, segurança e infraestrutura como código para a AWS (não aplicada) |
+| 6 e 6.5 | Docker Compose, segurança e infraestrutura como código para a AWS (não aplicada por padrão) |
 | 7 e 8 | README final, revisão e evolução |
 
 ## Como o projeto é conduzido
