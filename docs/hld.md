@@ -2,6 +2,8 @@
 
 Propósito: dar a um leitor novo, só com este documento, o entendimento do Tutor AWS: quem o usa, de que é feito, como os contêineres conversam, por onde passa o fluxo principal, onde cada dado mora e o que ainda é risco ou dúvida. Responde à issue #6 (F0.5-06). Diagramas em Mermaid (`flowchart`; o C4 nativo do Mermaid é experimental, convenção em [README.md](README.md)).
 
+Termos usados: **MCP** (Model Context Protocol): protocolo pelo qual o LLM recebe funções chamáveis, as **tools**. **Mem0**: biblioteca de memória longa (fatos do aluno), dentro da `agent-api`. **pgvector**: extensão do PostgreSQL para guardar vetores. **Leitner**: sistema de caixas de revisão espaçada (ver o [glossário](dominio/glossario.md)). **seed**: carga inicial das questões. **`thread_id`**: identificador da conversa.
+
 O HLD **resume e liga**; cada fato mora em um documento só: contextos e fronteiras em [contextos-delimitados.md](dominio/contextos-delimitados.md), requisitos em [requisitos.md](requisitos.md), comportamento sob carga e falha em [system-design.md](arquitetura/system-design.md), estrutura interna em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md), nuvem em [cloud-aws.md](arquitetura/cloud-aws.md).
 
 Estado: **rascunho para aprovação do responsável**. O system design, o cloud AWS e os ADR-0008 e ADR-0011 são **propostas**, e as guardas de ação (guardrails) também; o que depende delas vem rotulado. **A infraestrutura AWS não foi implantada.** O que está em aberto aponta para [duvidas-em-aberto.md](dominio/duvidas-em-aberto.md) (D-xx).
@@ -20,7 +22,7 @@ flowchart TB
 
     Aluno(["Aluno<br/>estuda para o CLF-C02"]):::ator
     Tutor["Tutor AWS<br/>conversa, questões, correção,<br/>simulados e progresso"]:::sistema
-    LLM["Provedor de LLM (EX-01)<br/>Ollama no desenvolvimento,<br/>Amazon Bedrock na AWS"]:::externo
+    LLM["Provedor de LLM (EX-01)<br/>direção atual: Ollama no desenvolvimento;<br/>proposta: Amazon Bedrock na AWS<br/>(RC-01 cita a Anthropic, D-25)"]:::externo
     LF["Langfuse (EX-02)<br/>traces das conversas, self-hosted"]:::externo
     DOC["Documentação oficial da AWS (EX-03)<br/>referência source_ref das questões"]:::externo
 
@@ -36,7 +38,7 @@ flowchart TB
 | Langfuse (EX-02) | Recebe os traces por conversa | Opcional: sem ele, o chat segue (RNF-08). Roda no compose do projeto (v2, D-32). |
 | Documentação oficial da AWS (EX-03) | Fonte das questões e do `source_ref` | Consultada por pessoas na curadoria do seed; o sistema **não a chama em tempo de execução**. |
 
-**Nota sobre o LLM (divergência com a issue #6, que cita "Anthropic (LLM)").** O diagrama traz um "Provedor de LLM" genérico porque a direção atual do [system design](arquitetura/system-design.md#1-decisões-do-responsável-e-escopo) é LLM local via Ollama (candidato `qwen3:8b`) atrás da porta `LLMProvider`, e Amazon Bedrock como alvo na AWS ([cloud-aws.md, seção 7](arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude), [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), proposto). A API direta da Anthropic, citada em RNF-03, RNF-12, RL-05 e EX-01, ficou como alternativa **descartada na proposta**. Quem decide é o responsável: [D-25](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (revisão dos requisitos) e [D-34](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (adaptador Bedrock). O `requisitos.md` não foi editado.
+**Nota sobre o LLM (divergência com a issue #6, que cita "Anthropic (LLM)").** O diagrama traz um "Provedor de LLM" genérico porque a direção atual do [system design](arquitetura/system-design.md#1-decisões-do-responsável-e-escopo) é LLM local via Ollama (candidato `qwen3:8b`) atrás da porta `LLMProvider`, e Amazon Bedrock como alvo na AWS ([cloud-aws.md, seção 7](arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude), [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), proposto). A API direta da Anthropic, citada em RC-01 (`langchain-anthropic`, cuja troca exige ADR), RNF-03, RNF-12, RL-05 e EX-01, é a alternativa **não recomendada** na proposta do cloud-aws.md. Quem decide é o responsável: [D-25](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (revisão dos requisitos) e [D-34](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (adaptador Bedrock). O `requisitos.md` não foi editado.
 
 ## 3. C4 nível 2: Contêineres
 
@@ -51,7 +53,7 @@ flowchart TB
     classDef externo fill:#F8BBD0,stroke:#AD1457,color:#000
 
     Aluno(["Aluno"]):::ator
-    LLM["Provedor de LLM<br/>NÃO CONFIÁVEL<br/>Ollama ou Amazon Bedrock"]:::externo
+    LLM["Provedor de LLM<br/>NÃO CONFIÁVEL<br/>Ollama (direção atual) ou<br/>Amazon Bedrock (proposta)"]:::externo
 
     subgraph compose["docker-compose (desenvolvimento)"]
         FE["frontend, porta 3000<br/>Next.js, TypeScript<br/>BC-04 Apresentação"]:::bc
@@ -60,7 +62,7 @@ flowchart TB
         RD[("redis<br/>memória curta e estado da conversa")]:::dados
         LF["langfuse<br/>v2, self-hosted"]:::externo
 
-        subgraph confiavel["Fronteira de confiança: só aqui existem os campos proibidos"]
+        subgraph confiavel["Fronteira de confiança: antes da resposta do aluno, os campos proibidos só existem aqui"]
             ST["study-api, porta 8001<br/>FastAPI, SQLAlchemy 2<br/>BC-01 Estudo"]:::bc
             PG[("postgres com pgvector<br/>banco da aplicação, vetores do Mem0<br/>e banco separado do Langfuse")]:::dados
         end
@@ -73,13 +75,13 @@ flowchart TB
     AG -.->|"HTTP/JSON, só o progresso<br/>RL-04 em aberto, D-20"| ST
     ST -->|"SQL"| PG
     AG -->|"Redis"| RD
-    AG -->|"SQL, pgvector (Mem0)"| PG
+    AG -.->|"SQL, pgvector (Mem0)<br/>banco e credencial: D-21"| PG
     AG -->|"HTTP, porta LLMProvider"| LLM
     AG -.->|"HTTP, SDK Langfuse, opcional"| LF
     LF -->|"SQL"| PG
 ```
 
-Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional ou em aberto. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra (PD-15). O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre os bancos e as credenciais é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional ou em aberto. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra (PD-15). A seta tracejada de `agent-api` para `study-api` existe só se a D-20 decidir por HTTP direto no `GET /progress`; se decidir pela tool `get_progress`, o progresso passa pelo `mcp-server` (RL-02, RL-03) e a seta some. O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre o banco do Estudo e o do Mem0, com credenciais próprias ou não, é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 | Contêiner | Contexto | Responsabilidade em uma linha | Estilo interno |
 |---|---|---|---|
@@ -88,7 +90,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 | `mcp-server` | BC-03 Integração | Expõe as 9 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Plano: `config`, `client`, `server` |
 | `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), proposto) |
 | `postgres` | Suporte | Banco da aplicação (Estudo), vetores do Mem0 (`pgvector`) e banco separado do Langfuse | `pgvector/pgvector:pg16` (RC-01) |
-| `redis` | Suporte | Memória curta por `thread_id` e a questão entregue e ainda não respondida ([system-design, seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) | Atrás da porta `ShortMemory` |
+| `redis` | Suporte | Memória curta por `thread_id` e a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) | Atrás da porta `ShortMemory` |
 | `langfuse` | Suporte (EX-02) | Traces das conversas; opcional | v2, self-hosted (RC-01, D-32) |
 
 O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean e Vertical Slice e a escolha (resumo: Clean/Hexagonal só na `study-api`, estrutura enxuta nos demais, porque só ela tem regras de negócio) estão em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) e no [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) (issue #5).
@@ -96,7 +98,7 @@ O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean 
 ### 3.1 Fronteira de confiança
 
 - **Os campos proibidos** (`correct_keys`, `explanation`, `why_wrong`) existem só na `study-api` e no `postgres`. Antes de o aluno responder, as saídas da `study-api` não os têm (`QuestionPublic`); depois, saem juntos no `AnswerResult` (FN-01, INV-10, INV-11).
-- **O LLM é não confiável**: pode errar, ser induzido por texto do aluno e "chutar" uma resposta. Por isso propõe, e código determinístico decide: a correção vem só da função pura `grade` na `study-api` (FN-03, INV-14). O texto do aluno, das tools e da memória longa é **dado, não instrução** (FN-09).
+- **O LLM é não confiável**: pode errar, ser induzido por texto do aluno e "chutar" uma resposta. Por isso propõe, e código determinístico decide: a correção vem só da função pura `grade` na `study-api` (FN-03, INV-14). O texto do aluno, das tools e da memória longa é **dado, não instrução** (FN-09; para a memória longa, [system-design, seção 11.3](arquitetura/system-design.md#113-entrada-ligada-ao-threat-model-9), E3).
 - **Proposta, ainda não decidida** ([system-design, seção 11](arquitetura/system-design.md#11-guardrails)): guardas de ação na `agent-api` (a tool `submit_answer` só é exposta quando há questão entregue e sem resposta; um nó de guarda valida a chamada) e na `study-api` (só aceita resposta de questão servida a esse aluno, [D-26](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)); filtros de saída e entrada. Só a ausência de campos proibidos nos schemas e a sobrescrita do `user_id` já são requisito (RNF-01, RNF-05). Risco residual: o modelo pode afirmar em texto uma resposta que "conhece".
 - **Sem autenticação no MVP** (RC-07): o `user_id` vem do campo da tela e não prova quem é o aluno (FN-04, D-10).
 
@@ -163,7 +165,7 @@ Omitido por brevidade (ver system design): `recall` e `remember` da memória lon
 | `user_id` e `thread_id` | `frontend` (BC-04) | Estado de interface no navegador | Sim |
 | Valores do exame (`exam_spec`) e prompt do Tutor | `study-api` e `agent-api` | Código no Git | Não, mas versionados |
 
-Regra: o que o aluno **conquistou** está só no `postgres` da `study-api`; tudo o que a Conversa guarda é reconstruível ou descartável. Nenhum contexto lê o banco de outro (FN-06, PD-14). Detalhes de dono, backup e retenção em [system-design, seção 7](arquitetura/system-design.md#7-dados-e-estado); o modelo lógico e físico é de F1-03 (#13) e do trabalho de dados.
+Regra: o que o aluno **conquistou** está só no `postgres` da `study-api`; tudo o que a Conversa guarda é reconstruível ou descartável. Nenhum contexto lê o banco de outro (FN-06, PD-14; por convenção, enquanto a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) estiver aberta). Detalhes de dono, backup e retenção em [system-design, seção 7](arquitetura/system-design.md#7-dados-e-estado); o modelo lógico e físico é de F1-03 (#13) e do trabalho de dados.
 
 ## 6. Comportamento sob carga e falha
 
@@ -191,7 +193,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 | Restrição | Origem |
 |---|---|
-| Stack fixada (Python 3.12, FastAPI, LangGraph, MCP, Redis, Mem0, Langfuse v2, Next.js, Docker Compose); trocar um item exige ADR | RC-01 |
+| Stack fixada (Python 3.12, FastAPI, LangGraph, MCP, Redis, Mem0, Langfuse v2, Next.js, Docker Compose); trocar um item exige ADR; o RC-01 inclui `langchain-anthropic` (Claude), em revisão pela D-25 e D-34 | RC-01 |
 | Questões originais, sem dumps de prova | RC-02 |
 | Nota de simulado é estimativa | RC-03 |
 | Correção, seleção e nota fora do LLM | RC-04 |
@@ -203,11 +205,11 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 | ID | Risco | Resposta atual | Onde está |
 |---|---|---|---|
-| HR-01 | O LLM chama `submit_answer` sem o aluno ter escolhido, ou vaza o gabarito em texto | Garantia estrutural contra vazamento pelo sistema (S1); guardas de ação **propostas** | [system-design, seção 11](arquitetura/system-design.md#11-guardrails); D-26, D-27 |
+| HR-01 | O LLM chama `submit_answer` sem o aluno ter escolhido, ou vaza os campos proibidos em texto | Garantia estrutural contra vazamento pelo sistema (guarda S1 do system design); guardas de ação **propostas** | [system-design, seção 11](arquitetura/system-design.md#11-guardrails); D-26, D-27 |
 | HR-02 | Latência do LLM local acima da meta com 3 alunos simultâneos | Meta nova (DS-02) e fila do Ollama; a validar na Fase 3 | D-25, D-28 |
 | HR-03 | Provedor de LLM em aberto e requisitos divergentes | Porta `LLMProvider`; Ollama no desenvolvimento, Bedrock proposto na AWS | D-25, D-34, D-30, D-31 |
 | HR-04 | O `user_id` não prova quem é o aluno (sem autenticação) | Risco aceito no MVP; extensão EXT-04 (#55) | RC-07, D-10 |
-| HR-05 | Isolamento do gabarito entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21 |
+| HR-05 | Isolamento dos campos proibidos entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21 |
 | HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | Opcional e em rede privada na AWS; decisão em aberto | D-32 |
 | HR-07 | Dados pessoais (nome, nível, data da prova, mensagens, fatos) sem política de retenção | Em aberto | Q-11, D-31 |
 | HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | O Estudo é a fonte única da verdade | D-15 |
@@ -220,4 +222,4 @@ A seção é da **issue #7** (ADRs e tabela completa de decisões); fica como po
 - [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md): estilo interno Clean/Hexagonal na `study-api` e estrutura enxuta nos demais serviços (issue #5).
 - [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md): AWS como cloud-alvo, Terraform, infraestrutura não aplicada por padrão e Docker Compose no desenvolvimento (issue #64).
 
-Pendente (issue #7): os demais ADRs, entre eles serviços separados contra monólito modular (insumos em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)).
+Fica para a issue #7: os demais ADRs, entre eles serviços separados contra monólito modular (insumos em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)).
