@@ -12,6 +12,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [debito-tecnico.md](debito-tecnico.md) | Registro de débito técnico |
 | [arquitetura/estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) | Comparação Hexagonal, Onion, Clean e Vertical Slice, decisão e estrutura de pastas de cada serviço |
 | [arquitetura/system-design.md](arquitetura/system-design.md) | Fluxos críticos, orçamento de latência, falhas, consistência, dados, capacidade, observabilidade e guardrails |
+| [arquitetura/cloud-aws.md](arquitetura/cloud-aws.md) | Implantação na AWS: mapa de serviços (com alternativas), segurança, região, Bedrock, custo por ambiente (proposta; não aplicada) |
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`) |
