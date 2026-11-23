@@ -48,7 +48,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 2. Um evento tem **exatamente um** contexto: as ressalvas entre parênteses de EV-05 ("a exibição ao aluno é da Conversa") e de EV-11 ("exibido pela Apresentação") saíram da coluna e passaram para a [seção 7](#7-mesma-palavra-contextos-diferentes) (TM-02 e TM-05).
 3. **Proposta:** a Conversa **não tem agregado de domínio** no sentido tático. AG-06 e AG-07 continuam candidatos fracos: são as portas `ShortMemory` e `LongMemory` sobre Redis e Mem0, e as invariantes INV-44 a INV-50 se aplicam a elas e ao laço do agente, não a regras de negócio.
 4. `FatosRecuperados` (EV-03) continua evento, no contexto Conversa. Reclassificá-lo como modelo de leitura não mudaria o contexto; fica para o LLD.
-5. A **Integração** e a **Apresentação** não têm agregados, eventos, comandos nem invariantes do catálogo da #3 (PD-15). A Integração só traduz; a Apresentação só exibe e repassa.
+5. A **Integração** e a **Apresentação** não têm agregados, eventos, comandos nem invariantes do catálogo da #3 (PD-15). A Integração só traduz; a Apresentação só exibe e repassa. Não ter agregado não é não ter regra: ambas têm regras técnicas ou de interface próprias ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)).
 
 ## 3. Os contextos
 
@@ -71,7 +71,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` no PostgreSQL (RC-01). Dados pessoais: nome, nível e data da prova (Q-11, em aberto). |
 | Depende de | Nenhum contexto. Usa o PostgreSQL como infraestrutura de suporte. |
 | É usado por | Integração (RL-03) e, se a D-20 assim decidir, Conversa (RL-04). |
-| Estilo interno | Clean/Hexagonal em `domain`, `application`, `infrastructure` e `api` (RC-05, RNF-22; [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), proposto). |
+| Estilo interno | Clean/Hexagonal em `domain`, `application`, `infrastructure` e `api` (RC-05, RNF-22; [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito). |
 
 ### 3.2 BC-02 Conversa (agent-api)
 
@@ -92,7 +92,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Memória curta (Redis, com janela e TTL); memória longa (Mem0 com pgvector); traces no Langfuse. **Nenhum** dado de estudo é fonte da verdade aqui. Dados pessoais: texto das mensagens e fatos (Q-07 e Q-11, em aberto). |
 | Depende de | Integração (RL-02), provedor do LLM (RL-05), Langfuse (RL-06); Redis e Mem0 como portas; Estudo diretamente só se a D-20 assim decidir (RL-04). |
 | É usado por | Apresentação (RL-01) e o eval (RF-21). |
-| Estilo interno | Estrutura mais enxuta, com as portas `ShortMemory` e `LongMemory` (T-05); [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com as portas `ShortMemory` e `LongMemory` (T-05) e regras próprias (guardas, política da memória); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.3 BC-03 Integração (mcp-server)
 
@@ -110,7 +110,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Nenhum: sem banco nem cache (PD-15). |
 | Depende de | Estudo (RL-03). |
 | É usado por | Conversa (RL-02). |
-| Estilo interno | Estrutura enxuta (`config`, `client`, `server`, conforme F2-01 e F2-02); [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com regras técnicas próprias (erro, repetição, identidade); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.4 BC-04 Apresentação (frontend)
 
@@ -126,7 +126,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Estado de interface no navegador (`user_id`, `thread_id`). Dado pessoal: o `user_id` (Q-11, em aberto). |
 | Depende de | Conversa (RL-01). Do Estudo, só o **formato** do progresso, que passa pela Conversa sem tradução (TM-02). |
 | É usado por | O Aluno. |
-| Estilo interno | Next.js (App Router, TypeScript); [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Next.js (App Router, TypeScript) com as quatro pastas adaptadas (proposta; D-38); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.5 Termos e rótulos sem contexto único
 
@@ -434,7 +434,7 @@ Sem decidir: **A.** serviços separados, um por contexto (ROADMAP e especificaç
    | agent-api para redis | Redis | (suporte) |
    | agent-api para postgres | SQL (pgvector, pelo Mem0) | (suporte) |
 
-4. **Estilo interno de cada contexto:** definido na #5 em [estilo-arquitetural.md](../arquitetura/estilo-arquitetural.md) (Clean/Hexagonal para o Estudo; estrutura mais enxuta para os demais; ADR-0008 proposto).
+4. **Estilo interno de cada contexto:** definido na #5 em [estilo-arquitetural.md](../arquitetura/estilo-arquitetural.md) (Clean/Hexagonal nos quatro serviços, decisão do responsável de 2026-11-23; ADR-0008 aceito; detalhes em aberto: D-38).
 5. **O que ficou para outras issues, sem invadir:** HLD e C4 (#6), ADRs (#7), threat model (#9) e DAS (#10). Esta issue antecipa referências a elas.
 6. **Defasagens encontradas sem corrigir** (fora do escopo): (a) o ROADMAP lista três contextos (item 1); (b) o modelo de leitura RM-06 ([event-storming.md](event-storming.md#7-modelos-de-leitura)) indica o frontend como consumidor do histórico da conversa, mas o RNF-07 limita o navegador às rotas `api/chat` e `api/progress` (registrado como D-22); (c) as fontes divergem sobre o caminho do progresso até a Conversa (registrado como D-20).
 7. **Defesa em profundidade na Integração (decisão da #28).** A issue #28 pede decidir e documentar se a tool `next_questions` filtra os campos proibidos mesmo que a Study API os envie por engano. Em aberto: se a resposta for sim, a saída deixa de ser exatamente o `dict` do client (F2-02, #27) e o RNF-01 ganha uma segunda camada de proteção. A decisão fica a registrar na #28.

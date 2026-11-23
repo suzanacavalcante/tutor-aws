@@ -6,7 +6,7 @@ Termos usados: **MCP** (Model Context Protocol): protocolo pelo qual a `agent-ap
 
 O HLD **resume e liga**; cada fato mora em um documento só: contextos e fronteiras em [contextos-delimitados.md](dominio/contextos-delimitados.md), requisitos em [requisitos.md](requisitos.md), comportamento sob carga e falha em [system-design.md](arquitetura/system-design.md), estrutura interna em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md), nuvem em [cloud-aws.md](arquitetura/cloud-aws.md).
 
-Estado: **rascunho para aprovação do responsável**. O system design, o cloud AWS e os ADR-0008 e ADR-0011 são **propostas**, e as guardas de ação (guardrails) também; o que depende delas vem rotulado. **A infraestrutura AWS não foi implantada.** O que está em aberto aponta para [duvidas-em-aberto.md](dominio/duvidas-em-aberto.md) (D-xx).
+Estado: **rascunho para aprovação do responsável**. O system design e o cloud AWS são **propostas**, e as guardas de ação (guardrails) também; os ADRs estão aceitos, exceto o ADR-0009 (proposto até a issue #73); o que depende delas vem rotulado. **A infraestrutura AWS não foi implantada.** O que está em aberto aponta para [duvidas-em-aberto.md](dominio/duvidas-em-aberto.md) (D-xx).
 
 ## 1. O sistema em uma frase
 
@@ -38,7 +38,7 @@ flowchart TB
 | Langfuse (EX-02) | Recebe os traces por conversa | Opcional: sem ele, o chat segue (RNF-08). Roda no compose do projeto (v2, D-32). |
 | Documentação oficial da AWS (EX-03) | Fonte das questões e do `source_ref` | Consultada por pessoas na curadoria do seed; o sistema **não a chama em tempo de execução**. |
 
-**Nota sobre o LLM (divergência com a issue #6, que cita "Anthropic (LLM)").** O diagrama traz um "Provedor de LLM" genérico porque a direção atual do [system design](arquitetura/system-design.md#1-decisões-do-responsável-e-escopo) é LLM local via Ollama (candidato `qwen3:8b`) atrás da porta `LLMProvider`, e Amazon Bedrock como alvo na AWS ([cloud-aws.md, seção 7](arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude), [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), proposto). A API direta da Anthropic, citada em RC-01 (`langchain-anthropic`, cuja troca exige ADR), RNF-03, RNF-12, RL-05 e EX-01, é a alternativa **não recomendada** na proposta do cloud-aws.md. Quem decide é o responsável: [D-25](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (revisão dos requisitos) e [D-34](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (adaptador Bedrock). O `requisitos.md` não foi editado.
+**Nota sobre o LLM (divergência com a issue #6, que cita "Anthropic (LLM)").** O diagrama traz um "Provedor de LLM" genérico porque a direção atual do [system design](arquitetura/system-design.md#1-decisões-do-responsável-e-escopo) é LLM local via Ollama (candidato `qwen3:8b`) atrás da porta `LLMProvider`, e Amazon Bedrock como alvo na AWS ([cloud-aws.md, seção 7](arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude), [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), aceito). A API direta da Anthropic, citada em RC-01 (`langchain-anthropic`, cuja troca exige ADR), RNF-03, RNF-12, RL-05 e EX-01, é a alternativa **não recomendada** na proposta do cloud-aws.md. Quem decide é o responsável: [D-25](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (revisão dos requisitos) e [D-34](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (adaptador Bedrock). O `requisitos.md` não foi editado.
 
 ## 3. C4 nível 2: Contêineres
 
@@ -81,19 +81,19 @@ flowchart TB
     LF -->|"SQL"| PG
 ```
 
-Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional ou em aberto. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra (PD-15). A seta tracejada de `agent-api` para `study-api` existe só se a D-20 decidir por HTTP direto no `GET /progress`; se decidir pela tool `get_progress`, o progresso passa pelo `mcp-server` (RL-02, RL-03) e a seta some. O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre o banco do Estudo e o do Mem0, com credenciais próprias ou não, é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional ou em aberto. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra de domínio (PD-15; as regras técnicas de erro, repetição e identidade são dele). A seta tracejada de `agent-api` para `study-api` existe só se a D-20 decidir por HTTP direto no `GET /progress`; se decidir pela tool `get_progress`, o progresso passa pelo `mcp-server` (RL-02, RL-03) e a seta some. O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre o banco do Estudo e o do Mem0, com credenciais próprias ou não, é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 | Contêiner | Contexto | Responsabilidade em uma linha | Estilo interno |
 |---|---|---|---|
-| `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router |
-| `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Enxuto, portas `ShortMemory`, `LongMemory` (e `LLMProvider`, D-27) |
-| `mcp-server` | BC-03 Integração | Expõe as 9 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Plano: `config`, `client`, `server` |
-| `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), proposto) |
+| `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router, com as quatro pastas adaptadas (proposta; D-38) |
+| `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Clean/Hexagonal nas quatro pastas; portas `ShortMemory`, `LongMemory` (e `LLMProvider`, D-27) |
+| `mcp-server` | BC-03 Integração | Expõe as 9 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
+| `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), aceito) |
 | `postgres` | Suporte | Banco da aplicação (Estudo), vetores do Mem0 (`pgvector`) e banco separado do Langfuse | `pgvector/pgvector:pg16` (RC-01) |
 | `redis` | Suporte | Memória curta por `thread_id` e a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) | Atrás da porta `ShortMemory` |
 | `langfuse` | Suporte (EX-02) | Traces das conversas; opcional | v2, self-hosted (RC-01, D-32) |
 
-O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean e Vertical Slice e a escolha (resumo: Clean/Hexagonal só na `study-api`, estrutura enxuta nos demais, porque só ela tem regras de negócio) estão em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) e no [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) (issue #5).
+O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean e Vertical Slice e a escolha (resumo: Clean/Hexagonal em todos os serviços, decisão do responsável de 2026-11-23, aceitando camadas vazias; o que falta definir é a D-38) estão em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) e no [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) (issue #5).
 
 ### 3.1 Fronteira de confiança
 
@@ -178,7 +178,7 @@ Resumo; os números, as tabelas e as premissas estão em [system-design.md](arqu
 
 ## 7. Implantação na nuvem
 
-O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta** de mapa de serviços (com alternativas), segurança, região (`sa-east-1`), LLM (Amazon Bedrock, proposta) e custo por ambiente, em [cloud-aws.md](arquitetura/cloud-aws.md) e no [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) (proposto, issue #64). **Nada foi implantado.** Os contêineres do nível 2 mantêm os mesmos nomes e papéis; o que muda é onde rodam (o C4 de implantação é a issue #67).
+O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta** de mapa de serviços (com alternativas), segurança, região (`sa-east-1`), LLM (Amazon Bedrock, proposta) e custo por ambiente, em [cloud-aws.md](arquitetura/cloud-aws.md) e no [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) (aceito, issue #64). **Nada foi implantado.** Os contêineres do nível 2 mantêm os mesmos nomes e papéis; o que muda é onde rodam (o C4 de implantação é a issue #67).
 
 ## 8. Premissas, restrições e riscos
 
@@ -210,16 +210,25 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 | HR-03 | Provedor de LLM em aberto e requisitos divergentes | Porta `LLMProvider`; Ollama (direção atual) no desenvolvimento, Bedrock proposto na AWS | D-25, D-34, D-30, D-31 |
 | HR-04 | O `user_id` não prova quem é o aluno (sem autenticação) | Risco aceito no MVP; extensão EXT-04 (#55) | RC-07, D-10 |
 | HR-05 | Isolamento dos campos proibidos entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21 |
-| HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | Opcional e em rede privada na AWS; decisão em aberto | D-32 |
+| HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | **Decidido pelo responsável em 2026-11-23** (ADR-0007, alternativa A): v2 só para uso local ou demonstração, sem exposição nem conversas reais de terceiros, opcional (RNF-08). **Gatilho:** antes de exposição, de alunos reais ou de aplicação na AWS, migrar para a v4 e superar o ADR; débito registrado em [debito-tecnico.md](debito-tecnico.md) | [ADR-0007](adr/0007-observabilidade-com-langfuse.md); D-32 |
 | HR-07 | Dados pessoais (nome, nível, data da prova, mensagens, fatos) sem política de retenção | Em aberto | Q-11, D-31 |
 | HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | O Estudo é a fonte única da verdade | D-15 |
 | HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (RL-04, guardas) | Aprovação da Fase 0.5 pelo responsável (issue #10) | D-18, D-20 |
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-A seção é da **issue #7** (ADRs e tabela completa de decisões); fica como ponteiro. ADRs que já existem, ambos com status **proposto**:
+Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a issue #73 o revisar. O 0008 é da issue #5, o 0011 da #64 e os demais da #7.
 
-- [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md): estilo interno Clean/Hexagonal na `study-api` e estrutura enxuta nos demais serviços (issue #5).
-- [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md): AWS como cloud-alvo, Terraform, infraestrutura não aplicada por padrão e Docker Compose no desenvolvimento (issue #64).
-
-Fica para a issue #7: os demais ADRs, entre eles serviços separados contra monólito modular (insumos em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)).
+| ADR | Decisão | Status | Onde este HLD a usa |
+|---|---|---|---|
+| [ADR-0001](adr/0001-correcao-e-gabarito-fora-do-llm.md) | Correção, seleção, nota e gabarito fora do LLM (as guardas de ação seguem proposta) | aceito | Regra de ouro, HR-01 |
+| [ADR-0002](adr/0002-mcp-como-camada-de-tools.md) | MCP como camada de tools (`mcp-server`) | aceito | Nível 2 |
+| [ADR-0003](adr/0003-redis-para-memoria-curta.md) | Redis para a memória curta | aceito | Seções 5 e 6 |
+| [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md) | Mem0 e pgvector para a memória longa | aceito | Seção 5, HR-08 |
+| [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md) | Serviços separados, um por contexto (contra monólito modular; análise em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)) | aceito | Nível 2 |
+| [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md) | LangGraph com grafo de três nós (o nó de guarda segue proposta) | aceito | Fluxo principal |
+| [ADR-0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse v2 self-hosted, só para uso local, com gatilho de migração para a v4 (D-32, decidida pelo responsável) | aceito | HR-06 |
+| [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) | Estilo interno Clean/Hexagonal em todos os serviços | aceito | Nível 2 |
+| [ADR-0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear | proposto (revisão pela #73) | RC-03 |
+| [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` (meta de pelo menos 130 questões) | aceito | RC-02 |
+| [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS como cloud-alvo, Terraform, não aplicada por padrão e Docker Compose no desenvolvimento | aceito | Seção 7 |

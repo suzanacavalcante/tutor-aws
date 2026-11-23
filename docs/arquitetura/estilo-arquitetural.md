@@ -1,17 +1,17 @@
 # Estilo arquitetural dos serviços
 
-Propósito: escolher e justificar a estrutura interna dos serviços Python (e do frontend), comparando Hexagonal, Onion, Clean e Vertical Slice. Responde à issue #5 (F0.5-05). A decisão está registrada no [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Serviços e fronteiras vêm de [contextos-delimitados.md](../dominio/contextos-delimitados.md); requisitos, de [requisitos.md](../requisitos.md).
+Propósito: escolher e justificar a estrutura interna dos quatro serviços (três em Python e o frontend), comparando Hexagonal, Onion, Clean e Vertical Slice. Responde à issue #5 (F0.5-05). A decisão está registrada no [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Serviços e fronteiras vêm de [contextos-delimitados.md](../dominio/contextos-delimitados.md); requisitos, de [requisitos.md](../requisitos.md).
 
-Estado: **proposta para aprovação do responsável** (ADR com status "proposto"). Fatos sobre a origem dos estilos (autores e anos) conferidos em fonte online na revisão do tech lead: Hexagonal (Cockburn, 2005), Onion (Palermo, 2008), Clean (Martin, 2012) e Vertical Slice (Bogard, 2018, [post original](https://www.jimmybogard.com/vertical-slice-architecture/)).
+Estado: **decidido pelo responsável em 2026-11-23** (ADR-0008 aceito, alternativa C: Clean/Hexagonal em todos os serviços; a issue #5 havia proposto Clean só na study-api). O que ficou sem definição (camadas do frontend, lugar dos frameworks, camadas vazias) está na [D-38](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). Fatos sobre a origem dos estilos (autores e anos) conferidos em fonte online na revisão do tech lead: Hexagonal (Cockburn, 2005), Onion (Palermo, 2008), Clean (Martin, 2012) e Vertical Slice (Bogard, 2018, [post original](https://www.jimmybogard.com/vertical-slice-architecture/)).
 
 ## 1. Resumo da decisão
 
 | Serviço | Contexto | Estilo | Por quê (uma linha) |
 |---|---|---|---|
 | study-api | Estudo (BC-01) | **Clean/Hexagonal em 4 pastas**: `domain`, `application`, `infrastructure`, `api` | Tem as regras de negócio e a regra de ouro (RC-04, RNF-01, RNF-15, RC-05) |
-| agent-api | Conversa (BC-02) | **Enxuto, com portas** `ShortMemory` e `LongMemory` | Não tem agregado de domínio ([contextos-delimitados.md, seção 2, item 3](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados); AG-06 e AG-07 são portas); as bordas trocáveis são Redis e Mem0 (RNF-08, T-05) |
-| mcp-server | Integração (BC-03) | **Plano**: `config`, `client`, `server` | Só traduz; sem estado nem regra (PD-15) |
-| frontend | Apresentação (BC-04) | **Convenção do Next.js (App Router)** | Só exibe e repassa; o framework já dá a estrutura |
+| agent-api | Conversa (BC-02) | **As mesmas 4 pastas** | Sem agregado de domínio ([contextos-delimitados.md, seção 2, item 3](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados)), mas com regras próprias: guardas de ação (propostas, D-27), política da memória curta (RF-17, RNF-24) e orquestração do turno; bordas trocáveis (Redis, Mem0, LLM, MCP) |
+| mcp-server | Integração (BC-03) | **As mesmas 4 pastas** | Sem estado nem agregado (PD-15), mas com regras técnicas próprias: tradução de erro (FN-05), repetição só em leituras (P-03) e identidade (FN-04) |
+| frontend | Apresentação (BC-04) | **As mesmas 4 pastas, adaptadas ao Next.js (proposta; D-38)** | Só exibe e repassa (PD-15), mas tem regras de interface (estado do navegador, aviso de estimativa) e uma borda (rotas de proxy) |
 
 ## 2. Os quatro estilos
 
@@ -62,11 +62,15 @@ Por que não Vertical Slice puro: a study-api concentra as regras da regra de ou
 
 ### 4.2 Demais serviços
 
-| Serviço | Estrutura | Justificativa |
-|---|---|---|
-| agent-api | Plana, com `ports.py` e `adapters/` | Não há regra de negócio (PD-15 para a Integração; para a Conversa, [seção 2, item 3 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados): AG-06 e AG-07 são portas, não agregados). A abstração só entra onde há borda externa trocável (T-05): `ShortMemory` (Redis) e `LongMemory` (Mem0). O grafo LangGraph é a "aplicação" e depende das portas |
-| mcp-server | `config`, `client`, `server` | É uma camada anticorrupção sem estado nem regra (PD-15); três módulos bastam (F2-01 e F2-02) |
-| frontend | `app/` (páginas e rotas de proxy), `components/`, `lib/` | Convenção do framework; adicionar camadas seria cerimônia sem requisito que a exija |
+Decisão do responsável (2026-11-23): **as mesmas quatro pastas e a mesma regra de dependência** também na agent-api, no mcp-server e no frontend, **aceitando camadas vazias**. "Sem agregado" (PD-15) não é "sem regra": o que segue abaixo são regras e bordas **próprias de cada serviço**, que não são as regras do domínio do estudo. Tudo o que está marcado como proposta ou com D-38 não foi decidido.
+
+| Serviço | `domain` (regras puras) | `application` (casos de uso e portas) | `infrastructure` (adaptadores de saída) | `api` (adaptadores de entrada) |
+|---|---|---|---|---|
+| agent-api | Política da memória curta (janela e TTL, RF-17); `tools_used` derivado dos `ToolMessage` (RF-15); se aceitas (D-27), o parser da escolha do aluno e as guardas A1 e A2 | Caso de uso do turno de chat; portas `ShortMemory`, `LongMemory`, `LLMProvider` (3ª porta, proposta, D-27) e a das tools; o system prompt do Tutor; o grafo `recall`, `agent`, `remember` (se mora aqui ou em `infrastructure`: D-38) | Adaptadores de Redis, Mem0, LLM, carga das tools MCP com retry (RNF-10) e handler do Langfuse | Rotas `/chat`, `/history`, `/progress`, `/health` e schemas |
+| mcp-server | Tradução de erro em `dict` legível sem URL nem stack (FN-05); política de repetição só em leitura (P-03); identidade (`user_id` do sistema, FN-04; onde fica: D-27) | Um caso de uso por tool (9, RF-14), sobre uma porta do cliente da Study API | Cliente `httpx` da Study API (único módulo que usa `httpx`) | Servidor MCP (FastMCP, `streamable-http`), registro das tools e descrições, `/health` |
+| frontend (proposta; D-38) | Tipos e regras de interface (estado do navegador: `user_id`, `thread_id`, "nova conversa"; exibição do aviso de estimativa, FN-08) | Casos de uso da tela (enviar mensagem, carregar progresso, nova conversa) | Cliente das rotas de proxy e armazenamento no navegador | Rotas `api/chat` e `api/progress` do Next (RNF-07); páginas e componentes: se contam como `api` ou ficam à parte, D-38 |
+
+O que **não está definido**, para a [D-38](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): o conteúdo exato de cada camada nos três serviços; como encaixar as camadas no App Router do Next.js; em que camada ficam LangGraph (agent-api), FastMCP (mcp-server) e Next (frontend), que são frameworks que atravessam camadas; e se as camadas vazias são criadas desde o início ou sob demanda.
 
 ## 5. Estrutura de pastas final
 
@@ -111,13 +115,22 @@ agent-api/
 ├── app/
 │   ├── main.py                  # FastAPI e composição (escolhe adaptadores reais ou fakes)
 │   ├── config.py
-│   ├── ports.py                 # ShortMemory e LongMemory (Protocols)
-│   ├── adapters/                # redis_memory.py, mem0_memory.py (falha vira log, RNF-08)
-│   ├── graph.py                 # LangGraph: recall -> agent -> remember
-│   ├── prompts.py               # system prompt do Tutor
-│   ├── tools.py                 # carga das tools MCP com retry e backoff (RNF-10)
-│   ├── observability.py         # handler do Langfuse, condicional às chaves
-│   └── routes.py                # /chat, /history, /progress, /health
+│   ├── domain/                  # só biblioteca padrão
+│   │   ├── memory_policy.py     # janela e TTL (RF-17, RNF-24)
+│   │   └── guards.py            # proposta: guardas A1 e A2 e parser da escolha (D-27)
+│   ├── application/             # depende só de domain
+│   │   ├── ports.py             # ShortMemory, LongMemory, LLMProvider (proposta) e a porta das tools
+│   │   ├── prompts.py           # system prompt do Tutor
+│   │   ├── graph.py             # LangGraph: recall -> agent -> remember (lugar em aberto: D-38)
+│   │   └── use_cases/           # turno de chat, histórico, progresso
+│   ├── infrastructure/          # implementa as portas
+│   │   ├── redis_memory.py, mem0_memory.py   # falha vira log (RNF-08)
+│   │   ├── llm.py               # adaptador do provedor de LLM (D-25, D-34)
+│   │   ├── mcp_tools.py         # carga das tools MCP com retry e backoff (RNF-10)
+│   │   └── observability.py     # handler do Langfuse, condicional às chaves
+│   └── api/
+│       ├── routes.py            # /chat, /history, /progress, /health
+│       └── schemas.py
 └── tests/                       # tudo com fakes (RNF-17)
 ```
 
@@ -126,28 +139,37 @@ agent-api/
 ```text
 mcp-server/
 ├── app/
+│   ├── main.py                  # composição
 │   ├── config.py                # STUDY_API_URL, timeouts, retries, porta
-│   ├── client.py                # único módulo que usa httpx; erros viram dict (F2-01)
-│   └── server.py                # FastMCP e as 9 tools; saída = dict do client (F2-02)
+│   ├── domain/                  # tradução de erro, política de repetição, identidade (podem ficar vazias de início: D-38)
+│   ├── application/             # um caso de uso por tool (9), sobre a porta do cliente da Study API
+│   ├── infrastructure/
+│   │   └── study_api_client.py  # único módulo que usa httpx; erros viram dict (F2-01)
+│   └── api/
+│       └── server.py            # FastMCP e as 9 tools; saída = dict do client (F2-02)
 └── tests/
 ```
 
 ### 5.4 frontend
 
+Proposta, sujeita à [D-38](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) (o App Router já impõe `app/`):
+
 ```text
 frontend/
-├── app/                         # App Router
+├── app/                         # App Router: página e rotas de proxy (adaptadores de entrada)
 │   ├── page.tsx                 # chat e painel de progresso
 │   └── api/{chat,progress}/route.ts   # únicas rotas que falam com a agent-api (RNF-07)
-├── components/
-└── lib/                         # tipos e cliente das rotas de proxy
+├── domain/                      # tipos e regras de interface (pode ficar vazio de início)
+├── application/                 # casos de uso da tela
+├── infrastructure/              # cliente das rotas de proxy; armazenamento no navegador
+└── components/                  # UI (lugar em relação às camadas: D-38)
 ```
 
 Os nomes de arquivo são a **forma-alvo**; o LLD de cada serviço pode dividir ou unir módulos sem mudar a regra de dependência. A raiz do repositório (onde ficam as pastas dos serviços) é decisão da F1-02.
 
 ## 6. Regra de dependência
 
-**Regra:** as dependências de código apontam para dentro. Vale por inteiro na study-api; nos demais serviços há regras mais leves (regra 4).
+**Regra:** as dependências de código apontam para dentro, **nos quatro serviços** (decisão de 2026-11-23, ADR-0008).
 
 ```mermaid
 flowchart LR
@@ -162,20 +184,20 @@ flowchart LR
 
 | Regra | Pode importar | Não pode importar |
 |---|---|---|
-| 1. `domain` | biblioteca padrão e o próprio `domain` | `fastapi`, `sqlalchemy`, `application`, `infrastructure`, `api`; `pydantic` depende da [D-23](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| 2. `application` | `domain` e a biblioteca padrão | `fastapi`, `sqlalchemy`, `pydantic`, `infrastructure`, `api` |
+| 1. `domain` | biblioteca padrão e o próprio `domain` | na study-api: `fastapi`, `sqlalchemy`, `application`, `infrastructure`, `api`; `pydantic` depende da [D-23](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| 2. `application` | `domain` e a biblioteca padrão | na study-api: `fastapi`, `sqlalchemy`, `pydantic`, `infrastructure`, `api` |
 | 3. `infrastructure` e `api` | `application` e `domain` | um ao outro. Exceção: a raiz de composição (`main.py` e `api/dependencies.py`) importa `infrastructure` para ligar as portas |
-| 4. Outros serviços (proposta; verificação: [D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)) | agent-api: `graph` e `routes` dependem de `ports`, não de `adapters`; mcp-server: só `client` usa `httpx`, e `server` só importa `client`; frontend: só `app/api/*` lê as URLs internas | os módulos acima importarem as bibliotecas de borda (`redis`, `mem0`, `httpx`) diretamente |
+| 4. Os outros três serviços (agent-api, mcp-server, frontend) | as mesmas regras 1 a 3, com as pastas de cada um | no `domain`, as bibliotecas de borda e o framework do serviço (agent-api: `fastapi`, `redis`, `mem0`, `langgraph`, `httpx`; mcp-server: `mcp`, `httpx`; frontend: `react`, `next`). Se `application` pode importar o LangGraph, o FastMCP e o Next é a [D-38](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto); a verificação por script é a [D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
 
-**Como será verificada:** a fitness function de dependência da F1-14 (#24) analisa os imports de cada arquivo com `ast` e falha o teste se uma regra for violada (RNF-15, RNF-22). O texto da issue #24 cobre apenas parte da regra 1 (`domain` sem `fastapi`, `sqlalchemy`, `pydantic` se decidido, `infrastructure` e `api`); o import de `application` pelo `domain` e as regras 2, 3 e 4 **não estão no escopo atual da #24** e exigem ampliá-lo (D-24). Complementos já previstos: `rules.py` sem `datetime.now()` nem `random` global; todo endpoint com `response_model` (RF-13). Até a F1-14 existir, a regra vale por revisão de PR.
+**Como será verificada:** a fitness function de dependência da F1-14 (#24) analisa os imports de cada arquivo com `ast` e falha o teste se uma regra for violada (RNF-15, RNF-22). O texto da issue #24 cobre apenas a study-api e parte da regra 1 (`domain` sem `fastapi`, `sqlalchemy`, `pydantic` se decidido, `infrastructure` e `api`); o import de `application` pelo `domain`, as regras 2 e 3 e a regra 4 (os outros três serviços) **não estão no escopo atual da #24** e exigem ampliá-lo ou abrir issue própria (D-24). Complementos já previstos: `rules.py` sem `datetime.now()` nem `random` global; todo endpoint com `response_model` (RF-13). Até a F1-14 existir, a regra vale por revisão de PR.
 
 ## 7. Princípios aplicados
 
 | Princípio | Onde aparece |
 |---|---|
-| **Separação de responsabilidades (SoC)** | Quatro pastas na study-api: regra (`domain`), orquestração (`application`), tecnologia (`infrastructure`), protocolo HTTP (`api`). Entre serviços, a fronteira dos contextos ([seção 4 do Context Map](../dominio/contextos-delimitados.md#4-context-map)) |
+| **Separação de responsabilidades (SoC)** | Quatro pastas em cada serviço (exemplo da study-api): regra (`domain`), orquestração (`application`), tecnologia (`infrastructure`), protocolo HTTP (`api`). Entre serviços, a fronteira dos contextos ([seção 4 do Context Map](../dominio/contextos-delimitados.md#4-context-map)) |
 | **Inversão de dependência (DIP)** | `application` define as portas e `infrastructure` as implementa; a agent-api depende de `ShortMemory` e `LongMemory`, não de Redis nem de Mem0 |
-| **S, responsabilidade única** | Um caso de uso por arquivo; `rules.py` só tem regra; `client.py` só fala HTTP |
+| **S, responsabilidade única** | Um caso de uso por arquivo; `rules.py` só tem regra; `study_api_client.py` só fala HTTP |
 | **O, aberto/fechado** | Trocar Mem0 por outra memória é um adaptador novo (RNF-22); questão nova entra pelo `seed/questions.json`, sem mudar código |
 | **L, substituição de Liskov** | O fake em memória e o adaptador real cumprem o mesmo contrato da porta; o mesmo teste de contrato pode rodar nos dois |
 | **I, segregação de interfaces** | Portas pequenas e por papel (repositório por agregado, `Clock`, `UnitOfWork`), sem um "repositório geral" |
@@ -193,21 +215,22 @@ flowchart LR
 | Contêiner de injeção de dependência | O `Depends` do FastAPI e uma raiz de composição simples bastam |
 | DDD tático completo (fábricas, objetos de valor para tudo, serviços de domínio por padrão) | Os agregados são cinco e pequenos ([agregados-e-invariantes.md](../dominio/agregados-e-invariantes.md)); só entra o que uma regra exigir |
 | Apresentadores e portas de saída por caso de uso (Clean ortodoxo) | O retorno do caso de uso é um objeto simples; o router o converte em schema |
-| Camadas Clean/Hexagonal em agent-api, mcp-server e frontend | Não têm regra de negócio (PD-15 para Integração e Apresentação; [seção 2 do Context Map](../dominio/contextos-delimitados.md#2-como-os-contextos-foram-confirmados) para a Conversa); a camada só adicionaria arquivos |
+| Clean/Hexagonal só na study-api, com estrutura enxuta nos demais | Era a proposta da issue #5; o responsável decidiu em 2026-11-23 pela estrutura completa em todos os serviços (ADR-0008, alternativa C), aceitando camadas vazias |
 | Mapeamento entre entidade, ORM e schema em cada salto | Só dois mapeamentos, ambos com motivo: ORM <-> entidade (RNF-15) e entidade -> schema (RNF-01) |
 
-**Custo assumido:** o mapeamento ORM <-> entidade duplica campos nos cinco agregados. É o preço de manter o domínio sem SQLAlchemy (RNF-15); se virar incômodo, registra-se em [debito-tecnico.md](../debito-tecnico.md) em vez de afrouxar a regra.
+**Custo assumido:** camadas vazias e mais arquivos nos serviços com pouca regra (T-05, D-38); o mapeamento ORM <-> entidade duplica campos nos cinco agregados. É o preço de manter o domínio sem SQLAlchemy (RNF-15); se virar incômodo, registra-se em [debito-tecnico.md](../debito-tecnico.md) em vez de afrouxar a regra.
 
 ## 9. Rastreabilidade
 
 | Item | Origem |
 |---|---|
-| Study API em Clean/Hexagonal | RC-05, RNF-22 |
+| Study API em Clean/Hexagonal | RC-05, RNF-22 (o texto dos requisitos diz só "Study API"; revisão: D-39) |
 | Domínio sem `fastapi` e `sqlalchemy`; fitness function | RNF-15; F1-14 (#24) |
 | Estrutura de pastas da study-api | F1-02 (#12) |
 | Portas `ShortMemory` e `LongMemory` | T-05; F3-01 (#29), F3-02 (#30); RNF-08, RNF-11 |
-| Estrutura do mcp-server | F2-01 (#26), F2-02 (#27) |
+| Estrutura do mcp-server | F2-01 (#26), F2-02 (#27); D-38 |
+| Estrutura da agent-api e do frontend | F3-05 (#33), F3-06 (#34), F5-01 (#39); D-38 |
 | ADR | [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) (número reservado pela #7; ver o ADR) |
-| Dúvidas | [D-23 e D-24](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| Dúvidas | [D-23, D-24, D-38 e D-39](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) |
 
 A linha do [DAS](../das.md) (requisito, ADR, componente, teste) para RNF-15 e RNF-22 será preenchida na issue #10, que cria a matriz.

@@ -2,7 +2,7 @@
 
 Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> **Estado em 2026-11-22: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+> **Estado em 2026-11-23: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
 
 ## A ideia central
 
@@ -27,11 +27,11 @@ flowchart LR
 | Integração | `mcp-server` (8002) | Traduz entre o modelo da conversa e a API de estudo (camada anticorrupção) |
 | Apresentação | `frontend` (3000) | Chat e painel de progresso |
 
-**Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse, PostgreSQL, Next.js e Docker Compose.
+**Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse v2 self-hosted, opcional e só para uso local ou demonstração (v2 em fim de vida, sem correções de segurança; ver [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md)), PostgreSQL, Next.js e Docker Compose.
 
-**Estilo interno dos serviços Python:** Clean/Hexagonal na `study-api`, com estrutura mais enxuta nos demais ([estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) e [ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), ainda com status "proposto").
+**Estilo interno dos serviços:** Clean/Hexagonal em todos os serviços, com as mesmas camadas e a mesma regra de dependência, aceitando camadas vazias ([ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), aceito; comparação em [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md)). O que vai em cada camada de `agent-api`, `mcp-server` e `frontend` segue em aberto (D-38).
 
-**Direção em estudo:** executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). **Decisão proposta (ADR-0011, aguardando aprovação):** AWS como cloud-alvo em `sa-east-1`, Terraform, Bedrock na nuvem e Ollama no desenvolvimento, infraestrutura **não aplicada por padrão** (aplicação pontual até ~US$ 50); ver [cloud-aws.md](docs/arquitetura/cloud-aws.md).
+**LLM local:** executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento segue como direção, ainda sem ADR (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). **Nuvem (ADR-0011, aceito):** Docker Compose continua sendo o ambiente de desenvolvimento; a AWS (`sa-east-1`, Terraform, Bedrock na nuvem) é material de estudo, com infraestrutura **não aplicada por padrão** e aplicação pontual (até ~US$ 50) só por ação explícita da responsável; ver [ADR-0011](docs/adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) e [cloud-aws.md](docs/arquitetura/cloud-aws.md). **Observabilidade (ADR-0007, aceito):** Langfuse v2 self-hosted, opcional e só local ou demonstração; como a v2 está em fim de vida, há gatilho obrigatório de migração para a v4 antes de qualquer exposição, uso por alunos reais ou aplicação na AWS.
 
 ### Como o sistema se comporta
 
@@ -46,7 +46,7 @@ Proposta, ainda a aceitar em ADR:
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #5 e #63 concluídas:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #6, #63 e #64 concluídas e a #7 (ADRs, PR #72) com os ADRs 0001 a 0008, 0010 e 0011 aceitos e o 0009 proposto:
 
 | Entregável | Onde |
 |---|---|
@@ -55,16 +55,19 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | DDD: Domain Storytelling, Event Storming, glossário (linguagem ubíqua), agregados e invariantes | [docs/dominio/](docs/dominio/README.md) |
 | DDD: contextos delimitados e Context Map | [contextos-delimitados.md](docs/dominio/contextos-delimitados.md) |
 | Comparação Hexagonal, Onion, Clean e Vertical Slice, com decisão por serviço | [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) |
+| HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
+| Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
+| ADRs 0001 a 0011 (PR #72): **aceitos** o 0001 a 0008, o 0010 e o 0011; o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
 
-O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 62 issues do projeto estão no [GitHub](https://github.com/suzanacavalcante/tutor-aws/issues), organizadas em milestones.
+O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 63 issues do projeto estão no [GitHub](https://github.com/suzanacavalcante/tutor-aws/issues), organizadas em milestones.
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): HLD com C4, ADRs, RFC "LLM como componente não confiável", threat model, DAS e cloud AWS |
+| 0.5 | Arquitetura e domínio (em andamento): falta a RFC "LLM como componente não confiável" (#8), o threat model (#9) e o DAS (#10); o ADR-0009 segue proposto (#73) |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |

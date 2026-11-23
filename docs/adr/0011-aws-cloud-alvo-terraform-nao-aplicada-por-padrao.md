@@ -1,14 +1,15 @@
 # ADR-0011: AWS como cloud-alvo, Terraform como IaC, infraestrutura não aplicada por padrão e Docker Compose para desenvolvimento
 
-- **Status:** proposto
-- **Data:** 2026-11-22
-- **Decisores:** responsável do projeto (decisões de 2026-11-22, em conversa; aprovação formal pendente); proposta da issue #64
+- **Status:** aceito
+- **Data:** 2026-11-23
+- **Decisores:** responsável do projeto (decisões de 2026-11-22, em conversa); proposta da issue #64
+- **Aceite:** decidido pelo responsável em 2026-11-23: aceito como está (Docker Compose no desenvolvimento; Terraform como material de estudo, aplicado só por ação explícita do responsável).
 
 ## Contexto
 
 O Tutor AWS prepara para o exame CLF-C02 e é um projeto de portfólio (DS-01, no [system design](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)). Hoje roda só em Docker Compose (RNF-20). A issue #64 pede decidir **onde** ele rodaria na nuvem, **como** a infraestrutura seria descrita e **se** ela é aplicada, com custo estimado. As issues #65 a #67 assumem Terraform e infraestrutura "não aplicada". A escala-alvo é de 1 a 3 alunos (DS-01) e não há SLO de disponibilidade (RNF-26). O responsável fixou um teto de ~US$ 50 por demonstração pontual (DC-01). Detalhes, mapa de serviços e custos em [cloud-aws.md](../arquitetura/cloud-aws.md).
 
-Numeração: a issue #7 reserva do ADR-0001 ao ADR-0010 (o 0008 já existe); este é o próximo livre. Reúne quatro decisões **ligadas** pelo mesmo contexto (nuvem, ferramenta, política de aplicação e papel do compose), por pedido da issue; se alguma mudar, este ADR é substituído por outro.
+Numeração: a issue #7 reserva do ADR-0001 ao ADR-0010; este é o 0011, o próximo livre. Reúne quatro decisões **ligadas** pelo mesmo contexto (nuvem, ferramenta, política de aplicação e papel do compose), por pedido da issue; se alguma mudar, este ADR é substituído por outro.
 
 ## Decisão
 
@@ -70,7 +71,7 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 - Região `sa-east-1` custa ~44% a mais na infraestrutura que `us-east-1` e **não** mantém a inferência no Brasil (só há perfil global; [D-31](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)).
 - O Terraform não é coberto pelo exame; o estado local pode se perder e deixar recursos cobrando ([D-35](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)).
 - Um segundo adaptador de LLM a manter e a testar (eval nos dois provedores).
-- Se virar débito técnico (uso contínuo sem autenticação, Langfuse v2 sem correções de segurança, D-32), registrar em [../debito-tecnico.md](../debito-tecnico.md).
+- Se virar débito técnico (uso contínuo sem autenticação, Langfuse v2 sem correções de segurança, já registrado pelo ADR-0007 e pela D-32), registrar em [../debito-tecnico.md](../debito-tecnico.md).
 
 ### Riscos
 
@@ -83,4 +84,4 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 - **Requisitos:** [RNF-03, RNF-07, RNF-20, RNF-21, RNF-26, RC-01 e RC-07](../requisitos.md)
 - **RFC:** não se aplica
 - **LLD / componentes afetados:** todos os serviços do compose; [cloud-aws.md](../arquitetura/cloud-aws.md); [system-design.md](../arquitetura/system-design.md)
-- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` ganha a porta `LLMProvider`, D-27); ADR-0007 (Langfuse v2, #7) e ADR-0005 (serviços separados, #7), ainda a escrever
+- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` teria a porta `LLMProvider`, proposta em D-27); [ADR-0007](0007-observabilidade-com-langfuse.md) (Langfuse v2 só para uso local; aceito) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (serviços separados, aceito)
