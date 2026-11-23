@@ -83,11 +83,11 @@ Motivos: (1) **dados pessoais:** com D, o texto das conversas e o `user_id` saem
 
 | Issue | Onde cita | Muda se D ou E | Muda se C′ | Muda se C |
 |---|---|---|---|---|
-| #31 (F3-03) | SDK `langfuse<3`, `CallbackHandler`, "validado com a stack no ar" | SDK atual; em D, host da Cloud; validação sem stack local | SDK v4 ou v5; host do Langfuse local ligado pelo profile | SDK v4 ou v5 |
-| #43 (F6-01) | "banco separado do Langfuse" no init do Postgres | Some o banco do Langfuse | O banco continua, num profile; ClickHouse e S3 fora do init | O banco continua, mais ClickHouse e S3 fora do init |
+| #31 (F3-03) | SDK `langfuse<3`, `CallbackHandler`, "validado com a stack no ar" | SDK atual (o handler continua opcional); em D, host da Cloud; em E, sem chaves e sem validação do RNF-18 | SDK v4 ou v5; host do Langfuse local ligado pelo profile | SDK v4 ou v5 |
+| #43 (F6-01) | "banco separado do Langfuse" no init do Postgres | Some o banco do Langfuse | O banco do Langfuse continua no init do Postgres (que não é profile); ClickHouse e S3 ficam fora do init | O banco continua, mais ClickHouse e S3 fora do init |
 | #44 (F6-02) | serviço `langfuse` (v2) no compose | Serviço removido do padrão | Serviços do Langfuse (web, worker, ClickHouse, Redis, MinIO) passam para um profile | Vários serviços (web, worker, ClickHouse, Redis, MinIO) sempre ligados |
-| #45 (F6-03) | `.env.example` com chaves e geração das chaves | Em D, host e chaves da Cloud; em E, nenhuma | Variáveis de ClickHouse, Redis e S3 | Variáveis de ClickHouse, Redis e S3 |
-| #38 (F4-03) | publicar scores no Langfuse | Mesmo SDK novo; em D, scores na Cloud | SDK v4 ou v5 | SDK v4 ou v5 |
+| #45 (F6-03) | `.env.example` com chaves e geração das chaves | Em D, host e chaves da Cloud; em E, chaves vazias (opcionais) | Variáveis de ClickHouse, Redis e S3 | Variáveis de ClickHouse, Redis e S3 |
+| #38 (F4-03) | publicar scores no Langfuse | Mesmo SDK novo; em D, scores na Cloud; em E, sem publicação (sem chaves) | SDK v4 ou v5 | SDK v4 ou v5 |
 | #35 (F3-07) | testes de degradação, "Langfuse real" sem teste | Sem mudança de fundo | Idem | Idem |
 | #46 (F6-04) | só cita `pip-audit`; o impacto (o alvo da auditoria muda com o SDK) é **inferido** | Inferido | Inferido | Inferido |
 | #64 | [cloud-aws.md](../arquitetura/cloud-aws.md) (Langfuse v2 em Fargate, banco no RDS) | Contêiner e banco saem do mapa | Fora do mapa padrão; mais serviços se ligado | Fargate com mais serviços e ClickHouse |
