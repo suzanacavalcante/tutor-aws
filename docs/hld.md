@@ -233,4 +233,4 @@ Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a 
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` (meta de pelo menos 130 questões) | aceito | RC-02 |
 | [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS como cloud-alvo, Terraform, não aplicada por padrão e Docker Compose no desenvolvimento | aceito | Seção 7 |
 
-**RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (em discussão; issue #8). Fundamenta o ADR-0001 e propõe, para aceite individual, as guardas de ação do HR-01.
+**RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; em discussão em 2026-11-23). Documenta o raciocínio do ADR-0001, escrita depois dele, e propõe, para aceite individual, as guardas de ação do HR-01.

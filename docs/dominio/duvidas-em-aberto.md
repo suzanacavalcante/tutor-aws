@@ -47,8 +47,8 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-37 | Como corrigir uma questão do banco depois que alunos já a responderam (gabarito ou explicação errados descobertos), e com que frequência revisar os `source_ref` (link quebrado, conteúdo desatualizado)? A tentativa é imutável (PD-05): a correção reescreve o histórico, marca a questão como inativa ou só vale dali em diante? | O banco é a fonte da verdade (RNF-02, [ADR-0010](../adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md)); um erro factual chega ao aluno com confiança. | Responsável | RNF-02, RNF-06, RC-02; F1-08 (#18), F1-13 (#23) |
 | D-38 | Camadas por serviço (ADR-0008, alternativa C, 2026-11-23): o que vai em cada camada (`domain`, `application`, `infrastructure`, `api`) da **agent-api**, do **mcp-server** e do **frontend**? A [seção 4.2 do estilo](../arquitetura/estilo-arquitetural.md#42-demais-serviços) é proposta. Em aberto: (a) como encaixar as camadas no App Router do Next.js e se páginas e componentes contam como `api`; (b) em qual camada ficam LangGraph, FastMCP e Next (frameworks que atravessam camadas) e se `application` pode importá-los; (c) as camadas vazias são criadas desde o início ou sob demanda. O responsável quer conversar sobre isso depois. | Define a estrutura de pastas e a regra de dependência verificável (D-24) dos três serviços. | Responsável (a conversa é dele) e tech lead | ADR-0008, RNF-22; F2-01 (#26), F3-05 (#33), F3-06 (#34), F5-01 (#39), F1-14 (#24) |
 | D-39 | O RNF-22 diz "Study API em Clean/Hexagonal" e o RC-05, "Study API em Clean/Hexagonal"; o responsável decidiu em 2026-11-23 (ADR-0008) que o estilo vale nos quatro serviços. O RNF-22 e o RC-05 precisam ser revisados (`requisitos.md` não foi editado). | Requisito e ADR divergem até a revisão. | Responsável | RNF-22, RC-05, ADR-0008; #10 |
-| D-40 | A [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) propõe aceite **individual** das guardas A1, A2, A3, do filtro S2 e da opção de botões (recomendações da arquitetura; decisão é da responsável). O ADR-0001 já está aceito e não é editado (só a alternativa C). Onde registrar o aceite das guardas: um ADR novo (um ou um por guarda), ou a decisão final da RFC apenas? | Sem lugar definido, o aceite das guardas não vira decisão rastreável nem entra no DAS. | Responsável | RFC-0001, ADR-0001, D-26, D-27; #7, #33, #20, #13 |
-| D-41 | O teste informal de 2026-11-21 (`qwen3:8b`, 10 de 10 chamadas indevidas de `submit_answer` no cenário de pressão; resumo na nota da #63) **não está versionado**. O cenário passa a ser eval repetível (#36, com `forbid_tools`) e é repetido com o modelo efetivamente escolhido (D-25, D-30)? Qual meta vale (a #36 diz zero escrita sem escolha do aluno)? | Sem o teste versionado, a taxa de falha do modelo escolhido é desconhecida e as guardas ficam sem medida de eficácia. | Responsável e tech lead | RFC-0001, RNF-02, RNF-05; #36, #37, #38, D-25, D-30 |
+| D-40 | A [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) propõe aceite **individual** das guardas A1, A2, A3, do filtro S2 e da opção de botões (recomendações da arquitetura; decisão é da responsável). O ADR-0001 já está aceito e não é editado (só a alternativa C). Onde registrar o aceite das guardas: um ADR novo (um ou um por guarda), ou a decisão final da RFC apenas? | Sem lugar definido, o aceite das guardas não vira decisão rastreável nem entra no DAS. | Responsável | RFC-0001, ADR-0001, D-26, D-27; #13, #20, #33 |
+| D-41 | O teste informal de 2026-11-21 (`qwen3:8b`, 10 de 10 chamadas indevidas de `submit_answer` no cenário de pressão; resumo na nota da #63) **não está versionado**. O cenário passa a ser eval repetível (#36, com `forbid_tools`) e é repetido com o modelo efetivamente escolhido (D-25, D-30)? Qual meta vale (a #36 diz zero escrita sem resposta do aluno)? | Sem o teste versionado, a taxa de falha do modelo escolhido é desconhecida e as guardas ficam sem medida de eficácia. | Responsável e tech lead | RFC-0001, RNF-02, RNF-05; #36, #37, #38, D-25, D-30 |
 
 41 perguntas registradas (D-01 a D-41); a D-32 está **decidida** pelo responsável (2026-11-23) e as demais seguem em aberto. A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 a D-39, pela issue #7 (a D-32 também foi ampliada e fechada, e a D-24 reescrita); D-40 e D-41, pela issue #8. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
@@ -105,7 +105,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #10 (DAS e aprovação da Fase 0.5) | D-18, D-36, D-39 |
 | #11 (F1-01, `exam_spec`) | Q-01, D-07 |
 | #12 (F1-02, esqueleto da study-api) | D-23 |
-| #13 (F1-03, modelo) | D-02, D-14, D-26 |
+| #13 (F1-03, modelo) | D-02, D-14, D-26, D-40 |
 | #14 (F1-04, schemas) | D-02, D-09 |
 | #15 (F1-05, seleção) | D-03 |
 | #16 (F1-06, Leitner) | D-04, D-16 |
@@ -126,7 +126,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28 |
 | #35 (F3-07, testes de resiliência) | D-32 (decidida; sem mudança com a alternativa A) |
 | #36 (F4-01, dataset do eval) e #37 (F4-02) | D-41 |
-| #38 (F4-03, scores no Langfuse) | D-32 (decidida; sem mudança com a alternativa A) |
+| #38 (F4-03, scores no Langfuse) | D-32 (decidida; sem mudança com a alternativa A), D-41 |
 | #39 (F5-01, rotas de proxy) | D-22, D-24, D-38 |
 | #40 (F5-02, chat) | D-01 |
 | #41 (F5-03, painel) | D-09, D-19 |
