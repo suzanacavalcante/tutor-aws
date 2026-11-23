@@ -15,9 +15,27 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [arquitetura/cloud-aws.md](arquitetura/cloud-aws.md) | Implantação na AWS: mapa de serviços (com alternativas), segurança, região, Bedrock, custo por ambiente (proposta; não aplicada) |
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
-| [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`) |
+| [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`; lista dos ADRs na seção [ADRs](#adrs)) |
 | [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`) |
 | [seguranca/](seguranca/README.md) | Threat model e documentos de segurança |
+
+## ADRs
+
+Todos com status **proposto** (aceite do responsável ainda não dado).
+
+| ADR | Decisão |
+|---|---|
+| [0001](adr/0001-correcao-e-gabarito-fora-do-llm.md) | Correção, seleção, nota e gabarito fora do LLM |
+| [0002](adr/0002-mcp-como-camada-de-tools.md) | MCP como camada de tools |
+| [0003](adr/0003-redis-para-memoria-curta.md) | Redis para a memória curta |
+| [0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md) | Mem0 e pgvector para a memória longa |
+| [0005](adr/0005-servicos-separados-com-contextos-delimitados.md) | Serviços separados, um por contexto, contra monólito modular |
+| [0006](adr/0006-langgraph-com-grafo-de-3-nos.md) | LangGraph com grafo de três nós |
+| [0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse e a versão v2 (decisão do responsável: D-32) |
+| [0008](adr/0008-estilo-interno-clean-hexagonal.md) | Estilo interno Clean/Hexagonal |
+| [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear |
+| [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` |
+| [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose |
 
 ## Convenções
 

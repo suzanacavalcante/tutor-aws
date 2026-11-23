@@ -8,7 +8,7 @@
 
 O Tutor AWS prepara para o exame CLF-C02 e é um projeto de portfólio (DS-01, no [system design](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)). Hoje roda só em Docker Compose (RNF-20). A issue #64 pede decidir **onde** ele rodaria na nuvem, **como** a infraestrutura seria descrita e **se** ela é aplicada, com custo estimado. As issues #65 a #67 assumem Terraform e infraestrutura "não aplicada". A escala-alvo é de 1 a 3 alunos (DS-01) e não há SLO de disponibilidade (RNF-26). O responsável fixou um teto de ~US$ 50 por demonstração pontual (DC-01). Detalhes, mapa de serviços e custos em [cloud-aws.md](../arquitetura/cloud-aws.md).
 
-Numeração: a issue #7 reserva do ADR-0001 ao ADR-0010 (o 0008 já existe); este é o próximo livre. Reúne quatro decisões **ligadas** pelo mesmo contexto (nuvem, ferramenta, política de aplicação e papel do compose), por pedido da issue; se alguma mudar, este ADR é substituído por outro.
+Numeração: a issue #7 reserva do ADR-0001 ao ADR-0010; este é o 0011, o próximo livre. Reúne quatro decisões **ligadas** pelo mesmo contexto (nuvem, ferramenta, política de aplicação e papel do compose), por pedido da issue; se alguma mudar, este ADR é substituído por outro.
 
 ## Decisão
 
@@ -83,4 +83,4 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 - **Requisitos:** [RNF-03, RNF-07, RNF-20, RNF-21, RNF-26, RC-01 e RC-07](../requisitos.md)
 - **RFC:** não se aplica
 - **LLD / componentes afetados:** todos os serviços do compose; [cloud-aws.md](../arquitetura/cloud-aws.md); [system-design.md](../arquitetura/system-design.md)
-- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` ganha a porta `LLMProvider`, D-27); ADR-0007 (Langfuse v2, #7) e ADR-0005 (serviços separados, #7), ainda a escrever
+- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` ganha a porta `LLMProvider`, D-27); [ADR-0007](0007-observabilidade-com-langfuse.md) (Langfuse e a versão v2, proposto) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (serviços separados, proposto)

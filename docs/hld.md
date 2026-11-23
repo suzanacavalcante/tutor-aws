@@ -210,16 +210,25 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 | HR-03 | Provedor de LLM em aberto e requisitos divergentes | Porta `LLMProvider`; Ollama (direção atual) no desenvolvimento, Bedrock proposto na AWS | D-25, D-34, D-30, D-31 |
 | HR-04 | O `user_id` não prova quem é o aluno (sem autenticação) | Risco aceito no MVP; extensão EXT-04 (#55) | RC-07, D-10 |
 | HR-05 | Isolamento dos campos proibidos entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21 |
-| HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | Opcional e em rede privada na AWS; decisão em aberto | D-32 |
+| HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | Opcional e em rede privada na AWS; decisão em aberto (recomendação no [ADR-0007](adr/0007-observabilidade-com-langfuse.md)) | D-32 |
 | HR-07 | Dados pessoais (nome, nível, data da prova, mensagens, fatos) sem política de retenção | Em aberto | Q-11, D-31 |
 | HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | O Estudo é a fonte única da verdade | D-15 |
 | HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (RL-04, guardas) | Aprovação da Fase 0.5 pelo responsável (issue #10) | D-18, D-20 |
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-A seção é da **issue #7** (ADRs e tabela completa de decisões); fica como ponteiro. ADRs que já existem, ambos com status **proposto**:
+Todos os ADRs estão com status **proposto** (aceite do responsável ainda não dado), da issue #7, exceto o 0011, da issue #64:
 
-- [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md): estilo interno Clean/Hexagonal na `study-api` e estrutura enxuta nos demais serviços (issue #5).
-- [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md): AWS como cloud-alvo, Terraform, infraestrutura não aplicada por padrão e Docker Compose no desenvolvimento (issue #64).
-
-Fica para a issue #7: os demais ADRs, entre eles serviços separados contra monólito modular (insumos em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)).
+| ADR | Decisão | Onde este HLD a usa |
+|---|---|---|
+| [ADR-0001](adr/0001-correcao-e-gabarito-fora-do-llm.md) | Correção, seleção, nota e gabarito fora do LLM | Regra de ouro, HR-01 |
+| [ADR-0002](adr/0002-mcp-como-camada-de-tools.md) | MCP como camada de tools (`mcp-server`) | Nível 2 |
+| [ADR-0003](adr/0003-redis-para-memoria-curta.md) | Redis para a memória curta e a questão apresentada | Seções 5 e 6 |
+| [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md) | Mem0 e pgvector para a memória longa | Seção 5, HR-08 |
+| [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md) | Serviços separados, um por contexto (contra monólito modular; análise em [contextos-delimitados.md, seção 9](dominio/contextos-delimitados.md#9-justificativa-serviços-separados-e-quando-um-monólito-modular-bastaria)) | Nível 2 |
+| [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md) | LangGraph com grafo de três nós | Fluxo principal |
+| [ADR-0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse e a versão v2 (recomenda a Cloud, ativada por configuração; decisão do responsável, D-32) | HR-06 |
+| [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) | Estilo interno Clean/Hexagonal na `study-api` (issue #5) | Nível 2 |
+| [ADR-0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear | RC-03 |
+| [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | RC-02 |
+| [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS como cloud-alvo, Terraform, não aplicada por padrão e Docker Compose no desenvolvimento (issue #64) | Seção 7 |

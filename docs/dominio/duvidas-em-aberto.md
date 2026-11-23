@@ -39,12 +39,14 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-29 | O responsável decidiu em 2026-11-22 (DC-01 em [cloud-aws.md](../arquitetura/cloud-aws.md#1-decisões-do-responsável)) que a infraestrutura é **não aplicada por padrão**, com aplicação pontual permitida até ~US$ 50. As issues #65, #66 e #67 dizem "não aplicada" nos títulos e critérios (por exemplo, "validados, não aplicados"). Quais critérios mudam (README do Terraform, riscos do "não aplicado") e quem edita as issues? Não foram editadas. | Sem ajuste, a premissa das issues F6.5 diverge da decisão. | Responsável | #65, #66, #67; ADR-0011, #64 |
 | D-30 | Qual modelo Claude é o padrão no Bedrock: Haiku 5.5 (US$ 0,10 e US$ 0,50 por milhão de tokens), Sonnet 5.5 (US$ 2 e US$ 10) ou Haiku 4.5 (US$ 1 e US$ 5)? A escolha muda custo (~US$ 0,02 contra ~US$ 0,35 por sessão de estudo de 119 mil tokens) e a qualidade das chamadas de tool nos guardrails A1 e A2. Modelos 4.7 e posteriores geram ~30% mais tokens. | Define a meta de latência (DS-02 foi calibrada para o LLM local) e o custo da demonstração. | Responsável, com o tech lead, após o eval (#36, #37) rodar nos dois provedores | RNF-14, RNF-24; F3-05 (#33), #36, #37, #64 |
 | D-31 | Em `sa-east-1` o Claude só é acessível por perfil de inferência **global**: o texto das conversas e os fatos do Mem0 (dados pessoais, Q-11) podem ser processados fora do Brasil, e os dados retidos ficam nas regiões de destino (para modelos que exigem retenção; Sonnet 5.5 e Haiku 5.5 não verificados). Isso é aceitável para o projeto (LGPD), ou o Bedrock fica fora até haver resposta? Não é consultoria jurídica. | A escolha de São Paulo (DC-02) não entrega residência de inferência no Brasil. | Responsável | Q-11, RNF-03, T-04; #9, #64 |
-| D-32 | O Langfuse v2 (RC-01, SDK `langfuse<3`) deixou de receber correções de segurança no fim do 1º trimestre de 2025, segundo a documentação do Langfuse (consulta de 2026-11-22). Na AWS ele ficaria em rede privada. Manter a v2 (risco aceito, débito técnico), migrar para a v3 (outras dependências, não levantadas) ou deixar o Langfuse desligado na nuvem (RNF-08)? | Dependência desatualizada com texto de conversas. | Responsável e tech lead (ADR-0007, #7) | RNF-08, RNF-18, RC-01; #7, #46, #64 |
+| D-32 | O Langfuse v2 (RC-01, SDK `langfuse<3`) está em fim de vida, sem correções de segurança ("received security updates until end of Q1 2025"; consulta de 2026-11-22), e guarda texto de conversas. O responsável perguntou se a v3 seria melhor. Conferido na documentação do Langfuse: a v3 recebe correções só até 31/01/2027 e a v4 é a linha atual; v3 e v4 exigem web, worker, PostgreSQL, ClickHouse, Redis e S3 (mínimos somam 21,5 GiB; máquina do responsável: 16 GB, compartilhada com o LLM local); o SDK `langfuse<3` é rejeitado pelo servidor v4. Qual opção: (A) v2 self-hosted (risco aceito, débito técnico), (B) v3, (C) v4 self-hosted, (D) Langfuse Cloud, ativado só por configuração (o texto das conversas sai da máquina), ou (E) sem plataforma de traces (RNF-08)? O [ADR-0007](../adr/0007-observabilidade-com-langfuse.md) **recomenda D** (e C se os traces tiverem de ficar locais), **sem decidir**. Se D ou E: RC-01, RNF-18 e RNF-20 mudam. | Dependência desatualizada com texto de conversas; a decisão muda requisitos e issues. | Responsável (e tech lead, no ADR-0007) | RNF-08, RNF-18, RNF-20, RC-01; #7; issues que citam o Langfuse v2: #31 (F3-03), #38 (F4-03), #43 (F6-01), #44 (F6-02), #45 (F6-03), #46 (F6-04), #35 (F3-07), #64 (cloud-aws.md); não editadas |
 | D-33 | A demonstração expõe o ALB por HTTP, sem domínio nem certificado, restrito ao IP do operador, sem autenticação (RC-07). É aceitável ou exige HTTPS (domínio próprio e certificado, ou CloudFront com o domínio padrão, ainda não verificado)? Entre tarefas o tráfego é HTTP dentro da VPC. | Define a exposição aceitável da demonstração. | Responsável e threat model | RNF-07, RC-07, D-10; #9, #55, #64 |
 | D-34 | Adaptador Bedrock na porta `LLMProvider` (liga a D-27 item 5 e à D-25): o RC-01 fixa `langchain-anthropic`; qual cliente usar para o Bedrock? Quais variáveis entram no `.env.example` (região, perfil de inferência, modelo) se não há chave (RNF-03, RNF-21)? O Redis na AWS pede URL com TLS: a porta `ShortMemory` aceita? | Troca de item da stack exige ADR (RC-01). | Tech lead | RC-01, RNF-03, RNF-21; D-25, D-27; F3-05 (#33), #64 |
 | D-35 | O estado do Terraform na aplicação pontual fica local (arquivo fora do Git) ou em um backend remoto? Perder o estado deixa recursos cobrando. | Risco de gasto esquecido e de recurso órfão. | Responsável e tech lead | DC-01; #65, #64 |
+| D-36 | O DAS ([das.md](../das.md)) ainda é só o template, sem estrutura preenchida. A issue #7 pede que cada ADR "entre no DAS" (requisito, ADR, componente, teste). O DAS inicial e a matriz de rastreabilidade são da issue #10. As linhas requisito para ADR (por exemplo, RNF-01 para ADR-0001) ficam para a #10, ou o DAS ganha desde já as linhas dos ADRs? Os ADRs não foram acrescentados ao DAS na issue #7. | Sem as linhas, o critério "entra no DAS" da #7 depende da #10. | Tech lead (issue #10) | #7, #10; [das.md](../das.md) |
+| D-37 | Como corrigir uma questão do banco depois que alunos já a responderam (gabarito ou explicação errados descobertos), e com que frequência revisar os `source_ref` (link quebrado, conteúdo desatualizado)? A tentativa é imutável (PD-05): a correção reescreve o histórico, marca a questão como inativa ou só vale dali em diante? | O banco é a fonte da verdade (RNF-02, [ADR-0010](../adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md)); um erro factual chega ao aluno com confiança. | Responsável | RNF-02, RNF-06, RC-02; F1-08 (#18), F1-13 (#23) |
 
-35 perguntas em aberto (D-01 a D-35). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
+37 perguntas em aberto (D-01 a D-37). A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 e D-37, pela issue #7 (a D-32 também foi ampliada). O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
 ### Perguntas já registradas em `requisitos.md` que tocam o domínio
 
@@ -93,9 +95,9 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #4 (Bounded Contexts) | D-15, D-17; impacto de fronteira também em D-01, D-02, D-10, D-13, D-16, D-19, D-20, D-21 e D-22 |
 | #5 (estilo arquitetural) | D-23, D-24 |
 | #6 (HLD, C4) | D-20, D-21 |
-| #7 (ADRs) | D-15, D-16, D-17, D-20, D-21, D-27 |
+| #7 (ADRs) | D-15, D-16, D-17, D-20, D-21, D-27, D-32, D-36, D-37 |
 | #9 (threat model) | D-10, D-21 |
-| #10 (DAS e aprovação da Fase 0.5) | D-18 |
+| #10 (DAS e aprovação da Fase 0.5) | D-18, D-36 |
 | #11 (F1-01, `exam_spec`) | Q-01, D-07 |
 | #12 (F1-02, esqueleto da study-api) | D-23 |
 | #13 (F1-03, modelo) | D-02, D-14, D-26 |
@@ -103,7 +105,7 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #15 (F1-05, seleção) | D-03 |
 | #16 (F1-06, Leitner) | D-04, D-16 |
 | #17 (F1-07, simulado, nota e prontidão) | D-06, D-09, D-11, Q-09 |
-| #18 (F1-08) e #23 (F1-13) | D-12 |
+| #18 (F1-08) e #23 (F1-13) | D-12, D-37 |
 | #19 (F1-09, `/users` e tópicos) | D-02, D-12 |
 | #20 (F1-10, respostas) | D-03, D-08, D-12, D-26 |
 | #21 (F1-11, simulado) | D-07, D-08, D-09, D-10, D-11, D-13, D-16, Q-04 |
@@ -112,13 +114,14 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #25 (F1-15, fechamento) | D-16 |
 | #27 (F2-02, tools) | D-13 |
 | #29 (F3-01, memória curta) | D-27 |
+| #31 (F3-03, Langfuse), #35 (F3-07), #38 (F4-03), #45 (F6-03) e #46 (F6-04) | D-32 |
 | #30 (F3-02, memória longa) | D-21 |
 | #33 (F3-05, grafo) | D-01, D-14, D-15, D-25, D-27, D-28 |
 | #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28 |
 | #39 (F5-01, rotas de proxy) | D-22 |
 | #40 (F5-02, chat) | D-01 |
 | #41 (F5-03, painel) | D-09, D-19 |
-| #43 (F6-01, init do Postgres) e #44 (F6-02, compose) | D-21 |
+| #43 (F6-01, init do Postgres) e #44 (F6-02, compose) | D-21, D-32 |
 | #55 (EXT-04, autenticação) | D-10 |
 | #63 (system design) | D-25, D-26, D-27, D-28 (Q-03 decidida) |
 | #64 (cloud AWS) | D-29 a D-35 |

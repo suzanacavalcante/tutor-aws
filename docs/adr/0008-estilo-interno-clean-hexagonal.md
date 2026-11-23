@@ -64,4 +64,4 @@ Por quê: a regra de dependência é o único critério dos RNFs que exige camad
 - **Requisitos:** [RC-05, RNF-01, RNF-06, RNF-15, RNF-22 e T-05](../requisitos.md)
 - **RFC:** não se aplica
 - **LLD / componentes afetados:** study-api, agent-api, mcp-server, frontend; LLDs por serviço (templates em [lld/](../lld/0000-template.md))
-- **ADRs relacionados:** nenhum; ADR-0005 (serviços separados, #7) define as fronteiras que esta decisão supõe
+- **ADRs relacionados:** [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (serviços separados, proposto) define as fronteiras que esta decisão supõe; [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md) (grafo da `agent-api`)
