@@ -34,7 +34,7 @@ Nomes iguais aos de [contextos-delimitados.md, seção 8](../dominio/contextos-d
 | `[S1]` a `[S3]` | Guardas de **saída** (seção 11.2). |
 | `[E1]` a `[E3]` | Guardas de **entrada** (seção 11.3). |
 
-**Questão pendente** (termo novo, a levar ao glossário se aprovado; não confundir com revisão vencida, para a qual "pendente" é sinônimo proibido): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11). Uma questão entregue e não respondida pode ser entregue de novo no estudo avulso (D-03): a nova entrega substitui a pendente.
+**Questão pendente** (termo novo, a levar ao glossário se aprovado; não confundir com revisão vencida, para a qual "pendente" é sinônimo proibido): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11). Uma questão entregue e não respondida pode ser entregue de novo no estudo avulso (D-03, decidida). Como isso convive com a questão pendente, com as guardas A1 e A2 e com a D-26 não foi decidido (proposta: a nova entrega substituiria a pendente).
 
 ## 3. Fluxos críticos
 
@@ -192,7 +192,7 @@ sequenceDiagram
     Note over AG: [A2 estendida, proposta, D-27] respostas vêm de mensagens do aluno e mock_exam_id do estado
     AG->>MC: submit_mock_exam (sem retry, P-03)
     MC->>ST: POST /users/id/mock-exams/id/submit
-    Note over ST: [A3] 404 se o simulado não é do aluno (D-10), 409 se já finalizado (INV-27), 422 se questão fora do simulado (INV-28)
+    Note over ST: 404 se o simulado não é do aluno (decidido, D-10). [A3] 409 se já finalizado (INV-27), 422 se questão fora do simulado (INV-28)
     ST->>PG: transação tudo ou nada: Attempts, ReviewStates e nota
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o que o resultado devolve por questão é a D-13
     ST-->>MC: MockExamResult com aviso de estimativa (FN-08)
@@ -200,7 +200,7 @@ sequenceDiagram
     AG-->>Aluno: nota estimada, sempre com o aviso
 ```
 
-A guarda de `submit_mock_exam` **não** está na proposta do tech lead (que cobre `submit_answer`); estendê-la é a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). Sem a extensão, o invariante `[A3]` (404, 409, 422, tudo ou nada) limita o dano, mas não impede o LLM de submeter respostas que o aluno não deu.
+A guarda de `submit_mock_exam` **não** está na proposta do tech lead (que cobre `submit_answer`); estendê-la é a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). Sem a extensão, o invariante `[A3]` (409, 422, tudo ou nada) e o 404 por dono (decidido, D-10) limitam o dano, mas não impedem o LLM de submeter respostas que o aluno não deu.
 
 **O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como esse envio roda, o que se perde se o serviço ou o Redis cair e como o rascunho chega ao Estudo, que não lê o Redis, estão em aberto: D-48 e D-49); o resultado traz percentual e faixa por domínio e nota estimada só do simulado inteiro; o `user_id` vai na rota do `submit`. A guarda de escrita da `agent-api` também precisa decidir se cobre `update_user` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 

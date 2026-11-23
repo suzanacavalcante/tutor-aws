@@ -254,7 +254,7 @@ flowchart LR
 | Nº | Ator | Atividade | Objeto de trabalho | Para quem / sobre o quê | Referências |
 |---|---|---|---|---|---|
 | 1 | Aluno | pede | mensagem pedindo o reenvio | Tutor | RF-15 |
-| 2 | Tutor | submete | respostas do simulado | Study API | tool `submit_mock_exam` → `POST /mock-exams/{id}/submit` |
+| 2 | Tutor | submete | respostas do simulado | Study API | tool `submit_mock_exam` → `POST /users/{user_id}/mock-exams/{id}/submit` |
 | 3 | Study API | reconhece | simulado com `finished_at` preenchido | simulado finalizado | RF-10, RN-06 |
 | 4 | Study API | recusa e devolve | erro de conflito (**409**), sem gravar nada | Tutor | RF-10, RF-13, RNF-06, QA-11: nenhum `Attempt` novo |
 | 5 | Tutor | informa | mensagem em pt-BR explicando o conflito, sem inventar nota | Aluno | RF-14, RF-16: erro vira texto legível |

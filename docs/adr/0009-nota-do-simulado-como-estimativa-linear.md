@@ -50,7 +50,7 @@ Adotamos a **nota estimada**: a proporção de acertos do simulado mapeada **lin
 - **Falsa precisão:** um número de três ou quatro algarismos parece mais exato do que é; a dificuldade do banco não foi calibrada ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)).
 - **O simulado do projeto difere do exame real:** o seed tem cerca de 60 questões para 65 do exame (Q-04), e as questões não respondidas contam como erradas, política proposta na issue #21 e coerente com o guia consultado, mas não decidida como requisito.
 - **Duas leituras da mesma nota** (percentual de acerto, nota estimada e nota de aprovação) exigem sempre o termo completo no texto e no painel (glossário, seção 8).
-- A duração do exame (90 minutos, usada como referência no `exam_spec`) **não foi confirmada** na consulta do guia de 2026-11-22; a conferência é da #11. O RF-10 pede também o resultado por domínio, que traz percentual e faixa por domínio e nenhuma nota de 100 a 1.000 por domínio (D-09, decidida em 2026-11-23); a nota estimada é só do simulado inteiro.
+- A duração do exame (90 minutos) não consta do guia consultado em 2026-11-22, mas **foi confirmada em 2026-11-23** na [página oficial do exame](https://aws.amazon.com/certification/certified-cloud-practitioner/) (90 minutos e 65 questões); o registro no `exam_spec` é da #11. O RF-10 pede também o resultado por domínio, que traz percentual e faixa por domínio e nenhuma nota de 100 a 1.000 por domínio (D-09, decidida em 2026-11-23); a nota estimada é só do simulado inteiro.
 
 ### Riscos
 
