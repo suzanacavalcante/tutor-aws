@@ -46,7 +46,7 @@ Proposta, ainda a aceitar em ADR:
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #6, #63 e #64 concluídas (8 das 62) e a #7 (ADRs) em revisão no PR #72:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #6, #63 e #64 concluídas e a #7 (ADRs, PR #72) com os ADRs propostos:
 
 | Entregável | Onde |
 |---|---|
@@ -58,7 +58,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
-| ADRs 0001 a 0011, **todos com status "proposto"**, aguardando o aceite da responsável (em revisão, PR #72); o 0007 depende da decisão D-32 | [docs/adr/](docs/README.md#adrs) |
+| ADRs 0001 a 0011, **todos com status "proposto"**, aguardando o aceite da responsável (PR #72); o 0007 depende da decisão D-32 | [docs/adr/](docs/README.md#adrs) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
