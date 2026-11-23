@@ -90,10 +90,14 @@ Cada componente do compose ligado a um serviço AWS **candidato**, com duas alte
 | Rede | **VPC com NAT Gateway**, tarefas em sub-rede privada | VPC com VPC endpoints (Bedrock, ECR, Logs, Secrets) | Tarefas em sub-rede pública sem NAT | NAT custa ~US$ 0,093/h mais US$ 0,093 por GB; endpoints eliminam o NAT, mas cobram por endpoint (preço não levantado); sub-rede pública poupa o NAT e abandona a "rede privada" das tarefas (seção 5) |
 | Criptografia | **Chaves gerenciadas pela AWS**; uma chave KMS própria (US$ 1 por mês) só para segredos | Chave KMS própria para tudo | Sem chave própria | A chave própria dá trilha e controle de revogação; o custo é pequeno, mas cada chave soma ao teto. Qual chave em cada recurso: #65 |
 | Orçamento | **AWS Budgets** com alerta | Alarme de cobrança no CloudWatch | Cost Explorer manual | Budgets alerta por valor; preço **não verificado** (premissa: custo desprezível); Cost Explorer só informa depois |
+| Autenticação (EXT-04, #55; fora do MVP, RC-07) | **Amazon Cognito** (candidato, só se a #55 for implantada) | Autenticação própria na `agent-api` (a #55 como está) | Autenticação OIDC no ALB com um provedor externo | Cognito é gerenciado e está no escopo do exame, mas troca a solução da #55 por outra (preço não levantado); a própria é a única que o Compose já exercita; OIDC no ALB exige provedor e domínio com HTTPS (D-33). Nada disso entra na demonstração: o acesso é por IP (seção 5.3) |
+| Domínio e certificado (D-33) | **Route 53 + ACM** (só se a D-33 pedir HTTPS) | CloudFront com o domínio padrão (não verificado) | HTTP por IP, como na demonstração | Route 53 e ACM custam domínio e configuração para um ambiente de poucas horas; preço não levantado; escolha da D-33 |
+| Trilha de auditoria | **CloudTrail** (trilha de eventos de gerenciamento, padrão da conta) | Sem trilha própria | Trilha para S3 com retenção | O histórico de 90 dias de eventos de gerenciamento vem sem configurar (não verificado nesta sessão); trilha em S3 soma armazenamento e não é necessária à demonstração (preço não levantado) |
+| Firewall de aplicação | **Nenhum** (restrição do security group do ALB ao IP do operador) | AWS WAF no ALB | CloudFront com WAF | WAF cobra por regra e por requisição (preço não levantado) e não se justifica para 1 a 3 alunos; o filtro por IP é mais forte para este caso. Ver "não será adotado" |
 
 ## 4. Well-Architected e exame CLF-C02 por serviço
 
-**Pilares** (seis, [guia do usuário do Well-Architected](https://docs.aws.amazon.com/wellarchitected/latest/userguide/waf.html), consulta de 2026-11-22; a página do Framework tem "última atualização" de 2026-11-16 e cita pilares "atualizados" em uma lente, **não conferida**). **Domínios do CLF-C02** com peso, do [guia oficial do exame](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) (consulta de 2026-11-22): 1 Cloud Concepts (24%), 2 Security and Compliance (30%), 3 Cloud Technology and Services (34%), 4 Billing, Pricing, and Support (12%). As tarefas 3.x abaixo foram lidas no guia; as dos domínios 2 e 4 vêm de resumo e a tarefa exata **não foi conferida**. A fonte da verdade futura é o `exam_spec.py` (F1-01, #11), que **ainda não existe**: se divergir (Q-01), este mapa muda.
+**Pilares** (seis, [guia do usuário do Well-Architected](https://docs.aws.amazon.com/wellarchitected/latest/userguide/waf.html), consulta de 2026-11-22; a página do Framework tem "última atualização" de 2026-11-16 e cita pilares "atualizados" em uma lente, **não conferida**). **Domínios do CLF-C02** com peso, do [guia oficial do exame](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) (consulta de 2026-11-22): 1 Cloud Concepts (24%), 2 Security and Compliance (30%), 3 Cloud Technology and Services (34%), 4 Billing, Pricing, and Support (12%). As tarefas 3.x abaixo foram lidas no guia; as tarefas 2.x e 4.x também foram lidas no guia (conferência do tech lead no PR #70). A fonte da verdade futura é o `exam_spec.py` (F1-01, #11), que **ainda não existe**: se divergir (Q-01), este mapa muda.
 
 | Serviço | Pilar principal | Domínio e tarefa do CLF-C02 |
 |---|---|---|
@@ -103,12 +107,12 @@ Cada componente do compose ligado a um serviço AWS **candidato**, com duas alte
 | ALB | Confiabilidade | 3 (3.3, finalidade dos balanceadores) |
 | VPC, sub-redes, security groups, NAT | Segurança | 3 (3.5, componentes e segurança da VPC) e 2 |
 | Regiões e zonas de disponibilidade | Confiabilidade | 3 (3.2, infraestrutura global) |
-| IAM | Segurança | 2 (gestão de acesso) |
-| Secrets Manager e KMS | Segurança | 2 (componentes de segurança) |
-| Modelo de responsabilidade compartilhada | Segurança | 2 (responsabilidade compartilhada) |
+| IAM | Segurança | 2 (2.3, gestão de acesso e privilégio mínimo) |
+| Secrets Manager e KMS | Segurança | 2 (2.3, armazenamento de credenciais; 2.2, criptografia) |
+| Modelo de responsabilidade compartilhada | Segurança | 2 (2.1) |
 | ECR | Excelência operacional | 3 (contêineres) |
-| CloudWatch e CloudTrail | Excelência operacional | 3 (gestão e governança, lista de serviços no escopo) |
-| Budgets e Cost Explorer | Otimização de custos | 4 (faturamento e gestão de custos) |
+| CloudWatch e CloudTrail | Excelência operacional | 2 (2.2, monitoramento com CloudWatch e auditoria com CloudTrail) |
+| Budgets e Cost Explorer | Otimização de custos | 4 (4.2, AWS Budgets e Cost Explorer) |
 | Pagar por uso e `destroy` | Otimização de custos | 1 (economia da nuvem) |
 | IaC | Excelência operacional | 3 (3.1, IaC como método de implantação) |
 | Bedrock | Eficiência de desempenho | **Fora da lista de serviços no escopo** (lista consultada em 2026-11-22) |
@@ -165,6 +169,8 @@ Matriz de security groups (origem a destino, porta). A porta do Langfuse e as po
 | `postgres` | `agent-api`, `study-api`, `langfuse` | nenhuma |
 | `redis` | `agent-api` | nenhuma |
 
+Todas as tarefas do ECS também precisam de saída 443 por NAT para ECR, Secrets Manager e CloudWatch Logs (papel de execução); isso não aparece nas linhas acima para não repetir.
+
 Com credenciais separadas por contexto no banco, o `agent-api` alcança só as tabelas do Mem0; sem elas, o SG sozinho não impede o Tutor de ler as questões (D-21, PD-14).
 
 ## 6. Região: `sa-east-1` ou `us-east-1`
@@ -205,12 +211,12 @@ Comparação por critério:
 | Código do agente | Adaptador **novo** na porta `LLMProvider`; no RC-01 a biblioteca é `langchain-anthropic`, e o caminho do Bedrock pede outro cliente (provável `langchain-aws`, **não verificado**): [D-34](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) | Mesmo adaptador do ambiente local (Ollama) | Adaptador `langchain-anthropic`, o do RC-01 |
 | IAM e segredos | Papel da tarefa, **sem chave** (ajuda o RNF-03) | Nenhum segredo de LLM; instância exige papel e rede | Chave de API em Secrets Manager |
 | Observabilidade | CloudTrail registra a invocação (documentação de inferência entre regiões); traces no Langfuse como hoje | Logs do Ollama; traces iguais | Console da Anthropic; traces iguais |
-| Custo | Por token: Sonnet 5.5 US$ 2 e US$ 10 por milhão (entrada e saída), Haiku 5.5 US$ 0,10 e US$ 0,50, **iguais aos da API direta** (página de preços da Anthropic, 2026-11-22). Sessão do system design (105 mil de entrada e 14 mil de saída): ~US$ 0,35 no Sonnet e ~US$ 0,02 no Haiku | **Por hora ligada:** `g4dn.xlarge` US$ 0,894/h em `sa-east-1` (US$ 3,58 em 4 h), com ou sem uso; cota de GPU na conta **não verificada** | Igual ao Bedrock, cobrado fora da conta AWS |
+| Custo | Por token: Sonnet 5.5 US$ 2 e US$ 10 por milhão (entrada e saída), Haiku 5.5 US$ 0,10 e US$ 0,50, **iguais aos da API direta** (página de preços da Anthropic, 2026-11-22). Sessão de estudo do system design (105 mil de entrada e 14 mil de saída): ~US$ 0,35 no Sonnet e ~US$ 0,02 no Haiku | **Por hora ligada:** `g4dn.xlarge` US$ 0,894/h em `sa-east-1` (US$ 3,58 em 4 h), com ou sem uso; cota de GPU na conta **não verificada** | Igual ao Bedrock, cobrado fora da conta AWS |
 | Latência | **Não medida.** Perfil global pode rotear para outra região; sem o gargalo de 1 requisição por vez do Ollama (PS-08), mas as **cotas do Bedrock não foram levantadas** | Mesmo gargalo e carga a frio do system design, em GPU diferente da medida | Não medida |
 | Dados (Q-11) | Perfil global (seção 6) | Os dados ficam na conta e na região | Saem da conta AWS para o provedor |
 | Risco principal | Comportamento de tools do Claude difere do `qwen3:8b`: os guardrails (A1, A2) e o eval (#36, #37) precisam rodar nos dois | Tamanho e quantização do modelo, driver e disponibilidade de GPU | Mais uma credencial e outro fornecedor na fatura |
 
-**Recomendação (DC-03):** Bedrock na nuvem e Ollama no desenvolvimento, trocando por configuração na porta `LLMProvider` (system design, seção 13). Qual modelo (Haiku 5.5, Sonnet 5.5, Haiku 4.5) é a [D-30](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): decidir pelo eval, não por preço. Os modelos 4.7 e posteriores usam um tokenizador que gera ~30% mais tokens para o mesmo texto (página de preços da Anthropic): a premissa de tokens (PS-02) pode subestimar o custo em até ~30%. As metas de latência da DS-02 foram definidas para o LLM local e **não valem automaticamente** para o Bedrock.
+**Recomendação (DC-03):** Bedrock na nuvem e Ollama no desenvolvimento, trocando por configuração na porta `LLMProvider` (system design, seção 13). Qual modelo (Haiku 5.5, Sonnet 5.5, Haiku 4.5) é a [D-30](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): decidir pelo eval, não por preço. Os modelos 4.7 e posteriores usam um tokenizador que gera ~30% mais tokens para o mesmo texto (página de preços da Anthropic): a premissa de tokens (PS-02) pode subestimar o custo em até ~30%. As metas de latência da DS-02 foram definidas para o LLM local e **não valem automaticamente** para o Bedrock. O Haiku 5.5 cobra 5x (US$ 0,50 e US$ 2,50 por milhão) por requisição com mais de 100 mil tokens de prompt; com a janela de memória curta (RNF-24) e ~1.500 tokens por chamada (PS-02) isso não se aplica ao cálculo, mas vale conferir no eval.
 
 ## 8. Custo estimado por ambiente
 
@@ -219,8 +225,8 @@ Premissas de dimensionamento (PC-01 a PC-07, seção 11) e preços da seção 6;
 | Ambiente | O que é | Custo |
 |---|---|---|
 | **Desenvolvimento** | Docker Compose local, Ollama local | Sem custo de nuvem (máquina e energia fora do cálculo) |
-| **Demonstração** (DC-01) | Stack da seção 2, **4 horas**, 20 sessões de 119 mil tokens, `terraform destroy` em seguida | **~US$ 10,90** com Sonnet 5.5 (~US$ 4,25 com Haiku 5.5); em `us-east-1`, ~US$ 9,70 |
-| **Contínuo 24x7** (referência, **não adotado**) | A mesma stack por 730 h, 100 sessões | ~US$ 387 por mês com Sonnet 5.5 (~US$ 354 com Haiku 5.5); em `us-east-1`, ~US$ 235 |
+| **Demonstração** (DC-01) | Stack da seção 2, **4 horas**, 20 sessões de estudo de 119 mil tokens, `terraform destroy` em seguida | **~US$ 10,90** com Sonnet 5.5 (~US$ 4,25 com Haiku 5.5); em `us-east-1`, ~US$ 9,70 |
+| **Contínuo 24x7** (referência, **não adotado**) | A mesma stack por 730 h, 100 sessões de estudo | ~US$ 387 por mês com Sonnet 5.5 (~US$ 354 com Haiku 5.5); em `us-east-1`, ~US$ 235 |
 
 **A conta da demonstração em `sa-east-1`** (4 h; `us-east-1` na última coluna):
 
@@ -240,7 +246,7 @@ Premissas de dimensionamento (PC-01 a PC-07, seção 11) e preços da seção 6;
 | NAT, dados (3 GB) | 0,28 | 0,14 |
 | Saída para a internet (0,5 GB) | 0,08 | 0,04 |
 | **Infraestrutura** | **3,90** | **2,70** |
-| Bedrock, Sonnet 5.5 (20 sessões) | 7,00 | 7,00 |
+| Bedrock, Sonnet 5.5 (20 sessões de estudo) | 7,00 | 7,00 |
 | **Total** | **10,90** | **9,70** |
 
 **Cabe em `sa-east-1`: sim.** A demonstração usa ~22% do teto de US$ 50. A infraestrutura queima ~US$ 0,47 por hora ligada (US$ 11,3 por dia); somando o Bedrock, KMS e as taxas fixas, o teto só seria atingido por volta de **86 horas** (~3,6 dias) de ambiente ligado: é conta aritmética, não uma recomendação. Com o tokenizador de 30% a mais, o Bedrock com Sonnet vai a ~US$ 9,10, e o total, a ~US$ 13. A variante com Ollama em `g4dn.xlarge` no lugar do Bedrock custa ~US$ 7,47 em 4 h (sem o volume raiz e a cota de GPU, não levantados).
@@ -276,7 +282,7 @@ O que não será adotado:
 
 | Não será adotado | Por quê |
 |---|---|
-| Multi-AZ, autoescalonamento, várias regiões, WAF, CloudFront | RNF-26 e DS-01; custo acima do teto sem ganho para 1 a 3 alunos |
+| Multi-AZ, autoescalonamento, várias regiões, WAF, CloudFront | RNF-26 e DS-01; custo acima do teto sem ganho para 1 a 3 alunos (alternativa descartada para o WAF: restrição do security group do ALB ao IP do operador) |
 | Aplicar a infraestrutura de forma contínua | US$ 350 por mês contra um teto de US$ 50 por demonstração (DC-01) |
 | EKS e service mesh | Excesso para sete serviços (system design, seção 13) |
 | Fallback automático de LLM entre provedores | Mantido o que o system design já decidiu (seção 13) |
@@ -289,8 +295,8 @@ O que não será adotado:
 | PC-01 | Tarefas Fargate x86: `frontend` 0,5 vCPU e 1 GB; `study-api` 0,25 e 0,5; `agent-api` 1 e 2 (o modelo do fastembed vai na imagem, T-06); `mcp-server` 0,25 e 0,5; `langfuse` 0,5 e 1. Total 2,5 vCPU e 5 GB, a validar na Fase 6 |
 | PC-02 | Uma instância RDS `db.t4g.small`, Single-AZ, 20 GB gp3, com dois bancos (aplicação e Langfuse, como na #43); o grupo de sub-redes do RDS pede sub-redes em duas AZ mesmo com a instância em uma só (conhecimento geral, não verificado) |
 | PC-03 | ElastiCache `cache.t4g.micro`, nó único, sem réplica |
-| PC-04 | Demonstração: 4 h, 20 sessões, 105 mil tokens de entrada e 14 mil de saída por sessão (PS-02), 0,5 GB de logs, 3 GB pelo NAT, 0,5 GB de saída |
-| PC-05 | Referência 24x7: 730 h, 100 sessões, 5 GB de logs, 10 GB pelo NAT, 2 GB de saída |
+| PC-04 | Demonstração: 4 h, 20 sessões de estudo, 105 mil tokens de entrada e 14 mil de saída por sessão de estudo (PS-02), 0,5 GB de logs, 3 GB pelo NAT, 0,5 GB de saída |
+| PC-05 | Referência 24x7: 730 h, 100 sessões de estudo, 5 GB de logs, 10 GB pelo NAT, 2 GB de saída |
 | PC-06 | 1 LCU por hora no ALB, 6 segredos, 1 chave KMS própria, 2 GB no ECR |
 | PC-07 | Sem camada gratuita, impostos, descontos, tráfego entre AZ, VPC endpoints, volume raiz de EC2 nem AWS Budgets nos custos |
 | PC-08 | Imagens `linux/amd64` (as do compose); ARM só se houver imagem multi-arquitetura |
@@ -319,5 +325,5 @@ O que não será adotado:
 - Preços de VPC endpoints, EKS, Aurora, Cloud Map, Service Connect, SSM, AWS Budgets, Langfuse Cloud, CloudFront e volume raiz do EC2 (não levantados).
 - Se Sonnet 5.5 e Haiku 5.5 exigem retenção de dados no Bedrock; a forma exata da política IAM para o perfil global; nome do cliente LangChain para Bedrock.
 - Criptografia em repouso e em trânsito, parâmetros TLS e divisão de responsabilidade **por serviço** (conhecimento geral, sem conferência na documentação).
-- Os pilares na versão de 2026-11-16 do Framework e as tarefas 2.x e 4.x do exame.
+- Os pilares na versão de 2026-11-16 do Framework.
 - Se `tfsec`, `checkov` ou o Terraform aceitam as configurações: é a #66.

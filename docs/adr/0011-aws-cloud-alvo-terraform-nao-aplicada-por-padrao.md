@@ -6,7 +6,7 @@
 
 ## Contexto
 
-O Tutor AWS prepara para o exame CLF-C02 e é um projeto de portfólio (RNF-27). Hoje roda só em Docker Compose (RNF-20). A issue #64 pede decidir **onde** ele rodaria na nuvem, **como** a infraestrutura seria descrita e **se** ela é aplicada, com custo estimado. As issues #65 a #67 assumem Terraform e infraestrutura "não aplicada". A escala-alvo é de 1 a 3 alunos (DS-01) e não há SLO de disponibilidade (RNF-26). O responsável fixou um teto de ~US$ 50 por demonstração pontual (DC-01). Detalhes, mapa de serviços e custos em [cloud-aws.md](../arquitetura/cloud-aws.md).
+O Tutor AWS prepara para o exame CLF-C02 e é um projeto de portfólio (DS-01, no [system design](../arquitetura/system-design.md#1-decisões-do-responsável-e-escopo)). Hoje roda só em Docker Compose (RNF-20). A issue #64 pede decidir **onde** ele rodaria na nuvem, **como** a infraestrutura seria descrita e **se** ela é aplicada, com custo estimado. As issues #65 a #67 assumem Terraform e infraestrutura "não aplicada". A escala-alvo é de 1 a 3 alunos (DS-01) e não há SLO de disponibilidade (RNF-26). O responsável fixou um teto de ~US$ 50 por demonstração pontual (DC-01). Detalhes, mapa de serviços e custos em [cloud-aws.md](../arquitetura/cloud-aws.md).
 
 Numeração: a issue #7 reserva do ADR-0001 ao ADR-0010 (o 0008 já existe); este é o próximo livre. Reúne quatro decisões **ligadas** pelo mesmo contexto (nuvem, ferramenta, política de aplicação e papel do compose), por pedido da issue; se alguma mudar, este ADR é substituído por outro.
 
@@ -45,6 +45,16 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 
 - **Prós:** nenhuma ferramenta nova.
 - **Contras:** não repetível, não revisável e sem `destroy` confiável, que é a defesa de custo.
+
+### Alternativa F: região `us-east-1` no lugar de `sa-east-1`
+
+- **Prós:** infraestrutura ~44% mais barata na demonstração (US$ 2,70 contra US$ 3,90) e ~76% no mês (US$ 200 contra US$ 352); tem perfil de inferência geográfico e global para o Claude.
+- **Contras:** mais longe dos alunos (latência não medida); também não mantém a inferência no Brasil. Rejeitada pela decisão do responsável (DC-02); o custo extra de `sa-east-1` cabe no teto.
+
+### Alternativa G: Claude pela API direta ou Ollama em EC2 com GPU, no lugar do Bedrock
+
+- **Prós:** a API direta tem o mesmo preço por token (Sonnet 5.5 US$ 2 e US$ 10 por milhão) e já é o cliente do RC-01; o Ollama em `g4dn.xlarge` mantém os dados na conta.
+- **Contras:** a API direta exige chave de API (RNF-03) e leva os dados para fora da conta AWS; o Ollama em EC2 custa US$ 0,894 por hora ligada (US$ 3,58 em 4 h), tem cota de GPU não verificada e repete o gargalo de 1 requisição por vez. Detalhes na seção 7 do [cloud-aws.md](../arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude).
 
 ## Consequências
 
