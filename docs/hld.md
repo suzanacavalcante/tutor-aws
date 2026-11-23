@@ -2,7 +2,7 @@
 
 Propósito: dar a um leitor novo, só com este documento, o entendimento do Tutor AWS: quem o usa, de que é feito, como os contêineres conversam, por onde passa o fluxo principal, onde cada dado mora e o que ainda é risco ou dúvida. Responde à issue #6 (F0.5-06). Diagramas em Mermaid (`flowchart`; o C4 nativo do Mermaid é experimental, convenção em [README.md](README.md)).
 
-Termos usados: **MCP** (Model Context Protocol): protocolo pelo qual o LLM recebe funções chamáveis, as **tools**. **Mem0**: biblioteca de memória longa (fatos do aluno), dentro da `agent-api`. **pgvector**: extensão do PostgreSQL para guardar vetores. **Leitner**: sistema de caixas de revisão espaçada (ver o [glossário](dominio/glossario.md)). **seed**: carga inicial das questões. **`thread_id`**: identificador da conversa.
+Termos usados: **MCP** (Model Context Protocol): protocolo pelo qual a `agent-api` descobre e chama as funções, as **tools**, do `mcp-server` (RC-01, RF-14). **Mem0**: biblioteca de memória longa (fatos do aluno), dentro da `agent-api`. **pgvector**: extensão do PostgreSQL para guardar vetores. **Leitner**: sistema de caixas de revisão espaçada (ver o [glossário](dominio/glossario.md)). **seed**: carga inicial das questões. **`thread_id`**: identificador da conversa.
 
 O HLD **resume e liga**; cada fato mora em um documento só: contextos e fronteiras em [contextos-delimitados.md](dominio/contextos-delimitados.md), requisitos em [requisitos.md](requisitos.md), comportamento sob carga e falha em [system-design.md](arquitetura/system-design.md), estrutura interna em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md), nuvem em [cloud-aws.md](arquitetura/cloud-aws.md).
 
@@ -132,7 +132,7 @@ sequenceDiagram
     AG->>LL: resultado da tool
     LL-->>AG: apresenta enunciado e alternativas como vieram
     AG-->>FE: thread_id, reply e tools_used
-    FE-->>Aluno: questão, sem gabarito
+    FE-->>Aluno: questão, sem campos proibidos
     Aluno->>FE: B
     FE->>AG: HTTP/JSON POST /chat
     AG->>RD: Redis, lê a questão entregue
@@ -178,7 +178,7 @@ Resumo; os números, as tabelas e as premissas estão em [system-design.md](arqu
 
 ## 7. Implantação na nuvem
 
-O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta** de mapa de serviços (com alternativas), segurança, região (`sa-east-1`), LLM (Amazon Bedrock) e custo por ambiente, em [cloud-aws.md](arquitetura/cloud-aws.md) e no [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) (proposto, issue #64). **Nada foi implantado.** Os contêineres do nível 2 mantêm os mesmos nomes e papéis; o que muda é onde rodam (o C4 de implantação é a issue #67).
+O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta** de mapa de serviços (com alternativas), segurança, região (`sa-east-1`), LLM (Amazon Bedrock, proposta) e custo por ambiente, em [cloud-aws.md](arquitetura/cloud-aws.md) e no [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) (proposto, issue #64). **Nada foi implantado.** Os contêineres do nível 2 mantêm os mesmos nomes e papéis; o que muda é onde rodam (o C4 de implantação é a issue #67).
 
 ## 8. Premissas, restrições e riscos
 
@@ -207,7 +207,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 |---|---|---|---|
 | HR-01 | O LLM chama `submit_answer` sem o aluno ter escolhido, ou vaza os campos proibidos em texto | Garantia estrutural contra vazamento pelo sistema (guarda S1 do system design); guardas de ação **propostas** | [system-design, seção 11](arquitetura/system-design.md#11-guardrails); D-26, D-27 |
 | HR-02 | Latência do LLM local acima da meta com 3 alunos simultâneos | Meta nova (DS-02) e fila do Ollama; a validar na Fase 3 | D-25, D-28 |
-| HR-03 | Provedor de LLM em aberto e requisitos divergentes | Porta `LLMProvider`; Ollama no desenvolvimento, Bedrock proposto na AWS | D-25, D-34, D-30, D-31 |
+| HR-03 | Provedor de LLM em aberto e requisitos divergentes | Porta `LLMProvider`; Ollama (direção atual) no desenvolvimento, Bedrock proposto na AWS | D-25, D-34, D-30, D-31 |
 | HR-04 | O `user_id` não prova quem é o aluno (sem autenticação) | Risco aceito no MVP; extensão EXT-04 (#55) | RC-07, D-10 |
 | HR-05 | Isolamento dos campos proibidos entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21 |
 | HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | Opcional e em rede privada na AWS; decisão em aberto | D-32 |
