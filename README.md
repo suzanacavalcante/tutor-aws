@@ -42,7 +42,7 @@ O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, la
 - **Redis fora do ar:** o chat segue para conversa e leitura, sem histórico, e o registro de resposta é recusado com mensagem clara.
 Proposta, em discussão na [RFC-0001](docs/rfc/0001-llm-como-componente-nao-confiavel.md) (ainda não aceita):
 
-- **Guardrails:** o LLM propõe e o código decide. A chamada de registrar resposta só passa se a escolha veio do aluno naquele turno. Isso protege o registro e a correção, mas não impede o modelo de dizer em texto qual alternativa acha correta; esse risco fica documentado.
+- **Guardrails:** o LLM propõe e o código decide. A chamada de registrar resposta só passa se a resposta veio do aluno naquele turno. Isso protege o registro e a correção, mas não impede o modelo de dizer em texto qual alternativa acha correta; esse risco fica documentado.
 
 ## O que já está pronto
 
