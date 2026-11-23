@@ -48,7 +48,7 @@ Os contextos desses atores (Estudo, Conversa, Integração, Apresentação) fora
 |---|---|---|---|
 | 1 | [O aluno se cadastra e define a data da prova](#história-1-o-aluno-se-cadastra-e-define-a-data-da-prova) | Principal (issue #3) | RF-01, RF-18 |
 | 2 | [O aluno responde uma questão e é corrigido](#história-2-o-aluno-responde-uma-questão-e-é-corrigido) | Principal (issue #3) | RF-04 a RF-08, RN-07, RN-09 |
-| 3 | [O aluno faz um simulado e vê a nota por domínio](#história-3-o-aluno-faz-um-simulado-e-vê-a-nota-por-domínio) | Principal (issue #3) | RF-09, RF-10, RN-03 a RN-05, RC-03 |
+| 3 | [O aluno faz um simulado e vê o resultado por domínio](#história-3-o-aluno-faz-um-simulado-e-vê-o-resultado-por-domínio) | Principal (issue #3) | RF-09, RF-10, RN-03 a RN-05, RC-03 |
 | 4 | [O aluno erra uma questão e a revisão é agendada](#história-4-o-aluno-erra-uma-questão-e-a-revisão-é-agendada) | Variação da 2 | RF-07, RF-08, RN-02 |
 | 5 | [O aluno tenta submeter de novo um simulado finalizado](#história-5-o-aluno-tenta-submeter-de-novo-um-simulado-finalizado) | Variação da 3 | RF-10, RN-06, RNF-06 |
 | 6 | [O aluno acompanha o progresso e a prontidão](#história-6-o-aluno-acompanha-o-progresso-e-a-prontidão) | Complementar | RF-11, RF-12, RF-20 |
@@ -82,13 +82,13 @@ flowchart LR
 | 1 | Aluno | informa | mensagem com nome, **nível** (`iniciante` ou `intermediario`) e **data da prova** | Tutor | RF-01, RF-15 |
 | 2 | Tutor | pede o cadastro | dados do aluno | Study API | tool `create_user` → `POST /users` (RF-01, RF-14) |
 | 3 | Study API | valida e registra | perfil do aluno (`User`) | (grava) | RF-01, RF-13: nível fora dos dois valores dá 422 |
-| 4 | Study API | devolve | perfil do aluno com `user_id` | Tutor | `POST /users` responde 201 (issue #19) |
+| 4 | Study API | devolve | perfil do aluno com `user_id` | Tutor | `POST /users` responde 201 (issue #19); o código, não o LLM, lê o `user_id` do resultado da tool e o devolve na resposta do `/chat` (D-01) |
 | 5 | Tutor | confirma | mensagem de confirmação (em pt-BR) | Aluno | RF-16, RNF-25 |
 | 6 | Tutor | memoriza | fato do aluno ("minha prova é dia 20") | Memória longa | RF-18 (nó `remember`, melhor esforço: RNF-08) |
 
 Papel do agente vs. Study API: o Tutor só **repassa** os dados; quem valida o nível e a data e quem guarda o perfil é a Study API. A data da prova também vai para a Memória longa como fato conversacional, o que cria duas cópias da informação (ver [D-15](duvidas-em-aberto.md#1-perguntas-em-aberto)).
 
-Pontos de atenção levantados por esta história: como o aluno obtém o `user_id` exigido pelo chat antes de estar cadastrado ([D-01](duvidas-em-aberto.md#1-perguntas-em-aberto)) e se a data da prova pode ser alterada depois ([D-02](duvidas-em-aberto.md#1-perguntas-em-aberto)).
+Pontos de atenção levantados por esta história, **decididos em 2026-11-23** por quem responde pelo projeto: o `POST /chat` aceita `user_id` ausente (modo cadastro) e o código devolve o id ([D-01](duvidas-em-aberto.md#1-perguntas-em-aberto)); nome e nível podem ser alterados, a data da prova passada é recusada e a data não é alterável depois do cadastro (premissa PD-17: [D-02](duvidas-em-aberto.md#1-perguntas-em-aberto) e [D-47](duvidas-em-aberto.md#1-perguntas-em-aberto)). Em aberto: recuperar um id perdido ([D-55](duvidas-em-aberto.md#1-perguntas-em-aberto)).
 
 ## História 2: o aluno responde uma questão e é corrigido
 
@@ -140,11 +140,11 @@ Papel do agente vs. Study API:
 - Ponto de controle da regra de ouro: entre os passos 4 e 11 o gabarito **não existe no lado do Tutor** (garantia estrutural do RNF-01, não apenas uma instrução do prompt).
 - Risco conhecido no passo 7: o Tutor traduz a resposta em texto livre do aluno ("a segunda", "letra C") para as chaves enviadas; essa tradução não é verificada pela API (RNF-02, [seção 9.3 de requisitos](../requisitos.md#93-encaminhamentos-para-outras-issues), issues #36 e #37).
 
-## História 3: o aluno faz um simulado e vê a nota por domínio
+## História 3: o aluno faz um simulado e vê o resultado por domínio
 
 **Objetivo do aluno:** medir a prontidão com um conjunto de questões proporcional ao exame real e saber onde está mais fraco.
 
-**Atores:** Aluno, Tutor, Study API. **Objetos de trabalho:** pedido de simulado, **simulado público** (questões sem gabarito), respostas do simulado, tentativas, estados de revisão, **resultado do simulado** (nota por domínio, percentual de acerto, **nota estimada** e aviso).
+**Atores:** Aluno, Tutor, Study API. **Objetos de trabalho:** pedido de simulado, **simulado público** (questões sem gabarito), respostas do simulado, tentativas, estados de revisão, **resultado do simulado** (resultado por domínio com faixa, percentual de acerto, **nota estimada** e aviso).
 
 ```mermaid
 flowchart LR
@@ -166,10 +166,10 @@ flowchart LR
     S -- "9. corrige tudo (regra determinística)" --> RES(["Respostas corrigidas"])
     S -- "10. grava e atualiza" --> TE
     S -- "10. grava e atualiza" --> ER
-    S -- "11. calcula a nota por domínio e a nota estimada" --> NOTA(["Resultado do simulado"])
+    S -- "11. calcula o percentual e a faixa por domínio e a nota estimada" --> NOTA(["Resultado do simulado"])
     S -- "12. finaliza" --> SIM
     S -- "13. devolve (resultado do simulado com aviso de estimativa)" --> T
-    T -- "14. apresenta a nota por domínio e reforça que é estimativa (mensagem)" --> A
+    T -- "14. apresenta o resultado por domínio e reforça que a nota é estimativa (mensagem)" --> A
 ```
 
 | Nº | Ator | Atividade | Objeto de trabalho | Para quem / sobre o quê | Referências |
@@ -180,18 +180,18 @@ flowchart LR
 | 4 | Study API | cria | simulado (`MockExam`), ainda sem `finished_at` | (grava) | RF-09; evento `SimuladoIniciado` |
 | 5 | Study API | entrega | **simulado público** (questões sem `correct_keys`, `explanation`, `why_wrong`) | Tutor | RF-09, RNF-01 |
 | 6 | Tutor | apresenta | questões do simulado, como vieram | Aluno | RF-16 |
-| 7 | Aluno | responde | alternativas marcadas para cada questão | Tutor | RF-15 |
-| 8 | Tutor | submete | respostas do simulado (`{question_id: selected}`) | Study API | tool `submit_mock_exam` → `POST /mock-exams/{id}/submit` (RF-10) |
+| 7 | Aluno | responde | alternativas marcadas para cada questão; pode voltar a uma questão, e o Tutor avisa "faltam N, quer voltar ou entregar assim?" | Tutor | RF-15; D-03 (as respostas parciais ficam no rascunho, no Redis: D-48) |
+| 8 | Tutor | submete | respostas do simulado (`{question_id: selected}`) | Study API | tool `submit_mock_exam` → `POST /users/{user_id}/mock-exams/{id}/submit` (RF-10; 404 se o simulado não é do aluno: D-10) |
 | 9 | Study API | corrige | respostas, uma a uma | respostas corrigidas | `grade` (RF-06, RN-04) |
 | 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico de estudo do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
-| 11 | Study API | calcula | percentual de acerto, nota por domínio e nota estimada (100 a 1000) | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| 11 | Study API | calcula | percentual de acerto, percentual e faixa por domínio e, no simulado inteiro, nota estimada (100 a 1000), só sobre as questões pontuadas; em branco conta como errada | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | 12 | Study API | finaliza | simulado (`finished_at` preenchido) | (grava) | RF-10; evento `SimuladoFinalizado` |
 | 13 | Study API | devolve | **resultado do simulado**, sempre com aviso de que a nota é estimativa | Tutor | RF-10, RC-03 |
-| 14 | Tutor | apresenta | mensagem com nota por domínio e aviso | Aluno | RF-16, RC-03; pode usar a memória longa para sugerir o que estudar |
+| 14 | Tutor | apresenta | mensagem com o resultado por domínio, a nota estimada e o aviso | Aluno | RF-16, RC-03; pode usar a memória longa para sugerir o que estudar |
 
 Papel do agente vs. Study API: o Tutor não compõe o simulado, não corrige e **não calcula nenhuma nota**; só apresenta o que a API devolveu. A distribuição proporcional (3), a correção (9) e a nota (11) são determinísticas e testáveis sem LLM.
 
-Pontos de atenção: simulado com cronômetro ou expiração ([D-07](duvidas-em-aberto.md#1-perguntas-em-aberto)); o que "nota por domínio" significa exatamente ([D-09](duvidas-em-aberto.md#1-perguntas-em-aberto)); como escolher as questões dentro de cada domínio ([D-11](duvidas-em-aberto.md#1-perguntas-em-aberto)); questões não respondidas contam como erradas ([Q-04](../requisitos.md#92-perguntas-em-aberto)).
+Pontos de atenção: **decididos em 2026-11-23**: o simulado completo tem prazo de 90 minutos contado pelo servidor e é enviado sozinho ao fim ([D-07](duvidas-em-aberto.md#1-perguntas-em-aberto)); o resultado traz percentual e faixa por domínio, sem nota de 100 a 1000 por domínio ([D-09](duvidas-em-aberto.md#1-perguntas-em-aberto)); questões em branco contam como erradas ([D-03](duvidas-em-aberto.md#1-perguntas-em-aberto)). Em aberto: como o envio automático e o rascunho funcionam e o que é "abandonado" ([D-48](duvidas-em-aberto.md#1-perguntas-em-aberto) a [D-50](duvidas-em-aberto.md#1-perguntas-em-aberto)); como escolher as questões dentro de cada domínio ([D-11](duvidas-em-aberto.md#1-perguntas-em-aberto)); o tamanho do simulado com banco menor ([Q-04](../requisitos.md#92-perguntas-em-aberto)).
 
 ## História 4: o aluno erra uma questão e a revisão é agendada
 
@@ -233,7 +233,7 @@ Quando a revisão vence (`due_at <= agora`), a questão passa a ser a **primeira
 
 ## História 5: o aluno tenta submeter de novo um simulado finalizado
 
-Variação da [história 3](#história-3-o-aluno-faz-um-simulado-e-vê-a-nota-por-domínio): o simulado já foi finalizado e as respostas são enviadas outra vez (por exemplo, o aluno repete o pedido por não ter visto a nota). Mostra a invariante "simulado finalizado não aceita nova submissão".
+Variação da [história 3](#história-3-o-aluno-faz-um-simulado-e-vê-o-resultado-por-domínio): o simulado já foi finalizado e as respostas são enviadas outra vez (por exemplo, o aluno repete o pedido por não ter visto a nota). Mostra a invariante "simulado finalizado não aceita nova submissão".
 
 **Atores:** Aluno, Tutor, Study API. **Objetos de trabalho:** respostas do simulado, simulado finalizado, erro de conflito.
 
@@ -314,7 +314,7 @@ Síntese do que as seis histórias mostram. A coluna "Quem decide" é o que a re
 | Corrigir (inclusive múltipla escolha) | Study API (`grade`) | RF-06, RN-04, RC-04 |
 | Agendar a revisão (Leitner) | Study API (`update_leitner`, `next_due`) | RF-08, RN-02 |
 | Compor o simulado pelos pesos | Study API (`mock_exam_composition`) | RF-09, RN-05 |
-| Calcular nota por domínio e nota estimada | Study API (`score_exam`) | RF-10, RN-03, RC-03 |
+| Calcular o resultado por domínio (percentual e faixa) e a nota estimada | Study API (`score_exam`) | RF-10, RN-03, RC-03 |
 | Apurar progresso e prontidão | Study API (`readiness`, `GET progress`) | RF-11, RF-12 |
 | Gravar o histórico de estudo (tentativas, simulados) | Study API | RF-07, RNF-06 |
 | Conversar em pt-BR, explicar depois da correção, relacionar com o serviço e citar a fonte | Tutor | RF-16, RNF-25 |

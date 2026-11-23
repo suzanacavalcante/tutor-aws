@@ -146,7 +146,7 @@ mcp-server/
 │   ├── infrastructure/
 │   │   └── study_api_client.py  # único módulo que usa httpx; erros viram dict (F2-01)
 │   └── api/
-│       └── server.py            # FastMCP e as 9 tools; saída = dict do client (F2-02)
+│       └── server.py            # FastMCP e as 10 tools; saída = dict do client (F2-02)
 └── tests/
 ```
 

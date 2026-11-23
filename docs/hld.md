@@ -58,7 +58,7 @@ flowchart TB
     subgraph compose["docker-compose (desenvolvimento)"]
         FE["frontend, porta 3000<br/>Next.js, TypeScript<br/>BC-04 Apresentação"]:::bc
         AG["agent-api, porta 8000<br/>FastAPI, LangGraph, Mem0<br/>BC-02 Conversa"]:::bc
-        MC["mcp-server, porta 8002<br/>FastMCP, 9 tools<br/>BC-03 Integração, ACL"]:::acl
+        MC["mcp-server, porta 8002<br/>FastMCP, 10 tools<br/>BC-03 Integração, ACL"]:::acl
         RD[("redis<br/>memória curta e estado da conversa")]:::dados
         LF["langfuse<br/>v2, self-hosted"]:::externo
 
@@ -87,7 +87,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 |---|---|---|---|
 | `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router, com as quatro pastas adaptadas (proposta; D-38) |
 | `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Clean/Hexagonal nas quatro pastas; portas `ShortMemory`, `LongMemory` (e `LLMProvider`, D-27) |
-| `mcp-server` | BC-03 Integração | Expõe as 9 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
+| `mcp-server` | BC-03 Integração | Expõe as 10 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
 | `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), aceito) |
 | `postgres` | Suporte | Banco da aplicação (Estudo), vetores do Mem0 (`pgvector`) e banco separado do Langfuse | `pgvector/pgvector:pg16` (RC-01) |
 | `redis` | Suporte | Memória curta por `thread_id` e a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) | Atrás da porta `ShortMemory` |
@@ -100,7 +100,7 @@ O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean 
 - **Os campos proibidos** (`correct_keys`, `explanation`, `why_wrong`) existem só na `study-api` e no `postgres`. Antes de o aluno responder, as saídas da `study-api` não os têm (`QuestionPublic`); depois, saem juntos no `AnswerResult` (FN-01, INV-10, INV-11).
 - **O LLM é não confiável**: pode errar, ser induzido por texto do aluno e "chutar" uma resposta. Por isso propõe, e código determinístico decide: a correção vem só da função pura `grade` na `study-api` (FN-03, INV-14). O texto do aluno, das tools e da memória longa é **dado, não instrução** (FN-09; para a memória longa, [system-design, seção 11.3](arquitetura/system-design.md#113-entrada-ligada-ao-threat-model-9), E3).
 - **Proposta, ainda não decidida** ([system-design, seção 11](arquitetura/system-design.md#11-guardrails)): guardas de ação na `agent-api` (a tool `submit_answer` só é exposta quando há questão entregue e sem resposta; um nó de guarda valida a chamada) e na `study-api` (só aceita resposta de questão servida a esse aluno, [D-26](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)); filtros de saída e entrada. Só a ausência de campos proibidos nos schemas e a sobrescrita do `user_id` já são requisito (RNF-01, RNF-05). Risco residual: o modelo pode afirmar em texto uma resposta que "conhece".
-- **Sem autenticação no MVP** (RC-07): o `user_id` vem do campo da tela e não prova quem é o aluno (FN-04, D-10).
+- **Sem autenticação no MVP** (RC-07): o `user_id` vem do campo da tela e não prova quem é o aluno (FN-04, D-10). Decidido em 2026-11-23: o `submit` do simulado leva o `user_id` na rota e a Study API responde 404 se o simulado não for do aluno, o que evita simulado alheio por erro ou pelo LLM, mas não impede quem digita o id de outro aluno; e o `POST /chat` aceita `user_id` ausente (modo cadastro), com o código devolvendo o id lido do resultado da tool (D-01).
 - **Ameaças:** o [threat model v1](seguranca/threat-model.md) (issue #9) detalha as fronteiras de confiança, as ameaças por STRIDE e OWASP e os riscos aceitos; as guardas seguem propostas lá também.
 
 ## 4. Fluxo principal
@@ -119,7 +119,7 @@ sequenceDiagram
     participant ST as study-api
     participant PG as postgres
     Aluno->>FE: quero uma questão de segurança
-    FE->>AG: HTTP/JSON POST /chat (user_id, message, thread_id)
+    FE->>AG: HTTP/JSON POST /chat (user_id opcional, message, thread_id)
     AG->>RD: Redis, lê o histórico da conversa
     AG->>LL: HTTP, prompt, histórico e tools
     LL-->>AG: chama a tool next_questions
@@ -161,12 +161,13 @@ Omitido por brevidade (ver system design): `recall` e `remember` da memória lon
 |---|---|---|---|
 | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` | `study-api` (BC-01) | `postgres`, banco da aplicação, em volume | **Não** (tentativas e simulados são insubstituíveis; as questões se recriam do seed) |
 | Histórico recente da conversa (memória curta) e a questão entregue e ainda não respondida | `agent-api` (BC-02) | `redis`, por `thread_id`, janela e TTL | Sim: a conversa recomeça |
+| Rascunho do simulado em andamento (D-03) | Em aberto (D-48) | `redis`, com TTL próprio a definir (o da memória curta não serve ao prazo de 90 min do simulado completo) | Em parte: perder o rascunho perde respostas ainda não enviadas, nunca tentativas gravadas |
 | Fatos do aluno (memória longa, Mem0) | `agent-api` (BC-02) | `pgvector` no `postgres`; se o banco e as credenciais são separados do Estudo: [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) | Sim: menos personalização |
 | Traces das conversas | `langfuse` (EX-02) | Banco separado do Langfuse, no compose | Sim: só perde diagnóstico |
 | `user_id` e `thread_id` | `frontend` (BC-04) | Estado de interface no navegador | Sim |
 | Valores do exame (`exam_spec`) e prompt do Tutor | `study-api` e `agent-api` | Código no Git | Não, mas versionados |
 
-Regra: o que o aluno **conquistou** está só no `postgres` da `study-api`; tudo o que a Conversa guarda é reconstruível ou descartável. Nenhum contexto lê o banco de outro (FN-06, PD-14; por convenção, enquanto a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) estiver aberta). Detalhes de dono, backup e retenção em [system-design, seção 7](arquitetura/system-design.md#7-dados-e-estado); o modelo lógico e físico é de F1-03 (#13) e do trabalho de dados.
+Regra: o que o aluno **conquistou** está só no `postgres` da `study-api`; tudo o que a Conversa guarda é reconstruível ou descartável, com a exceção do rascunho do simulado (D-03; D-48). Nenhum contexto lê o banco de outro (FN-06, PD-14; por convenção, enquanto a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) estiver aberta). Detalhes de dono, backup e retenção em [system-design, seção 7](arquitetura/system-design.md#7-dados-e-estado); o modelo lógico e físico é de F1-03 (#13) e do trabalho de dados.
 
 ## 6. Comportamento sob carga e falha
 
@@ -215,6 +216,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 | HR-07 | Dados pessoais (nome, nível, data da prova, mensagens, fatos) sem política de retenção | Em aberto | Q-11, D-31; ameaça AM-17 do [threat model](seguranca/threat-model.md#4-tabela-de-ameaças) |
 | HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | O Estudo é a fonte única da verdade | D-15 |
 | HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (RL-04, guardas) | Aprovação da Fase 0.5 pelo responsável (issue #10) | D-18, D-20 |
+| HR-10 | O rascunho do simulado vive no Redis e o simulado completo é enviado sozinho ao fim dos 90 minutos: dono do rascunho, TTL, queda do Redis ou do serviço e como o rascunho chega ao Estudo (que não lê o Redis) | Em aberto | D-48, D-49, D-50; ADR-0003 trata o Redis como perdível sem dano |
 
 ## 9. Decisões relacionadas (links para ADRs)
 

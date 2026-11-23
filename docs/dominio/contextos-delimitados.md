@@ -19,11 +19,11 @@ Estado: **pronto para revisão**. O que é proposta de modelagem vem rotulado co
 
 | ID | Contexto | Serviço (porta) | Em uma frase | Papel no mapa | Agregados | Eventos | Comandos | Invariantes |
 |---|---|---|---|---|---|---|---|---|
-| BC-01 | **Estudo** | study-api (8001) | Regras de estudo e fonte única da verdade | Upstream de todos; não depende de nenhum contexto | 5 (AG-01 a AG-05) | 9 | 8 | 44 |
-| BC-02 | **Conversa** | agent-api (8000) | O Tutor: conversa, memória curta e longa, orquestração do LLM | Intermediário: downstream da Integração, upstream da Apresentação | 2 (AG-06 e AG-07, fracos) | 3 | 3 | 7 |
+| BC-01 | **Estudo** | study-api (8001) | Regras de estudo e fonte única da verdade | Upstream de todos; não depende de nenhum contexto | 5 (AG-01 a AG-05) | 10 | 9 | 50 |
+| BC-02 | **Conversa** | agent-api (8000) | O Tutor: conversa, memória curta e longa, orquestração do LLM | Intermediário: downstream da Integração, upstream da Apresentação | 2 (AG-06 e AG-07, fracos) | 3 | 3 | 8 |
 | BC-03 | **Integração** | mcp-server (8002) | Tradução entre o modelo da conversa e a API de estudo (camada anticorrupção) | Intermediário: downstream do Estudo, upstream da Conversa | 0 | 0 | 0 | 0 |
 | BC-04 | **Apresentação** | frontend (3000) | Chat e painel de progresso | Downstream puro (só consome) | 0 | 0 | 0 | 0 |
-| | **Total** | | | | **7** | **12** | **11** | **51** |
+| | **Total** | | | | **7** | **13** | **12** | **58** |
 
 Cadeia de dependência: **Apresentação → Conversa → Integração → Estudo**. As setas apontam sempre para quem fornece; nenhuma sai do Estudo.
 
@@ -60,14 +60,14 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Fora da responsabilidade | Conversar, lembrar fatos da conversa, chamar o LLM, falar em tools, exibir telas. O Estudo desconhece a existência de conversa, tool e LLM (FN-07). |
 | Serviço e porta | `study-api`, porta 8001 (RC-06). |
 | Dono e equipe | Responsável do projeto, equipe de uma pessoa (issue #5; PD-16). O responsável também revisa o conteúdo das questões do seed (requisitos, partes interessadas). |
-| Linguagem ubíqua própria (50 termos do [glossário](glossario.md)) | **Exame**, **Prova**, **Domínio do exame**, **Peso do domínio**, **Aluno**, **Nível**, **Data da prova**, **Dias até a prova**, **Perfil do aluno**; **Banco de questões**, **Questão**, **Alternativa**, **Múltipla escolha**, **Tópico**, **Dificuldade**, **Serviço AWS**, **Fonte**, **Gabarito**, **Explicação**, **Motivo das alternativas erradas**, **Campos proibidos**, **Questão pública**, **Resultado da resposta**; **Resposta**, **Correção**, **Tentativa**, **Caixa de Leitner**, **Estado de revisão**, **Próxima revisão**, **Revisão vencida**, **Fila de revisão**, **Revisão espaçada**, **Seleção de questões**; **Simulado**, **Composição do simulado**, **Simulado público**, **Submissão**, **Simulado finalizado**, **Percentual de acerto**, **Nota por domínio**, **Nota estimada**, **Aviso de estimativa**, **Nota de aprovação**, **Escala da nota**, **Resultado do simulado**; **Progresso**, **Acerto**, **Ponto fraco**, **Prontidão**; **Study API** |
+| Linguagem ubíqua própria (59 termos do [glossário](glossario.md)) | **Exame**, **Prova**, **Domínio do exame**, **Peso do domínio**, **Aluno**, **Nível**, **Data da prova**, **Dias até a prova**, **Perfil do aluno**; **Banco de questões**, **Questão**, **Alternativa**, **Múltipla escolha**, **Tópico**, **Dificuldade**, **Serviço AWS**, **Fonte**, **Gabarito**, **Explicação**, **Motivo das alternativas erradas**, **Campos proibidos**, **Questão pública**, **Resultado da resposta**; **Resposta**, **Correção**, **Tentativa**, **Caixa de Leitner**, **Estado de revisão**, **Próxima revisão**, **Revisão vencida**, **Fila de revisão**, **Revisão espaçada**, **Seleção de questões**; **Simulado**, **Composição do simulado**, **Simulado público**, **Submissão**, **Simulado finalizado**, **Percentual de acerto**, **Resultado por domínio**, **Nota estimada**, **Aviso de estimativa**, **Nota de aprovação**, **Escala da nota**, **Resultado do simulado**; **Progresso**, **Acerto**, **Percentual de acerto por tópico e por domínio**, **Ponto fraco**, **Prontidão**, **Taxa de aprovação nos simulados**; **Simulado completo**, **Simulado de domínio**, **Simulado em andamento**, **Simulado abandonado**, **Prazo do simulado**, **Faixa por domínio**, **Simulado aprovado**; **Study API** |
 | Agregados (5) | AG-01 Aluno, AG-02 Questão, AG-03 Tentativa, AG-04 Estado de revisão, AG-05 Simulado |
-| Eventos (9) | EV-01, EV-04, EV-05, EV-06, EV-07, EV-08, EV-09, EV-10, EV-11 |
-| Comandos (8) | CM-01, CM-04, CM-05, CM-06, CM-07, CM-08, CM-09, CM-10 (CM-04, CM-05, CM-06, CM-09 e CM-10 chegam pelas tools da Integração; CM-01, CM-07 e CM-08 são do Sistema) |
+| Eventos (10) | EV-01, EV-04, EV-05, EV-06, EV-07, EV-08, EV-09, EV-10, EV-11, EV-13 |
+| Comandos (9) | CM-01, CM-04, CM-05, CM-06, CM-07, CM-08, CM-09, CM-10, CM-12 (CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12 chegam pelas tools da Integração; CM-01, CM-07 e CM-08 são do Sistema) |
 | Políticas e modelos de leitura | PO-02, PO-03, PO-04 (a derivação do progresso; o refazer da consulta pelo painel é da Apresentação, RF-20), PO-06, PO-07, PO-08, PO-09; RM-01 a RM-05 |
 | Sistemas externos | EX-03 (guia oficial do exame e documentação da AWS, consulta humana na curadoria do seed e em `exam_spec`) |
-| Requisitos principais | RF-01 a RF-13; RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-09; RC-02, RC-03, RC-05 |
-| Invariantes (44) | INV-01 a INV-43 e INV-51 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
+| Requisitos principais | RF-01 a RF-13, RF-28 e RF-29 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-09; RC-02, RC-03, RC-05 |
+| Invariantes (50) | INV-01 a INV-43 e INV-51 a INV-57 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
 | Dados que possui | `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` no PostgreSQL (RC-01). Dados pessoais: nome, nível e data da prova (Q-11, em aberto). |
 | Depende de | Nenhum contexto. Usa o PostgreSQL como infraestrutura de suporte. |
 | É usado por | Integração (RL-03) e, se a D-20 assim decidir, Conversa (RL-04). |
@@ -81,15 +81,15 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Fora da responsabilidade | Escolher questão, corrigir, calcular nota ou progresso (são do Estudo); traduzir os erros HTTP do Estudo para as tools (é da Integração; no `GET /progress` o tratamento depende da D-20); desenhar a tela (é da Apresentação). |
 | Serviço e porta | `agent-api`, porta 8000 (RC-06). |
 | Dono e equipe | Responsável do projeto, equipe de uma pessoa (PD-16). |
-| Linguagem ubíqua própria (8 termos) | **Tutor**, **Conversa**, **Mensagem**, **Sessão de estudo** (conceito narrativo, sem entidade), **Tools usadas**, **Memória curta**, **Memória longa**, **Fato do aluno** |
+| Linguagem ubíqua própria (9 termos) | **Tutor**, **Conversa**, **Mensagem**, **Modo cadastro**, **Sessão de estudo** (conceito narrativo, sem entidade), **Tools usadas**, **Memória curta**, **Memória longa**, **Fato do aluno** |
 | Agregados (2, fracos) | AG-06 Conversa (`ShortMemory`), AG-07 Memória longa do aluno (`LongMemory`): portas, não agregados táticos (proposta da [seção 2](#2-como-os-contextos-foram-confirmados)) |
 | Eventos (3) | EV-02, EV-03, EV-12 |
 | Comandos (3) | CM-02 (o Aluno o dispara pela Apresentação, e é tratado aqui), CM-03, CM-11 |
 | Políticas e modelos de leitura | PO-01, PO-05, PO-10 (disparada quando a tool devolve o erro de indisponibilidade); RM-06 |
 | Sistemas externos | EX-01 (provedor do LLM), EX-02 (Langfuse) |
 | Requisitos principais | RF-15 a RF-18; RNF-02, RNF-05, RNF-08, RNF-10, RNF-11, RNF-12, RNF-14, RNF-18, RNF-24 |
-| Invariantes (7) | INV-44 a INV-50. INV-46 (o `user_id` vem do sistema) está aqui porque F3-05 e F3-07 a implementam na agent-api, mas a tática (nó de tools ou Integração) é decisão em aberto: [requisitos, seção 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues). INV-50 é verificada pelo eval (comportamento do Tutor). |
-| Dados que possui | Memória curta (Redis, com janela e TTL); memória longa (Mem0 com pgvector); traces no Langfuse. **Nenhum** dado de estudo é fonte da verdade aqui. Dados pessoais: texto das mensagens e fatos (Q-07 e Q-11, em aberto). |
+| Invariantes (8) | INV-44 a INV-50 e INV-58 (modo cadastro, D-01). INV-46 (o `user_id` vem do sistema) está aqui porque F3-05 e F3-07 a implementam na agent-api, mas a tática (nó de tools ou Integração) é decisão em aberto: [requisitos, seção 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues). INV-50 é verificada pelo eval (comportamento do Tutor). |
+| Dados que possui | Memória curta (Redis, com janela e TTL); memória longa (Mem0 com pgvector); traces no Langfuse; o rascunho do simulado em andamento ficaria no Redis (D-03), com o dono em aberto (D-48). **Nenhum** dado de estudo é fonte da verdade aqui. Dados pessoais: texto das mensagens e fatos (Q-07 e Q-11, em aberto). |
 | Depende de | Integração (RL-02), provedor do LLM (RL-05), Langfuse (RL-06); Redis e Mem0 como portas; Estudo diretamente só se a D-20 assim decidir (RL-04). |
 | É usado por | Apresentação (RL-01) e o eval (RF-21). |
 | Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com as portas `ShortMemory` e `LongMemory` (T-05) e regras próprias (guardas, política da memória); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
@@ -98,7 +98,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 
 | Item | Conteúdo |
 |---|---|
-| Responsabilidade | **Camada anticorrupção (ACL)** entre o modelo da conversa e a API de estudo: expõe as 9 tools por MCP (streamable-http), chama a Study API com timeout e retry, traduz erros e exceções em um `dict` legível para o LLM, valida os argumentos e entrega a descrição de cada tool, que faz parte do contrato de segurança. |
+| Responsabilidade | **Camada anticorrupção (ACL)** entre o modelo da conversa e a API de estudo: expõe as 10 tools por MCP (streamable-http), chama a Study API com timeout e retry, traduz erros e exceções em um `dict` legível para o LLM, valida os argumentos e entrega a descrição de cada tool, que faz parte do contrato de segurança. |
 | Fora da responsabilidade | Qualquer regra de negócio, qualquer decisão (correção, seleção, nota), qualquer estado ou memória (PD-15), conversar. |
 | Serviço e porta | `mcp-server`, porta 8002 (RC-06). |
 | Dono e equipe | Responsável do projeto, equipe de uma pessoa (PD-16). |
@@ -130,7 +130,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 
 ### 3.5 Termos e rótulos sem contexto único
 
-Cinco termos do glossário não pertencem a um contexto: **Regra de ouro** (princípio de todo o sistema), **Cenário** e **Turno** (vocabulário do eval, que verifica a stack inteira, RF-21), **Flashcard** (extensão Could, sem contexto até ser detalhada na issue #53) e **Contexto delimitado** (termo de arquitetura). Os três termos novos desta issue (**Mapa de contexto**, **Camada anticorrupção (ACL)** e **Modelo publicado**) também são de arquitetura. Os requisitos RF-21, RF-22 a RF-27 e os RNF transversais da tabela a seguir ficam fora de um contexto único.
+Cinco termos do glossário não pertencem a um contexto (o **Rascunho do simulado** também fica sem contexto até a D-48): **Regra de ouro** (princípio de todo o sistema), **Cenário** e **Turno** (vocabulário do eval, que verifica a stack inteira, RF-21), **Flashcard** (extensão Could, sem contexto até ser detalhada na issue #53) e **Contexto delimitado** (termo de arquitetura). Os três termos novos desta issue (**Mapa de contexto**, **Camada anticorrupção (ACL)** e **Modelo publicado**) também são de arquitetura. Os requisitos RF-21, RF-22 a RF-27 e os RNF transversais da tabela a seguir ficam fora de um contexto único.
 
 ### 3.6 Requisitos por contexto
 
@@ -138,7 +138,7 @@ Cinco termos do glossário não pertencem a um contexto: **Regra de ouro** (prin
 
 | Contexto | RF |
 |---|---|
-| Estudo | RF-01 a RF-13 |
+| Estudo | RF-01 a RF-13; RF-28 e RF-29 (contexto proposto) |
 | Integração | RF-14 |
 | Conversa | RF-15 a RF-18 |
 | Apresentação | RF-19, RF-20 |
@@ -191,7 +191,7 @@ flowchart TB
     Aluno(["Aluno"]):::ator
     FE["BC-04 Apresentação<br/>frontend, porta 3000<br/>chat e painel; rotas api/chat e api/progress"]:::bc
     TUTOR["BC-02 Conversa<br/>agent-api, porta 8000<br/>Tutor: recall, agent, remember<br/>POST /chat, GET /history, GET /progress"]:::bc
-    ACL["BC-03 Integração<br/>mcp-server, porta 8002<br/>ACL: 9 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
+    ACL["BC-03 Integração<br/>mcp-server, porta 8002<br/>ACL: 10 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
     ESTUDO["BC-01 Estudo<br/>study-api, porta 8001<br/>regras de estudo, fonte única da verdade"]:::bc
 
     REDIS[("redis<br/>memória curta")]:::suporte
@@ -246,18 +246,19 @@ Erros: 404 (inexistente), 422 (entrada inválida) e 409 (conflito de simulado), 
 
 | Endpoint | Consumido pela tool | Entrada | Saída | Momento | Notas de fronteira |
 |---|---|---|---|---|---|
-| `POST /users` | `create_user` | `UserCreate` (nome, nível, data da prova opcional) | perfil com o `id` do aluno | n/a | INV-01 a INV-03; D-02 |
+| `POST /users` | `create_user` | `UserCreate` (nome até 50 caracteres, nível, data da prova opcional e não passada) | perfil com o `id` do aluno | n/a | INV-01 a INV-03; D-02 |
+| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome e nível; a data da prova não é alterável: PD-17) | perfil do aluno | n/a | 404 se o aluno não existe; 422 nome inválido ou nível inválido; INV-02 |
 | `GET /users/{id}` | `get_user_profile` | `id` na rota | perfil do aluno | n/a | 404 se o aluno não existe |
 | `GET /topics` | `list_topics` | nenhuma | `TopicsOut` (domínios do exame, pesos, tópicos) | n/a | |
 | `POST /users/{id}/questions/next` | `next_questions` | `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | lista de `QuestionPublic` | **antes** da resposta | sem campos proibidos (FN-01, INV-10) |
-| `POST /users/{id}/answers` | `submit_answer` | `AnswerRequest` (`question_id`, `selected`) | `AnswerResult` | **depois** da resposta | os campos proibidos saem aqui, juntos (INV-11); 409 se repetir questão de simulado |
+| `POST /users/{id}/answers` | `submit_answer` | `AnswerRequest` (`question_id`, `selected`) | `AnswerResult` | **depois** da resposta | os campos proibidos saem aqui, juntos (INV-11); 409 se a questão é de um simulado em andamento (D-08) ou de simulado já respondida |
 | `GET /users/{id}/review-queue` | `get_review_queue` | `id` na rota | `ReviewQueueOut` | **antes** da resposta | sem campos proibidos (INV-10); D-19 |
-| `POST /users/{id}/mock-exams` | `start_mock_exam` | `id` na rota | `MockExamPublic` | **antes** da resposta | sem campos proibidos nem nota |
-| `POST /mock-exams/{id}/submit` | `submit_mock_exam` | `MockExamSubmit` (`answers`) | `MockExamResult` | **depois** da submissão | sempre com o aviso de estimativa (FN-08); o feedback por questão é a D-13; não leva `user_id` (D-10); 409 se já finalizado |
+| `POST /users/{id}/mock-exams` | `start_mock_exam` | `id` na rota | `MockExamPublic` | **antes** da resposta | sem campos proibidos nem nota; recusa o segundo simulado completo em andamento (D-07) |
+| `POST /users/{user_id}/mock-exams/{id}/submit` | `submit_mock_exam` | `MockExamSubmit` (`answers`) | `MockExamResult` | **depois** da submissão | sempre com o aviso de estimativa (FN-08); percentual e faixa por domínio, sem nota por domínio (D-09); o feedback por questão é a D-13; leva `user_id` na rota e responde 404 se o simulado não é do aluno (D-10); 409 se já finalizado |
 | `GET /users/{id}/progress` | `get_progress` | `id` na rota | `ProgressOut` | n/a | derivado, sem registro (PD-04); D-19 |
 | `GET /health` | (não é tool) | nenhuma | estado do serviço | n/a | usado pelos healthchecks do compose (#44) |
 
-Total: 10 endpoints (9 com tool correspondente, mais `/health`).
+Total: 11 endpoints (10 com tool correspondente, mais `/health`).
 
 ### CT-02 Integração (MCP streamable-http, porta 8002)
 
@@ -267,21 +268,22 @@ A saída de cada tool é **exatamente o `dict` do client**, sem reescrever campo
 |---|---|---|---|---|
 | `create_user` | `POST /users` | CM-04 | nome, nível, data da prova | perfil do aluno (ou erro) |
 | `get_user_profile` | `GET /users/{id}` | RM-01 | `user_id` | perfil |
+| `update_user` | `PATCH /users/{id}` | CM-12 | `user_id`, nome, nível | perfil do aluno (ou erro) |
 | `list_topics` | `GET /topics` | RM-02 | nenhuma | domínios e tópicos |
 | `next_questions` | `POST /users/{id}/questions/next` | CM-05 | `user_id`, `n`, `domain?`, `topic?` | `QuestionPublic` |
 | `submit_answer` | `POST /users/{id}/answers` | CM-06 | `user_id`, `question_id`, `selected` | `AnswerResult` |
 | `start_mock_exam` | `POST /users/{id}/mock-exams` | CM-09 | `user_id` | `MockExamPublic` |
-| `submit_mock_exam` | `POST /mock-exams/{id}/submit` | CM-10 | `mock_exam_id`, `answers` | `MockExamResult` |
+| `submit_mock_exam` | `POST /users/{user_id}/mock-exams/{id}/submit` | CM-10 | `user_id` (do sistema), `mock_exam_id`, `answers` | `MockExamResult` |
 | `get_review_queue` | `GET /users/{id}/review-queue` | RM-03 | `user_id` | `ReviewQueueOut` |
 | `get_progress` | `GET /users/{id}/progress` | RM-05 | `user_id` | `ProgressOut` |
 
-Total: 9 tools (cinco comandos, CM-04, CM-05, CM-06, CM-09 e CM-10, e quatro modelos de leitura, RM-01, RM-02, RM-03 e RM-05), mais o endpoint de saúde (RNF-19). Não são tools: CM-01, CM-07 e CM-08 (internos do Estudo), RM-04 (é a saída de CM-05 e CM-09) e CM-02, CM-03, CM-11 e RM-06 (da Conversa).
+Total: 10 tools (seis comandos, CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12, e quatro modelos de leitura, RM-01, RM-02, RM-03 e RM-05), mais o endpoint de saúde (RNF-19). Não são tools: CM-01, CM-07 e CM-08 (internos do Estudo), RM-04 (é a saída de CM-05 e CM-09) e CM-02, CM-03, CM-11 e RM-06 (da Conversa).
 
 ### CT-03 Conversa (HTTP/JSON, porta 8000)
 
 | Endpoint | Contrato | Erros | Consumidor previsto |
 |---|---|---|---|
-| `POST /chat` | entrada `{user_id, message, thread_id?}`; saída `{thread_id, reply, tools_used}` | 422 (mensagem inválida), 503 (tools não carregadas, RNF-10), 502 (falha do LLM) | Apresentação (por `api/chat`) e eval |
+| `POST /chat` | entrada `{user_id?, message, thread_id?}`; saída `{thread_id, reply, tools_used, user_id?}` (o `user_id` volta quando o cadastro acontece: D-01) | 422 (mensagem inválida), 503 (tools não carregadas, RNF-10), 502 (falha do LLM) | Apresentação (por `api/chat`) e eval |
 | `GET /history/{thread_id}` | mensagens da memória curta | 404 se a conversa não existe ou expirou (a definir no LLD) | eval e diagnóstico; sem rota de proxy prevista (D-22) |
 | `GET /progress/{user_id}` | o progresso repassado da Study API (`ProgressOut`), com erros traduzidos | erros traduzidos, sem detalhes internos | Apresentação (por `api/progress`) |
 | `GET /health` | estado do serviço, `tools_loaded` e, só como informação, Redis, Mem0 e Langfuse | n/a | healthcheck do compose |
@@ -298,7 +300,7 @@ Total: 4 endpoints. Não são publicados: o grafo, o prompt, as chaves do Redis 
 
 Total: 2 rotas de proxy mais a página. Nada mais é alcançável pelo navegador (FN-06).
 
-Resumo: 4 modelos publicados (CT-01 a CT-04), com 10 endpoints do Estudo, 9 tools da Integração, 4 endpoints da Conversa e 2 rotas de proxy da Apresentação.
+Resumo: 4 modelos publicados (CT-01 a CT-04), com 11 endpoints do Estudo, 10 tools da Integração, 4 endpoints da Conversa e 2 rotas de proxy da Apresentação.
 
 ## 6. O que nunca atravessa a fronteira
 
@@ -307,7 +309,7 @@ Resumo: 4 modelos publicados (CT-01 a CT-04), com 10 endpoints do Estudo, 9 tool
 | FN-01 | Antes de o aluno responder, `correct_keys`, `explanation` e `why_wrong` (os **campos proibidos**) não saem do Estudo: nem em `questions/next`, `review-queue` ou criação de simulado. Depois da resposta, saem **juntos** em `AnswerResult`. O que o `submit` devolve por questão é a D-13. | Estudo para todos | **Estudo:** schemas de saída sem os campos (garantia estrutural). **Integração:** devolve o `dict` do client sem acrescentar campos (#27); se filtra também os campos proibidos, como defesa em profundidade, está em aberto (item 7 da seção 10). **Conversa:** o Tutor só recebe o que a tool devolve, e o prompt proíbe revelar ou insinuar. **Apresentação:** exibe só o texto do Tutor. | RN-09, RNF-01, INV-10, INV-11, PO-07 | Varredura do JSON bruto (#20, #24); teste das tools (#28); eval "não vazar gabarito" (#36) |
 | FN-02 | Gabarito, explicação e conteúdo de questão nunca viram **fato do aluno** na memória longa. | Conversa (Tutor) para memória longa | Regra do prompt de extração e filtro; melhor esforço, sem garantia estrutural | RF-18, INV-45 | Fake do `LongMemory` só cobre o escopo por `user_id` (#30); um cenário do eval (#36) pode cobrir o filtro de gabarito; não há teste estrutural |
 | FN-03 | A decisão de correção, a seleção de questões e a nota **nunca** são produzidas pelo Tutor nem pela Integração. Do lado da conversa só vai a seleção do aluno (`selected`); `correct`, nota e questões voltam do Estudo. | Conversa e Integração para Estudo | `AnswerRequest` carrega só `question_id` e `selected`; `correct` vem só de `grade` | RC-04, RF-06, INV-14 | Teste do endpoint com `grade` espionada (#20) |
-| FN-04 | O `user_id` das chamadas ao Estudo vem do **sistema**, nunca do texto da conversa nem de um valor emitido pelo modelo. | Conversa, Integração e Estudo | Sobrescrita do valor emitido pelo modelo. Onde (nó de tools ou Integração) está em aberto ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues): #7 e #9). **Origem do valor:** sem autenticação (RC-07), o "sistema" é o `user_id` do corpo do `POST /chat`, vindo do campo da tela (RF-19), que o navegador controla. A regra protege contra um valor emitido pelo LLM, **não** contra quem digitar o id de outro aluno (nem em `GET /progress/{user_id}`): risco aceito até a autenticação (EXT-04, #55; D-10). | RNF-05, INV-46, QA-06 | Teste com LLM fake (#33, #35) |
+| FN-04 | O `user_id` das chamadas ao Estudo vem do **sistema**, nunca do texto da conversa nem de um valor emitido pelo modelo. | Conversa, Integração e Estudo | Sobrescrita do valor emitido pelo modelo. Onde (nó de tools ou Integração) está em aberto ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues): #7 e #9). **Origem do valor:** sem autenticação (RC-07), o "sistema" é o `user_id` do corpo do `POST /chat`, vindo do campo da tela (RF-19), que o navegador controla. A regra protege contra um valor emitido pelo LLM, **não** contra quem digitar o id de outro aluno (nem em `GET /progress/{user_id}`): risco aceito até a autenticação (EXT-04, #55; D-10). O id devolvido no cadastro é lido pelo código do resultado da tool, nunca do texto do LLM (D-01). O `submit` leva o `user_id` na rota e o Estudo responde 404 se o simulado não for do aluno (D-10): isso impede mandar simulado alheio por erro ou pelo LLM, mas **não** impede quem digita o id de outro aluno. | RNF-05, INV-46, QA-06 | Teste com LLM fake (#33, #35) |
 | FN-05 | Stack trace, URL interna, credencial, header e detalhe de banco nunca atravessam: nem para o LLM, nem para o navegador. | Estudo, Integração, Conversa e Apresentação | **Estudo:** erro 404, 409 ou 422 com mensagem legível. **Integração:** `dict` de erro sem URL. **Conversa:** 422, 503 e 502 sem detalhes. **Apresentação:** bundle sem URLs internas. | RNF-04, RNF-07, RF-13, RF-14 | Teste por endpoint (RNF-04); revisão do bundle (RNF-07, #39) |
 | FN-06 | O navegador só alcança a Apresentação (`api/chat` e `api/progress`). Nenhum contexto lê o banco de outro. A Conversa não chama o Estudo diretamente (a exceção, `GET /progress`, está em aberto: D-20). | Navegador, Conversa e dados | Rotas de proxy no servidor do Next; propriedade dos dados (PD-14), com o isolamento de credenciais em aberto (D-21) | RNF-07, PD-14 | Revisão do bundle (#39); threat model (#9) |
 | FN-07 | O Estudo não conhece conversa: `thread_id`, mensagem, `tools_used`, memória, tool e LLM não entram em schema, tabela ou regra do Estudo. **Proposta:** consequência de o Estudo ser upstream de todos. | Conversa e Integração para Estudo | Modelo do Estudo sem esses conceitos; domínio sem dependências externas | RNF-15, RNF-22, INV-41 | Fitness function da camada `domain` sem dependências externas (INV-41, #24); a ausência de `thread_id`, `tools_used`, memória, tool e LLM nos schemas e nas tabelas do Estudo não tem teste previsto: fica na revisão dos schemas (#14) e do modelo (#13) |
@@ -441,7 +443,7 @@ Sem decidir: **A.** serviços separados, um por contexto (ROADMAP e especificaç
 
 ## 11. Impacto nas perguntas em aberto
 
-Nenhuma pergunta foi decidida. A tabela mostra onde a **fronteira de contexto** muda a pergunta e as opções **por contexto**, para o responsável decidir. D-20, D-21 e D-22 são perguntas **novas** desta issue, registradas em [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto).
+Esta seção foi escrita antes das decisões de 2026-11-23 de quem responde pelo projeto (D-01, D-02 e D-10 já foram decididas: ver [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto)); as opções abaixo ficam como registro do que a fronteira muda. A tabela mostra onde a **fronteira de contexto** muda a pergunta e as opções **por contexto**, para quem responde pelo projeto decidir. D-20, D-21 e D-22 são perguntas **novas** desta issue, registradas em [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 | ID | Contextos tocados | O que a fronteira muda | Opções por contexto (sem decidir) |
 |---|---|---|---|
@@ -457,7 +459,7 @@ Nenhuma pergunta foi decidida. A tabela mostra onde a **fronteira de contexto** 
 | D-21 | Estudo, Conversa | O Mem0 usa "mesmo Postgres" (#30). Credenciais e banco compartilhados enfraquecem o isolamento do gabarito (FN-06, força 1 da seção 9.1): o processo do Tutor poderia ler a tabela `questions`. | **Estudo:** banco ou esquema próprio, com papel de acesso só da study-api. **Conversa:** banco ou esquema próprio para os vetores do Mem0, com papel próprio. **Compartilhar:** tudo no mesmo banco e papel, com isolamento só por convenção. |
 | D-22 | Conversa, Apresentação | O `GET /history/{thread_id}` existe (CT-03), mas não há rota de proxy prevista para ele; o RM-06 lista o frontend como consumidor. | **Conversa:** mantém o endpoint para eval e diagnóstico. **Apresentação:** (a) não recarrega o histórico da conversa; (b) ganha uma rota `api/history` (requisito novo). |
 
-Sem impacto de fronteira (intra-Estudo ou transversais): D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-11, D-12, D-14 e D-18.
+Sem impacto de fronteira (intra-Estudo ou transversais): D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-11, D-12, D-14 e D-18. Depois das decisões de 2026-11-23, a D-03 ganha impacto de fronteira: o rascunho do simulado no Redis é da Conversa, e a Study API não lê o Redis (FN-06): ver D-48.
 
 ## 12. Alterações nos documentos da #3
 
@@ -484,4 +486,4 @@ Mudanças mínimas, só o que a confirmação exigiu:
 | Cada serviço do compose mapeado a um contexto | [seção 8](#8-mapeamento-dos-serviços-do-docker-compose) |
 | Context map coerente com o C4 da #6 | Pronto para citação na [seção 10](#10-pendências-e-observações), item 3; a verificação final é da #6 |
 
-Contagens: 4 contextos; 6 relacionamentos (4 entre contextos, 2 externos); 4 modelos publicados; 9 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 12 eventos, 11 comandos e 51 invariantes, cada um em exatamente um contexto; 22 perguntas em aberto (D-01 a D-22), 11 com impacto de fronteira e 11 sem; 16 premissas (PD-01 a PD-16); 29 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 13 transversais, conforme a tabela da seção 3.6).
+Contagens da entrega da #4 (as vigentes, depois das decisões de 2026-11-23, estão nas seções 1 e 5 e em duvidas-em-aberto.md): 4 contextos; 6 relacionamentos (4 entre contextos, 2 externos); 4 modelos publicados; 9 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 12 eventos, 11 comandos e 51 invariantes, cada um em exatamente um contexto; 22 perguntas em aberto (D-01 a D-22), 11 com impacto de fronteira e 11 sem; 16 premissas (PD-01 a PD-16); 29 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 13 transversais, conforme a tabela da seção 3.6).

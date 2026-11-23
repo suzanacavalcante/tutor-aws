@@ -34,7 +34,7 @@ Nomes iguais aos de [contextos-delimitados.md, seção 8](../dominio/contextos-d
 | `[S1]` a `[S3]` | Guardas de **saída** (seção 11.2). |
 | `[E1]` a `[E3]` | Guardas de **entrada** (seção 11.3). |
 
-**Questão pendente** (termo novo, a levar ao glossário se aprovado; não confundir com revisão vencida, para a qual "pendente" é sinônimo proibido): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11).
+**Questão pendente** (termo novo, a levar ao glossário se aprovado; não confundir com revisão vencida, para a qual "pendente" é sinônimo proibido): a questão que o Tutor entregou ao aluno e que ainda não foi respondida. Fica no **estado da sessão** (por `thread_id`, em `redis`, atrás da porta `ShortMemory`), gravada pelo **código** a partir do resultado de `next_questions`, nunca a partir do texto do LLM (proposta do tech lead, #33; ver seção 11). Uma questão entregue e não respondida pode ser entregue de novo no estudo avulso (D-03): a nova entrega substitui a pendente.
 
 ## 3. Fluxos críticos
 
@@ -53,7 +53,7 @@ sequenceDiagram
     participant ST as study-api
     participant LF as langfuse
     Aluno->>FE: mensagem
-    FE->>AG: POST /chat com user_id, message e thread_id
+    FE->>AG: POST /chat com user_id opcional, message e thread_id
     Note over AG: [E1] valida tamanho e formato, 422 se inválido
     AG->>RD: lê janela do histórico e questão pendente
     AG->>M0: recall de fatos do aluno (opcional)
@@ -78,7 +78,7 @@ sequenceDiagram
     FE-->>Aluno: reply como texto inerte (FN-09)
 ```
 
-Notas: a ordem `recall`, `agent`, `remember` é a do grafo ([estilo, 5.2](estilo-arquitetural.md#52-agent-api)); se o `remember` bloqueia a resposta é decisão em aberto de F3-05/F3-06 ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)) e pesa na seção 4. A guarda `[A2]` seria um nó entre `agent` e `tools` (proposta, D-27).
+Notas: a ordem `recall`, `agent`, `remember` é a do grafo ([estilo, 5.2](estilo-arquitetural.md#52-agent-api)); se o `remember` bloqueia a resposta é decisão em aberto de F3-05/F3-06 ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)) e pesa na seção 4. A guarda `[A2]` seria um nó entre `agent` e `tools` (proposta, D-27). **Modo cadastro (decisão D-01, 2026-11-23):** sem `user_id`, só `create_user` é exposta; o código lê o id do resultado da tool, guarda na sessão e o devolve na resposta, e depois do cadastro `create_user` sai da lista. É uma regra de exposição decidida, distinta das guardas propostas da seção 11.
 
 ### 3.2 Pedir questão
 
@@ -185,14 +185,14 @@ sequenceDiagram
     Note over MC,LL: [SEM CAMPOS PROIBIDOS]
     MC-->>AG: simulado público
     AG-->>Aluno: questões do simulado
-    Note over Aluno,AG: o aluno responde ao longo de vários turnos, sem nada gravado (PD-13)
+    Note over Aluno,AG: o aluno responde ao longo de vários turnos e pode voltar a uma questão, as respostas parciais ficam no rascunho no Redis (D-03, dono e TTL em aberto: D-48), e nenhuma tentativa é gravada antes do envio (PD-13)
     Aluno->>AG: respostas
     AG->>LL: mensagem e tools
     LL-->>AG: chama submit_mock_exam com mock_exam_id e answers
     Note over AG: [A2 estendida, proposta, D-27] respostas vêm de mensagens do aluno e mock_exam_id do estado
     AG->>MC: submit_mock_exam (sem retry, P-03)
-    MC->>ST: POST /mock-exams/id/submit
-    Note over ST: [A3] 409 se já finalizado (INV-27), 422 se questão fora do simulado (INV-28)
+    MC->>ST: POST /users/id/mock-exams/id/submit
+    Note over ST: [A3] 404 se o simulado não é do aluno (D-10), 409 se já finalizado (INV-27), 422 se questão fora do simulado (INV-28)
     ST->>PG: transação tudo ou nada: Attempts, ReviewStates e nota
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o que o resultado devolve por questão é a D-13
     ST-->>MC: MockExamResult com aviso de estimativa (FN-08)
@@ -200,7 +200,9 @@ sequenceDiagram
     AG-->>Aluno: nota estimada, sempre com o aviso
 ```
 
-A guarda de `submit_mock_exam` **não** está na proposta do tech lead (que cobre `submit_answer`); estendê-la é a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). Sem a extensão, o invariante `[A3]` (409, 422, tudo ou nada) limita o dano, mas não impede o LLM de submeter respostas que o aluno não deu.
+A guarda de `submit_mock_exam` **não** está na proposta do tech lead (que cobre `submit_answer`); estendê-la é a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). Sem a extensão, o invariante `[A3]` (404, 409, 422, tudo ou nada) limita o dano, mas não impede o LLM de submeter respostas que o aluno não deu.
+
+**O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como esse envio roda, o que se perde se o serviço ou o Redis cair e como o rascunho chega ao Estudo, que não lê o Redis, estão em aberto: D-48 e D-49); o resultado traz percentual e faixa por domínio e nota estimada só do simulado inteiro; o `user_id` vai na rota do `submit`. A guarda de escrita da `agent-api` também precisa decidir se cobre `update_user` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 
 ## 4. Orçamento de latência
 
@@ -223,7 +225,7 @@ Leituras: (1) o `remember` bloqueante só cabe se o turno tiver no máximo uma t
 | Fluxo sem LLM | Meta | Origem |
 |---|---|---|
 | `questions/next`, `answers`, `progress`, `review-queue` na `study-api` | p95 < 300 ms (10 requisições concorrentes por 30 s, seed de ~60 questões) | RNF-13, P-01 |
-| `POST /users/{id}/mock-exams` e `POST /mock-exams/{id}/submit` | p95 < 1 s (**premissa PS-03**: o RNF-13 não os cobre; o submit grava dezenas de tentativas em uma transação) | a validar na #21 |
+| `POST /users/{id}/mock-exams` e `POST /users/{user_id}/mock-exams/{id}/submit` | p95 < 1 s (**premissa PS-03**: o RNF-13 não os cobre; o submit grava dezenas de tentativas em uma transação) | a validar na #21 |
 
 O que dá visibilidade: latência por nó no trace do Langfuse (RNF-14, QA-10); o frontend mostra "digitando" durante a espera; o timeout total do `/chat` é o teto de 30 s, e o do LLM é configurável (RNF-12).
 
@@ -234,7 +236,7 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | Dependência | O que o aluno vê quando cai | Timeout, retry e circuit breaker | Obrigatória? | Requisito |
 |---|---|---|---|---|
 | **postgres** (banco da aplicação) | Conversa continua; qualquer tool que dependa da `study-api` responde com mensagem clara de indisponibilidade. `study-api` responde erro genérico sem detalhe (503, **premissa PS-04**). O Mem0 também perde o `pgvector` (linha abaixo). | Sem retry de escrita. Leituras seguem P-03. | Sim, para estudar | RNF-09, RNF-26 |
-| **redis** | **Decidido (DS-03, Q-03):** conversa e leitura seguem **sem histórico**; `submit_answer` **recusado** com mensagem clara (a guarda não valida a questão pendente). Consequência: `next_questions` entregaria uma questão que não poderia ser respondida, então o Tutor deve avisar (detalhe do LLD #29, D-27). | Timeout curto na porta `ShortMemory` (PS-05); falha vira log, nunca exceção solta. Sem retry (2 s a mais por turno não se justificam). | Sim, para responder questões; opcional para conversar | RNF-11, QA-07 |
+| **redis** | **Decidido (DS-03, Q-03):** conversa e leitura seguem **sem histórico**; `submit_answer` **recusado** com mensagem clara (a guarda não valida a questão pendente). Consequência: `next_questions` entregaria uma questão que não poderia ser respondida, então o Tutor deve avisar (detalhe do LLD #29, D-27). | Timeout curto na porta `ShortMemory` (PS-05); falha vira log, nunca exceção solta. Sem retry (2 s a mais por turno não se justificam). | Sim, para responder questões; opcional para conversar. Com o rascunho do simulado no Redis (D-03), a queda também faz perder as respostas ainda não enviadas, e o que acontece com o envio automático do completo é a D-49 | RNF-11, QA-07 |
 | **Mem0 e pgvector** | Chat segue sem memória longa (menos personalização); `remember` perdido. | Timeout de 1 s no recall (RNF-14). Sem retry. Após falha, **pular o recall por uma janela curta** (PS-06) para não pagar o timeout em todo turno. Inicialização preguiçosa, sem derrubar a subida. | **Opcional** | RNF-08 |
 | **langfuse** | Nada: só ficam sem trace. | Envio assíncrono, em segundo plano; falha vira log. Só ativo com chaves. | **Opcional** | RNF-08, RNF-18 |
 | **LLM** (`LLMProvider`, local) | Erro claro (502 ou mensagem ao aluno), sem detalhe interno; inclui o 503 do Ollama com a fila cheia (PS-08), tratado como provedor indisponível; nenhuma tool é chamada sem o LLM. | Timeout configurável, teto de 30 s (RNF-12). **Sem retry** do LLM no mesmo turno (um retry dobraria o teto) e **sem modelo de fallback** (seção 13). | Sim | RNF-12 |
@@ -254,9 +256,9 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | Registrar resposta (`answers`) | `Attempt` e `ReviewState` **atômicos**: ou os dois, ou nenhum | Transação única (INV-15); teste com falha injetada (P-11) | RNF-06, INV-15 |
 | Resposta registrada duas vezes (duplo envio, reenvio do aluno, LLM repetindo a chamada) | **No máximo uma resposta por questão servida**: a segunda é recusada com erro de domínio, sem gravar | `[A2]` item 4 na `agent-api` e `[A3]` na `study-api`. O código HTTP exato e a modelagem de "servida" são a D-26 (liga D-08). Sem retry no `mcp-server` (P-03). | RNF-06, #20 |
 | Atualização do Leitner em corrida (duas respostas concorrentes à mesma questão do mesmo aluno) | Existe **um** `ReviewState` por (aluno, questão) e a atualização não perde escrita | Unicidade (INV-22) mais bloqueio da linha ou `INSERT ... ON CONFLICT` na mesma transação (mecanismo é do LLD da #20, **premissa PS-07**); com a porta de "servida", a segunda é recusada antes. Respostas a questões **diferentes** não disputam o mesmo estado. | INV-22, P-11 |
-| Criar simulado | Não é idempotente: cada chamada cria um simulado. Quantos podem ficar em andamento é a D-07. | n/a | RF-09, D-07 |
+| Criar simulado | Não é idempotente: cada chamada cria um simulado. No máximo um simulado completo e vários de domínio em andamento por aluno (D-07, decidida). | n/a | RF-09, D-07 |
 | Submeter simulado duas vezes | **409 sem alterar nada** (número de `Attempt` igual) | Verificação de "finalizado" e atualização condicional na mesma transação, para que duas submissões **simultâneas** não passem ambas (**premissa PS-07**, testada por P-11) | RNF-06, INV-27, INV-29 |
-| Cadastro duplicado (`create_user`) | Sem garantia de idempotência: repetir cria outro aluno | Sem retry (P-03); a decisão sobre unicidade é D-02 | P-03, D-02 |
+| Cadastro duplicado (`create_user`) | Sem garantia de idempotência: repetir cria outro aluno | Sem retry (P-03); depois do cadastro `create_user` sai da lista (D-01), o que reduz a repetição, sem garantia de idempotência | P-03, D-02 |
 | Seed | Rodar duas vezes mantém a contagem; não apaga tentativas | Seed idempotente (RNF-06) | RNF-06 |
 
 **Consistência entre armazenamentos (sem transação distribuída):** a questão pendente (`redis`) e o registro (`postgres`) podem divergir (Redis perdeu o estado, ou a resposta gravou e o código falhou antes de limpar a pendente). A regra é **falhar fechado**: sem pendente, a escrita é recusada; pendente velha, a `study-api` recusa por `[A3]`. Nenhum caso grava resposta errada, no pior caso o aluno precisa pedir a questão de novo. A **verdade** sobre o estudo é sempre a `study-api`; a memória longa pode divergir dela (D-15) e o Estudo prevalece (BC-01, fonte única da verdade).
@@ -267,13 +269,14 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 |---|---|---|---|---|
 | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` | Estudo (`study-api`) | `postgres`, banco da aplicação, em volume (RNF-26) | **Não** (`Attempt` e `MockExam` são insubstituíveis; `Question` se recria do seed) | **Sim**: dump periódico (`pg_dump`, **premissa PS-09** para o MVP local). Retenção e exclusão: Q-11 |
 | Histórico recente da conversa (memória curta) | Conversa | `redis`, por `thread_id`, janela e TTL (24 h, P-04) | **Sim**: a conversa recomeça sem histórico | Não |
+| Rascunho do simulado em andamento (D-03) | Em aberto (D-48) | `redis`, com TTL próprio a definir (o de 24 h não serve ao prazo de 90 min do completo) | **Em parte**: perder o rascunho perde respostas ainda não enviadas, nunca tentativas gravadas | Não |
 | Questão pendente | Conversa | `redis`, por `thread_id` (**premissa PS-05**: no mesmo estado da sessão) | **Sim, sem dano**: perder significa recusar a escrita (falhar fechado) | Não |
 | Fatos do aluno (memória longa) | Conversa | `pgvector` no `postgres` (Mem0); isolamento do banco: D-21 | **Sim**: melhor esforço, menos personalização. Dados pessoais: Q-11 | Opcional; decidir com Q-07 e Q-11 |
 | Traces e métricas do Langfuse | Conversa (sistema externo EX-02) | Banco **separado** do Langfuse, no compose | **Sim**: só perde diagnóstico | Não |
 | `user_id` e `thread_id` do navegador | Apresentação | Estado de interface (PD-15) | Sim | Não |
 | Valores do exame, prompt do Tutor | Estudo (`exam_spec.py`) e Conversa (`prompts.py`) | Código no Git | Não, mas estão versionados | Git |
 
-Regra: o que o aluno **conquistou** (tentativas, simulados) está só no `postgres` da `study-api`; tudo o que a Conversa guarda é **reconstruível ou descartável**.
+Regra: o que o aluno **conquistou** (tentativas, simulados) está só no `postgres` da `study-api`; tudo o que a Conversa guarda é **reconstruível ou descartável**, com uma exceção a decidir: o rascunho do simulado em andamento, cuja perda custa respostas ainda não enviadas (D-48).
 
 ## 8. Capacidade e custo
 
@@ -332,7 +335,7 @@ Princípio (proposta do tech lead/arquitetura, a aceitar em ADR depois; notas na
 
 | ID | Guarda | Onde atua | Tipo | Cobre | Não cobre | Fonte |
 |---|---|---|---|---|---|---|
-| A1 | A ferramenta `submit_answer` só é exposta ao LLM quando há questão pendente; a questão pendente é gravada pelo código a partir do resultado de `next_questions`. | `agent-api` (montagem das tools e do estado) | Garantia (código) | O LLM não consegue sequer propor `submit_answer` sem questão pendente | Quais outras ferramentas de escrita (`create_user`, `start_mock_exam`, `submit_mock_exam`) entram na A1: D-27 | #33 |
+| A1 | A ferramenta `submit_answer` só é exposta ao LLM quando há questão pendente; a questão pendente é gravada pelo código a partir do resultado de `next_questions`. | `agent-api` (montagem das tools e do estado) | Garantia (código) | O LLM não consegue sequer propor `submit_answer` sem questão pendente | Quais outras ferramentas de escrita (`create_user`, `update_user`, `start_mock_exam`, `submit_mock_exam`) entram na A1: D-27 | #33 |
 | A2 | **Nó de guarda** entre `agent` e `tools`, para `submit_answer`: (1) `choice` aparece na **última mensagem do aluno** (parser pequeno: "B", "letra B", "alternativa B", "a segunda"); (2) `question_id` é o da questão pendente do estado, não do texto do LLM; (3) `user_id` vem da sessão; (4) não repetida. Reprovou: descarta a chamada e pede ao aluno que escolha. | `agent-api` (grafo) | **Garantia parcial** (código): o LLM não escolhe sozinho; erro de interpretação do parser passa | O caso do teste: escolha que o aluno não deu | Mapeamento errado de uma resposta livre válida ("a segunda" lida como C) passa se o parser aceitar; a palavra "a" (artigo) pode ser lida como alternativa A, então o parser deve aceitar só formas explícitas ("A", "letra A", "alternativa A") ou confirmar com o aluno na ambiguidade; cobertura por eval (#36, #37) | #33, RNF-02 |
 | A3 | **Invariante na Study API:** só aceita resposta de questão **servida a esse aluno e ainda aberta**, com erro de domínio claro, **idempotente** por questão servida (rede de segurança, independente do chamador). Testes: sem questão servida, repetida, de outro aluno. | `study-api` (`application`/`domain`) | Garantia (código) | Qualquer chamador, inclusive um bug da guarda | Depende de saber que a questão foi servida: **D-26** | #20, #13 |
 

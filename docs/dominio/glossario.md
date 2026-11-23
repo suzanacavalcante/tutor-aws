@@ -34,7 +34,7 @@ Como ler:
 | **Nível** (do aluno) | Autodeclaração de experiência: `iniciante` ou `intermediario`. Não é a dificuldade da questão nem a caixa de Leitner. O efeito dele no estudo é pergunta em aberto (Q-08). | `level` (`iniciante`, `intermediario`) | grau, experiência, "nível" para caixa ou dificuldade |
 | **Data da prova** | Data em que o aluno fará a prova; opcional. Base para os dias até a prova e para a prontidão. | `exam_date` | data do exame, deadline, prazo |
 | **Dias até a prova** | Quantos dias faltam até a data da prova; nulo sem data; prova passada é tratada à parte (RF-11). | `days_to_exam` (parâmetro de `readiness`) | contagem de dias (a *contagem regressiva* é como o painel mostra) |
-| **Perfil do aluno** | Os dados cadastrais do aluno (`id`, nome, data da prova, nível) devolvidos pela consulta de perfil. | `User`; tool `get_user_profile`; `GET /users/{id}` | conta, cadastro (o cadastro é o *ato*, ver `AlunoCadastrado`) |
+| **Perfil do aluno** | Os dados cadastrais do aluno (`id`, nome, data da prova, nível) devolvidos pela consulta de perfil. O nome (até 50 caracteres) e o nível podem ser alterados; a data da prova não (premissa PD-17, D-47). | `User`; tools `get_user_profile` e `update_user`; `GET /users/{id}`; `PATCH /users/{id}` | conta, cadastro (o cadastro é o *ato*, ver `AlunoCadastrado`) |
 
 ## 2. Questões
 
@@ -62,7 +62,7 @@ Como ler:
 | **Resposta** (do aluno) | As alternativas que o aluno marca ao responder uma questão. Sem qualificação, "resposta" é isto; para o texto do tutor use "mensagem do tutor" ([termos ambíguos](#8-termos-ambíguos)). | `selected` (lista de chaves; em `AnswerRequest`) | palpite, escolha, seleção solta, "reply" do tutor |
 | **Correção** | Ato de avaliar a resposta contra o gabarito, de forma exata e determinística, **fora do LLM** (RC-04). | `grade(question, selected)` | avaliação (reservado ao eval), julgamento, checagem pelo modelo |
 | **Tentativa** | Registro de uma resposta do aluno a uma questão, com o resultado da correção, o momento e, se vier de simulado, o simulado; **premissa (PD-05): só se acrescenta, nunca se altera**. É o histórico de estudo. | `Attempt` (`user_id`, `question_id`, `selected`, `correct`, `answered_at`, `mock_exam_id?`) | resposta (histórica), submissão (é do simulado), registro, histórico (sozinho) |
-| **Caixa de Leitner** | Faixa (de 1 ao teto, 5 por proposta da issue #16) em que uma questão está no sistema de revisão espaçada: acertar sobe uma caixa; errar volta à **caixa 1**. Cada caixa tem um intervalo até a próxima revisão. | `box` (check 1..5); `update_leitner` | nível, estágio, fase (do projeto), "bucket", pilha |
+| **Caixa de Leitner** | Faixa (de 1 ao teto, 5 por proposta da issue #16) em que uma questão está no sistema de revisão espaçada: acertar sobe uma caixa; errar volta à **caixa 1**; a primeira resposta a uma questão parte da caixa 1 (`CAIXA_INICIAL`, D-04). Cada caixa tem um intervalo até a próxima revisão. | `box` (check 1..5); `update_leitner` | nível, estágio, fase (do projeto), "bucket", pilha |
 | **Estado de revisão** | Situação de uma questão para um aluno no sistema de Leitner: a caixa e a próxima revisão. Único por (aluno, questão). | `ReviewState` (`user_id`, `question_id`, `box`, `due_at`) | agendamento, cartão, "card" |
 | **Próxima revisão** | Momento em que a questão deve voltar: agora mais o intervalo da caixa. O evento `RevisaoAgendada` registra o agendamento. | `due_at`; `next_due(box, now)` | prazo, data de vencimento (em prosa; `due_at` no código) |
 | **Revisão vencida** | Questão cuja próxima revisão já passou (`due_at <= agora`). É **estado derivado do tempo**, não um evento. Tem prioridade na seleção. | `due_at <= now` | revisão atrasada, pendente, "expirada" |
@@ -74,26 +74,36 @@ Como ler:
 
 | Termo | Definição | Código (EN) | Sinônimos proibidos |
 |---|---|---|---|
-| **Simulado** | Conjunto de questões proporcional aos pesos dos domínios do exame, respondido e corrigido de uma vez. Nunca chamado de "prova" (esta é o exame real). | `MockExam` (`id`, `user_id`, `question_ids`, `started_at`, `finished_at?`, `score_pct?`, `estimated_scaled_score?`); `mock_exam_id` | prova, teste, quiz, "exame simulado", "mock" na fala de domínio |
+| **Simulado** | Conjunto de questões respondido e corrigido de uma vez. É **completo** (proporcional aos pesos dos domínios do exame, 65 questões) ou **de domínio**. Nunca chamado de "prova" (esta é o exame real). | `MockExam` (`id`, `user_id`, `question_ids`, `started_at`, `finished_at?`, `score_pct?`, `estimated_scaled_score?`; propostas: tipo, estado e prazo); `mock_exam_id` | prova, teste, quiz, "exame simulado", "mock" na fala de domínio |
+| **Simulado completo** | Simulado de 65 questões (50 pontuadas e 15 não pontuadas, as não pontuadas sem identificação até a submissão), proporcional aos pesos do exame. Tem **prazo** de 90 minutos e só pode haver um em andamento por aluno (D-07). | `MockExam` do tipo completo (proposta) | prova, simulado oficial |
+| **Simulado de domínio** | Simulado sem prazo, que pode ter vários em andamento por aluno (D-07). O que ele é (tamanho, seleção, pontuação, se tem nota estimada) segue em aberto (D-51). | `MockExam` do tipo domínio (proposta) | mini simulado, quiz |
+| **Simulado em andamento** | Simulado criado e ainda não finalizado nem abandonado. Enquanto dura, suas questões ficam fora do estudo avulso: o endpoint avulso responde 409 e a seleção as exclui (D-08). | estado de `MockExam` (proposta) | simulado aberto, pendente |
+| **Simulado abandonado** | Simulado iniciado e nunca enviado. Quando um simulado de domínio vira abandonado e o que isso implica estão em aberto (D-50). | estado de `MockExam` (proposta) | cancelado (não existe cancelar) |
+| **Prazo do simulado** | Limite duro de 90 minutos do simulado completo, contado pelo servidor, nunca pelo LLM; ao estourar, o simulado é enviado sozinho com o que foi respondido (D-07, RF-29). | `deadline_at` (proposta); `started_at` | cronômetro (é como a interface o mostra), timeout (é termo técnico de rede) |
+| **Rascunho do simulado** | Respostas parciais de um simulado em andamento, guardadas no Redis antes do envio (D-03). Não é histórico de estudo: só a submissão grava tentativas. Dono, captura e TTL: D-48. | a definir (D-48) | respostas salvas, tentativa parcial |
 | **Composição do simulado** | Quantas questões de cada domínio do exame entram no simulado: método do maior resto, soma exata do total (RN-05). | `mock_exam_composition(total, weights)` | distribuição aleatória, "mix" |
 | **Simulado público** | Visão do simulado entregue ao aluno: questões públicas, sem gabarito. | `MockExamPublic` | simulado sem gabarito |
-| **Submissão** (do simulado) | Envio das respostas de um simulado para correção; acontece uma única vez por simulado. | `MockExamSubmit` (`answers`: `{question_id: selected}`); `POST /mock-exams/{id}/submit`; tool `submit_mock_exam` | entrega, envio, "finalização" (é o resultado, não o ato) |
+| **Submissão** (do simulado) | Envio das respostas de um simulado para correção; acontece uma única vez por simulado, por pedido do aluno ou, no simulado completo, automaticamente ao fim do prazo. Questões em branco contam como erradas (D-03). | `MockExamSubmit` (`answers`: `{question_id: selected}`); `POST /users/{user_id}/mock-exams/{id}/submit`; tool `submit_mock_exam` | entrega, envio, "finalização" (é o resultado, não o ato) |
 | **Simulado finalizado** | Simulado cuja submissão já foi corrigida (`finished_at` preenchido); é o estado que o evento `SimuladoFinalizado` registra. Não aceita nova submissão (409). | `finished_at` | encerrado, concluído, fechado |
 | **Percentual de acerto** | Acertos dividido pelo total, em %. | `score_pct` | porcentagem de acerto (em campos), taxa de acerto |
-| **Nota por domínio** | Resultado do simulado separado por domínio do exame. O formato exato é pergunta em aberto (D-09). | `domain_scores` (proposta; formato em aberto: D-09) | nota parcial, score por área |
+| **Resultado por domínio** | Percentual de acerto de cada domínio do exame no simulado, mais uma **faixa** por domínio (forte, atenção ou fraco), com aviso de baixa amostra. **Não** é uma nota de 100 a 1000: a nota estimada é só do simulado inteiro (D-09). | `domain_results` (proposta); faixas `forte`, `atencao`, `fraco` (propostas); cortes na PD-19 | nota por domínio (sugere a escala de 100 a 1000), nota parcial, score por área |
+| **Faixa por domínio** | Classificação do percentual de acerto de um domínio no simulado: forte, atenção ou fraco. Cortes propostos (PD-19), ajustáveis. Com poucas questões no domínio, leva o aviso de baixa amostra. | `band` (proposta) | nota, conceito |
 | **Nota estimada** | Estimativa (100 a 1000) obtida mapeando linearmente a proporção de acertos para a escala; **não é a nota oficial da AWS**, que usa escala própria (RC-03, RN-03). Sempre acompanhada do aviso de estimativa. | `estimated_scaled_score`; `score_exam(correct, total)` | nota oficial, nota real, pontuação da AWS, "score" solto, previsão de aprovação |
 | **Aviso de estimativa** | Texto obrigatório que acompanha toda nota de simulado dizendo que é estimativa (RC-03). | `estimate_notice` (proposta; campo de `MockExamResult`, confirmar em F1-04, #14) | disclaimer, nota de rodapé |
 | **Nota de aprovação** | Nota mínima do exame real (referência: 700 de 1000), usada como valor de referência, não como previsão. | `PASSING_SCALED_SCORE` | nota de corte, média |
 | **Escala da nota** | Intervalo da nota estimada (100 a 1000). | `SCALE_MIN`, `SCALE_MAX` | pontuação máxima, teto (a palavra *teto* é da caixa de Leitner) |
-| **Resultado do simulado** | O que a Study API devolve ao corrigir um simulado: percentual de acerto, nota por domínio, nota estimada e aviso. | `MockExamResult` | relatório, boletim |
+| **Resultado do simulado** | O que a Study API devolve ao corrigir um simulado: percentual de acerto, resultado por domínio, nota estimada (só do simulado inteiro) e aviso. | `MockExamResult` | relatório, boletim |
+| **Simulado aprovado** | Simulado finalizado cuja nota estimada é igual ou maior que a nota de aprovação (700). É um rótulo do simulado, **não** previsão de aprovação no exame real. Só se aplica ao simulado completo (premissa PD-20; simulado de domínio: D-51). | `estimated_scaled_score >= PASSING_SCALED_SCORE` (proposta) | previsão de aprovação, chance de aprovação |
+| **Taxa de aprovação nos simulados** | Simulados aprovados dividido por simulados finalizados, em % (D-05). Não é o percentual de acerto por tópico ou por domínio. As 15 questões não pontuadas não entram. | `mock_pass_rate` (proposta) | percentual geral, acerto geral (ambíguos: D-52) |
 
 ## 5. Progresso
 
 | Termo | Definição | Código (EN) | Sinônimos proibidos |
 |---|---|---|---|
-| **Progresso** | Visão derivada do histórico de estudo do aluno: percentual de acerto por domínio e tópico, total respondido, dias até a prova, pontos fracos, prontidão e revisões vencidas. Não é uma entidade persistida (PD-04). | `ProgressOut`; `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | desempenho, estatísticas, dashboard (é o *painel*), "evolução" |
-| **Acerto** | Resposta correta. Se o percentual de acerto considera a última tentativa por questão ou todas é pergunta em aberto (D-05; a issue #22 pede a definição). | `correct` (em `Attempt`) | sucesso, "ponto" (de nota) |
-| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de um limiar, com mínimo de amostras. Limiar e amostra: a definir (F1-12, #22; D-06). | `weak_spots` (proposta de nome; confirmar em F1-04, #14, e F1-12, #22; limiar e amostra: D-06) | lacuna, fraqueza, deficiência, "tópico ruim" |
+| **Progresso** | Visão derivada do histórico de estudo do aluno: percentual de acerto por domínio e tópico, total respondido, dias até a prova, pontos fracos, prontidão, revisões vencidas e taxa de aprovação nos simulados. Não é uma entidade persistida (PD-04). | `ProgressOut`; `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | desempenho, estatísticas, dashboard (é o *painel*), "evolução" |
+| **Acerto** | Resposta correta. O percentual de acerto por tópico e por domínio usa todas as tentativas do aluno (D-06); o do simulado é por simulado (D-05). | `correct` (em `Attempt`) | sucesso, "ponto" (de nota) |
+| **Percentual de acerto por tópico e por domínio** | Acertos sobre respostas, por tópico ou por domínio do exame, usando todas as tentativas (de estudo avulso e de simulado pontuadas; as 15 não pontuadas só no tópico, a confirmar na D-52). É outra métrica que a taxa de aprovação nos simulados. | campos de `ProgressOut` (nomes: #14, #22) | taxa de acerto, desempenho |
+| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de 70%, com mínimo de 5 respostas (tópico) ou 10 (domínio). Lista do pior ao melhor; o Tutor recebe no máximo 3; com poucos dados, "ainda sem dados suficientes" (D-06). Os valores são premissa (PD-18), ajustáveis. | `weak_spots` (proposta de nome; confirmar em F1-04, #14, e F1-12, #22) | lacuna, fraqueza, deficiência, "tópico ruim" |
 | **Prontidão** | Classificação do estado de preparo do aluno em `inicial`, `em_progresso` ou `quase_pronto`, por uma regra pura (acerto geral, cobertura mínima por domínio, dias até a prova). Não é previsão de aprovação. | `readiness(progress, days_to_exam)` | preparo, maturidade, chance de aprovação, probabilidade de passar |
 
 ## 6. Conversa, agente e memória
@@ -103,8 +113,9 @@ Como ler:
 | **Tutor** | O agente de IA (LLM) que conversa com o aluno em pt-BR. Conversa, apresenta, explica e sugere; **nunca** escolhe questão, corrige nem calcula nota (regra de ouro). | agent-api; grafo LangGraph de 3 nós (`recall`, `agent`, `remember`) | bot, chatbot, assistente, IA (sozinho), professor |
 | **Conversa** | Troca de mensagens entre aluno e tutor, identificada por `thread_id`. | `thread_id`; `POST /chat` | chat (é a *interface*), thread (na fala de domínio), diálogo |
 | **Mensagem** | Texto enviado pelo aluno ou pelo tutor numa conversa. A mensagem do aluno é validada (não vazia, tamanho máximo). A do tutor volta em `reply`. | `message` (aluno); `reply` (tutor) | prompt (é a instrução do sistema), input |
+| **Modo cadastro** | Estado do Tutor quando o `POST /chat` chega sem `user_id`: só `create_user` é exposta. O id devolvido pela tool é lido pelo **código** (nunca pelo texto do LLM), guardado na sessão e devolvido na resposta; depois do cadastro `create_user` sai da lista (D-01). | sem entidade; campo `user_id` da resposta do `/chat` | registro, onboarding |
 | **Sessão de estudo** | Conceito narrativo: uma sequência de interações do aluno numa conversa. **Não** é entidade da Study API (interpretação deste glossário: o ROADMAP pede "uma sessão de estudo" no storytelling, e nenhum requisito define a sessão como entidade); no Langfuse, `session_id = thread_id`. | sem entidade; `session_id` (Langfuse) | sessão (sem qualificar), "aula" |
-| **Tool** (ferramenta MCP) | Operação que o Tutor chama, exposta pelo mcp-server, para agir na Study API. Cada decisão do domínio passa por uma tool. | as 9 tools: `create_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress` | função, plugin, comando (é termo de Event Storming), ação |
+| **Tool** (ferramenta MCP) | Operação que o Tutor chama, exposta pelo mcp-server, para agir na Study API. Cada decisão do domínio passa por uma tool. | as 10 tools: `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress` | função, plugin, comando (é termo de Event Storming), ação |
 | **Tools usadas** | Lista das tools realmente executadas num turno (derivada das `ToolMessage`), devolvida ao frontend para exibir badges. | `tools_used` | tool calls (chamadas emitidas pelo modelo, que podem nem chegar a executar) |
 | **Memória curta** | Histórico recente da **conversa**, guardado por `thread_id`, limitado a uma janela de N mensagens e a um TTL. Vive no Redis. | `ShortMemory` (port); `thread_id`; `SHORT_MEMORY_WINDOW`; `SHORT_MEMORY_TTL`; `GET /history/{thread_id}` | contexto (sozinho), cache, histórico (sozinho: ver [termos ambíguos](#8-termos-ambíguos)) |
 | **Memória longa** | Conjunto de **fatos duráveis do aluno** que sobrevivem entre conversas; melhor esforço (RNF-08); escopo por `user_id`; nunca grava gabarito nem conteúdo de questão. | `LongMemory` (port); Mem0 + pgvector | memória (sozinha), RAG (é outra coisa: RF-22), perfil |
@@ -117,7 +128,7 @@ Como ler:
 | Termo | Definição | Código (EN) | Sinônimos proibidos |
 |---|---|---|---|
 | **Study API** | Serviço que detém as regras de estudo e é a **fonte única da verdade**: questões, correção, Leitner, simulados, progresso, histórico de estudo. Implementa o contexto **Estudo** (confirmado na #4: [contextos-delimitados.md](contextos-delimitados.md)). | study-api (porta 8001) | backend, serviço de estudo, API de questões |
-| **mcp-server** | Serviço que expõe as 9 tools ao Tutor e traduz entre o modelo da conversa e o da Study API (porta 8002). Implementa o contexto **Integração**, a camada anticorrupção (confirmado na #4). | mcp-server (FastMCP, streamable-http) | gateway, proxy |
+| **mcp-server** | Serviço que expõe as 10 tools ao Tutor e traduz entre o modelo da conversa e o da Study API (porta 8002). Implementa o contexto **Integração**, a camada anticorrupção (confirmado na #4). | mcp-server (FastMCP, streamable-http) | gateway, proxy |
 | **Regra de ouro** | O LLM nunca inventa questão, gabarito nem nota; só conversa e explica sobre o que a API devolveu. A tool que devolve questões nunca retorna o gabarito. | RC-04, RNF-01, RNF-02 | "guardrail" (é um recurso, não o princípio) |
 | **Contexto delimitado** | Fronteira explícita dentro da qual um modelo e uma linguagem têm um só significado. Os quatro do projeto, confirmados na #4: **Estudo** (study-api), **Conversa** (agent-api), **Integração** (mcp-server, camada anticorrupção) e **Apresentação** (frontend). Os três primeiros constam do ROADMAP; o quarto, da issue #4. Detalhados em [contextos-delimitados.md](contextos-delimitados.md). | study-api, agent-api, mcp-server, frontend; `BC-01` a `BC-04` | módulo, camada (quando for contexto); "contexto" para a janela de mensagens do LLM (é a **memória curta**) |
 | **Mapa de contexto** | Diagrama e tabela que mostram os contextos delimitados, quem depende de quem e o tipo de cada relacionamento (cliente-fornecedor, conformista, camada anticorrupção, serviço de host aberto, linguagem publicada). Documento vivo. | seção 4 de [contextos-delimitados.md](contextos-delimitados.md#4-context-map); `RL-01` a `RL-06` | diagrama de arquitetura (é o C4, issue #6) |
@@ -138,7 +149,7 @@ Termos que têm mais de um sentido no projeto. A regra de uso resolve a ambiguid
 | **Gabarito** | (1) estrito: `correct_keys`; (2) amplo, nos requisitos: o trio `correct_keys` + `explanation` + `why_wrong` (por exemplo, "anti-vazamento de gabarito" em RNF-01). | "Gabarito" é só o sentido 1. Para o trio, use **campos proibidos**. Quando um requisito diz "gabarito" no sentido amplo, leia como "campos proibidos". |
 | **Histórico** | (1) histórico de estudo: as tentativas do aluno; (2) histórico da conversa: a memória curta (`GET /history/{thread_id}`). | Sempre qualificar: "histórico de estudo" ou "histórico da conversa". |
 | **Nível** | (1) nível do aluno (`level`); (2) dificuldade da questão (`difficulty`); (3) caixa de Leitner (`box`). | "Nível" é só o sentido 1; use **dificuldade** e **caixa**. |
-| **Nota** | (1) percentual de acerto; (2) nota estimada (100 a 1000); (3) nota de aprovação (700). | Sempre o termo completo: percentual de acerto, nota estimada, nota de aprovação. "Nota" sozinha só em "nota por domínio" e "nota do simulado" (= nota estimada). |
+| **Nota** | (1) percentual de acerto; (2) nota estimada (100 a 1000); (3) nota de aprovação (700). | Sempre o termo completo: percentual de acerto, nota estimada, nota de aprovação. "Nota" sozinha só em "nota do simulado" (= nota estimada). "Nota por domínio" não existe: use resultado por domínio (D-09). |
 | **Sessão** | (1) sessão de estudo (conceito narrativo); (2) `session_id` do Langfuse (= `thread_id`). | Sentido 1 só com o qualificador "de estudo". O identificador técnico é `thread_id`. |
 | **Memória** | (1) memória curta (Redis, conversa); (2) memória longa (Mem0, fatos do aluno). | Nunca "memória" sozinha; ver também a [TM-01](contextos-delimitados.md#7-mesma-palavra-contextos-diferentes), que registra como o termo muda entre contextos. |
 | **Questão** | (1) a questão do banco (`Question`); (2) a "questão de simulado": a mesma `Question` tratada dentro de um `MockExam`. | É sempre a mesma entidade; "questão de simulado" é só um papel. Não criar um segundo termo. |
@@ -152,13 +163,14 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | Endpoint | Tool MCP | Schemas | Termos |
 |---|---|---|---|
 | `POST /users` | `create_user` | `UserCreate` | Aluno, Nível, Data da prova |
+| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome e nível) | Aluno, Nível, Perfil do aluno |
 | `GET /users/{id}` | `get_user_profile` | (perfil) | Perfil do aluno |
 | `GET /topics` | `list_topics` | `TopicsOut` | Domínio do exame, Peso do domínio, Tópico |
 | `POST /users/{id}/questions/next` | `next_questions` | `NextQuestionsRequest`, `QuestionPublic` | Seleção de questões, Questão pública |
 | `POST /users/{id}/answers` | `submit_answer` | `AnswerRequest`, `AnswerResult` | Resposta, Correção, Tentativa, Resultado da resposta |
 | `GET /users/{id}/review-queue` | `get_review_queue` | `ReviewQueueOut` | Fila de revisão, Revisão vencida |
 | `POST /users/{id}/mock-exams` | `start_mock_exam` | `MockExamPublic` | Simulado, Composição do simulado |
-| `POST /mock-exams/{id}/submit` | `submit_mock_exam` | `MockExamSubmit`, `MockExamResult` | Submissão, Resultado do simulado, Nota estimada |
+| `POST /users/{user_id}/mock-exams/{id}/submit` | `submit_mock_exam` | `MockExamSubmit`, `MockExamResult` | Submissão, Resultado do simulado, Nota estimada |
 | `GET /users/{id}/progress` | `get_progress` | `ProgressOut` | Progresso, Ponto fraco, Prontidão |
 | `GET /health` | (não é tool) | (saúde do serviço) | (técnico) |
 
@@ -166,7 +178,7 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 
 | Endpoint | Contrato | Termos |
 |---|---|---|
-| `POST /chat` | entrada `{user_id, message, thread_id?}`; saída `{thread_id, reply, tools_used}` | Aluno, Mensagem, Conversa, Tools usadas |
+| `POST /chat` | entrada `{user_id?, message, thread_id?}`; saída `{thread_id, reply, tools_used, user_id?}` (o `user_id` volta no cadastro: D-01) | Aluno, Mensagem, Conversa, Tools usadas |
 | `GET /history/{thread_id}` | histórico da conversa | Memória curta, Conversa |
 | `GET /progress/{user_id}` | progresso repassado da Study API | Progresso |
 | `GET /health` | inclui `tools_loaded` | (técnico) |
@@ -196,4 +208,5 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | `QUESTION_LANG`, `TUTOR_LANG` | Questão (idioma em inglês) e Tutor (conversa em pt-BR) |
 | `SHORT_MEMORY_WINDOW`, `SHORT_MEMORY_TTL` | Memória curta |
 | `AGENT_MAX_ITERATIONS`, `MAX_MESSAGE_CHARS` | Tutor, Mensagem |
+| `CAIXA_INICIAL` (constante, #16) | Caixa de Leitner |
 | `ANTHROPIC_MODEL`, `ANTHROPIC_API_KEY` | Tutor (modelo e chave do LLM; a chave nunca vai para o código: RNF-03) |
