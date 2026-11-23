@@ -2,7 +2,7 @@
 
 Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> **Estado em 2026-11-21: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+> **Estado em 2026-11-22: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
 
 ## A ideia central
 
@@ -31,11 +31,22 @@ flowchart LR
 
 **Estilo interno dos serviços Python:** Clean/Hexagonal na `study-api`, com estrutura mais enxuta nos demais ([estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) e [ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), ainda com status "proposto").
 
-**Direções em estudo, ainda sem decisão registrada em ADR:** executar o LLM localmente (Ollama) em vez de uma API paga, e tratar a AWS como cloud-alvo, com infraestrutura como código (Terraform) validada estaticamente e **não aplicada**, por causa do custo.
+**Direções em estudo, ainda sem decisão registrada em ADR:** executar o LLM localmente (Ollama) em vez de uma API paga (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa), e tratar a AWS como cloud-alvo, com infraestrutura como código (Terraform) validada estaticamente e **não aplicada**, por causa do custo.
+
+### Como o sistema se comporta
+
+O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele é uma **proposta, ainda aguardando a aprovação da responsável**, e deixa 4 dúvidas abertas (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)). Decisões da responsável (DS-01 a DS-03 no documento):
+
+- **Escala-alvo:** 1 a 3 alunos simultâneos (demonstração e portfólio). O gargalo é o LLM local, e o que mudaria para escalar 100 vezes é descrito, mas não projetado.
+- **Latência:** meta de p95 ≤ 10 s por resposta e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
+- **Redis fora do ar:** o chat segue para conversa e leitura, sem histórico, e o registro de resposta é recusado com mensagem clara.
+Proposta, ainda a aceitar em ADR:
+
+- **Guardrails:** o LLM propõe e o código decide. A chamada de registrar resposta só passa se a escolha veio do aluno naquele turno. Isso protege o registro e a correção, mas não impede o modelo de dizer em texto qual alternativa acha correta; esse risco fica documentado.
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #5 concluídas:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #5 e #63 concluídas:
 
 | Entregável | Onde |
 |---|---|
@@ -44,6 +55,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | DDD: Domain Storytelling, Event Storming, glossário (linguagem ubíqua), agregados e invariantes | [docs/dominio/](docs/dominio/README.md) |
 | DDD: contextos delimitados e Context Map | [contextos-delimitados.md](docs/dominio/contextos-delimitados.md) |
 | Comparação Hexagonal, Onion, Clean e Vertical Slice, com decisão por serviço | [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md) |
+| System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
@@ -52,7 +64,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 62 issues do p
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): HLD com C4, ADRs, RFC "LLM como componente não confiável", threat model, DAS, system design e cloud AWS |
+| 0.5 | Arquitetura e domínio (em andamento): HLD com C4, ADRs, RFC "LLM como componente não confiável", threat model, DAS e cloud AWS |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |
