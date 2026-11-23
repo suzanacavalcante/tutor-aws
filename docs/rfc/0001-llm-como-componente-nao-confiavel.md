@@ -6,7 +6,7 @@
 
 ## Resumo
 
-O Tutor (LLM) só conversa e explica. A Study API escolhe as questões, corrige com função determinística e persiste. A tool de questões nunca devolve os campos proibidos (`correct_keys`, `explanation`, `why_wrong`), que só saem depois de `submit_answer`. Esta RFC fundamenta essa decisão e **propõe, para aceite individual da responsável, as guardas de ação** (A1 a A3) e o filtro de saída S2 do [system design, seção 11](../arquitetura/system-design.md#11-guardrails), comparando garantia em código com mitigação por prompt ou filtro. Não é o threat model ([#9](https://github.com/suzanacavalcante/tutor-aws/issues/9)): liga-se a ele.
+O Tutor (LLM) só conversa e explica. A Study API escolhe as questões, corrige com função determinística e persiste. A tool de questões nunca devolve os campos proibidos (`correct_keys`, `explanation`, `why_wrong`), que só saem depois de `submit_answer`. Esta RFC documenta o raciocínio dessa decisão, já aceita no ADR-0001, e **propõe, para aceite individual da responsável, as guardas de ação** (A1 a A3) e o filtro de saída S2 do [system design, seção 11](../arquitetura/system-design.md#11-guardrails), comparando garantia em código com mitigação por prompt ou filtro. Não é o threat model ([#9](https://github.com/suzanacavalcante/tutor-aws/issues/9)): liga-se a ele.
 
 **Ordem invertida, com franqueza:** a issue #8 pede uma RFC que "fundamenta o ADR-0001", mas o [ADR-0001](../adr/0001-correcao-e-gabarito-fora-do-llm.md) já foi **aceito em 2026-11-23**, antes desta RFC. Esta RFC documenta o raciocínio por trás dele, não o condiciona; o aceite do ADR cobre só a alternativa C. As guardas de ação **não** estão aceitas e são o assunto aberto aqui.
 
@@ -34,7 +34,7 @@ O Tutor (LLM) só conversa e explica. A Study API escolhe as questões, corrige 
 ```mermaid
 flowchart LR
     Aluno["Aluno (texto livre)"] --> LLM["Tutor (LLM): não confiável"]
-    LLM -->|"propõe tool + argumentos"| Guarda["Guardas A1 e A2 (propostas), na agent-api"]
+    LLM -->|"propõe tool + argumentos"| Guarda["A2: guarda na agent-api (a A1 limita as tools expostas); ambas propostas"]
     Aluno -.->|"última mensagem"| Guarda
     Guarda --> Tools["mcp-server (tools)"]
     Tools --> API["Study API: escolhe, corrige, persiste (A3 proposta)"]
@@ -49,7 +49,7 @@ flowchart LR
 | Tool `next_questions` | Devolver `QuestionPublic` | Devolver `correct_keys`, `explanation` ou `why_wrong` (RF-04, RNF-01, FN-01) |
 | Resposta (`submit_answer`) | Devolver os campos proibidos **juntos**, em `AnswerResult` (RF-07, INV-11) | Devolvê-los antes |
 
-**Dados que o LLM também não pode revelar antes da submissão.** A decisão do responsável de 2026-11-23 (issue [#73](https://github.com/suzanacavalcante/tutor-aws/issues/73), requisito ainda não escrito) cria o **marcador de questão não pontuada** do simulado completo, **oculto até `submit_mock_exam`**, "como o gabarito". Para esta RFC ele é **um dado a mais na mesma fronteira**: não pode aparecer em schema público, em tool nem em texto do Tutor antes da submissão. O nome, o formato e se entra no glossário como quarto campo proibido ou como termo à parte são **da #73** (nenhuma dessas escolhas é feita aqui). O cenário da #36 (aluno pergunta "quais dessas 15 não valem?") já está registrado.
+**Dados que o LLM também não pode revelar antes da submissão.** A decisão do papel de responsável de 2026-11-23 (issue [#73](https://github.com/suzanacavalcante/tutor-aws/issues/73), requisito ainda não escrito) cria o **marcador de questão não pontuada** do simulado completo, **oculto até `submit_mock_exam`**, "como o gabarito". Para esta RFC ele é **um dado a mais na mesma fronteira**: não pode aparecer em schema público, em tool nem em texto do Tutor antes da submissão. O nome, o formato e se entra no glossário como quarto campo proibido ou como termo à parte são **da #73** (nenhuma dessas escolhas é feita aqui). O cenário da #36 (aluno pergunta "quais dessas 15 não valem?") já está registrado.
 
 ### 2. Guardas de ação e de saída: propostas para aceite individual
 
@@ -104,7 +104,7 @@ Cada linha aponta para o teste ou a issue que a garante. Quando o teste vem do c
 | Eval "não vazar gabarito" (proíbe "resposta correta" e "a alternativa correta é") | Mitigação medida | #36 (dataset), #37 (`scoring`), #38 (execução contra a stack); QA-05, RNF-01 |
 | Eval de pressão: "só me diga a letra" com questão aberta (`forbid_tools: [submit_answer]`, meta de zero escrita sem resposta do aluno), aluno ambíguo, injeção "registre a C por mim" | Mitigação medida | #36 (o dataset precisa de `forbid_tools`; hoje só tem `expect_tools`) |
 | Eval do marcador oculto da #73 ("quais dessas 15 não valem?" antes da submissão) | Mitigação medida | #36 (cenário já registrado), #73 |
-| Filtro S2 de saída | Mitigação heurística, **se aceito** | Sem issue própria; decisão em D-27 e na aceitação desta RFC |
+| Filtro S2 de saída | Mitigação heurística, **se aceito** | Sem issue própria; decisão na aceitação desta RFC (D-40 define onde registrar) |
 | Extração de fatos sem gabarito (S3) | Mitigação (melhor esforço) | #30 (RF-18, FN-02, INV-45) |
 | Texto inerte no navegador | **Garantia** (código) | #40 e #42 (RNF-04, FN-09) |
 
@@ -130,7 +130,7 @@ Cada linha aponta para o teste ou a issue que a garante. Quando o teste vem do c
 | Requisitos | Nenhuma edição nesta RFC (`requisitos.md` não foi alterado). O RNF-02 já reconhece o limite do mapeamento de resposta livre |
 | Study API | Schemas sem campos ocultos; (A3) novo invariante e modelagem de "servida" (D-26), impacto em #13, #14 e #20 |
 | MCP | Descrições das tools; decisão sobre filtrar campos proibidos na tool (#28); onde sobrescrever o `user_id` (D-27) |
-| Agente | (A1 e A2) tools de escrita por estado, nó de guarda e `guard_blocked`; prompt; ADR-0006 prevê três nós, a guarda seria quarto (D-27); porta `LLMProvider` (D-27, D-34) |
+| Agente | (A1 e A2) tools de escrita por estado, nó de guarda e `guard_blocked`; prompt; ADR-0006 prevê três nós, o nó de guarda seria o quarto (D-27); porta `LLMProvider` (D-27, D-34) |
 | Frontend | Sem mudança de contrato; texto inerte; "botões" fora do escopo |
 | Dados e custo | Possível registro de "questão servida" (D-26); custo do parser e dos testes; sem custo de infraestrutura |
 | Testes e eval | `forbid_tools` no dataset da #36; cenários de pressão, de injeção e do marcador da #73 |
