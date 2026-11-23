@@ -36,7 +36,7 @@ Adotamos **serviços separados, um por contexto**, com portas fixas (RC-06) e se
 
 - Fronteiras explícitas, contratos publicados (CT-01 a CT-04) e uma narrativa de arquitetura para entrevista.
 - Degradação por serviço, como descrita no [system design](../arquitetura/system-design.md#5-falhas-e-degradação).
-- O desenho passa a servir de base para uma evolução para a nuvem sem refatorar fronteiras (proposta em [ADR-0011](0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), nada implantado).
+- O desenho passa a servir de base para uma evolução para a nuvem sem refatorar fronteiras ([ADR-0011](0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), aceito: a AWS é material de estudo, nada implantado).
 
 ### Negativas
 

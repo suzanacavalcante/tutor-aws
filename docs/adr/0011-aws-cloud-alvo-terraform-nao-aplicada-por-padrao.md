@@ -71,7 +71,7 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 - Região `sa-east-1` custa ~44% a mais na infraestrutura que `us-east-1` e **não** mantém a inferência no Brasil (só há perfil global; [D-31](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)).
 - O Terraform não é coberto pelo exame; o estado local pode se perder e deixar recursos cobrando ([D-35](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)).
 - Um segundo adaptador de LLM a manter e a testar (eval nos dois provedores).
-- Se virar débito técnico (uso contínuo sem autenticação, Langfuse v2 sem correções de segurança, D-32), registrar em [../debito-tecnico.md](../debito-tecnico.md).
+- Se virar débito técnico (uso contínuo sem autenticação, Langfuse v2 sem correções de segurança, já registrado pelo ADR-0007 e pela D-32), registrar em [../debito-tecnico.md](../debito-tecnico.md).
 
 ### Riscos
 
@@ -84,4 +84,4 @@ Por quê: o projeto estuda AWS, então descrever e, quando valer a pena, demonst
 - **Requisitos:** [RNF-03, RNF-07, RNF-20, RNF-21, RNF-26, RC-01 e RC-07](../requisitos.md)
 - **RFC:** não se aplica
 - **LLD / componentes afetados:** todos os serviços do compose; [cloud-aws.md](../arquitetura/cloud-aws.md); [system-design.md](../arquitetura/system-design.md)
-- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` ganha a porta `LLMProvider`, D-27); [ADR-0007](0007-observabilidade-com-langfuse.md) (Langfuse e a versão v2, proposto) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (serviços separados, proposto)
+- **ADRs relacionados:** [ADR-0008](0008-estilo-interno-clean-hexagonal.md) (a `agent-api` teria a porta `LLMProvider`, proposta em D-27); [ADR-0007](0007-observabilidade-com-langfuse.md) (Langfuse v2 só para uso local; aceito) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md) (serviços separados, aceito)

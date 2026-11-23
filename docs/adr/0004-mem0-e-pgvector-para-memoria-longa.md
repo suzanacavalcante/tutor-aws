@@ -48,7 +48,7 @@ Adotamos o **Mem0 OSS com pgvector** (vetores no PostgreSQL) como adaptador da p
 - **Extração de fatos usa o LLM:** custo e latência a mais por turno quando o `remember` bloqueia a resposta (RNF-14, decisão de F3-05 e F3-06), e depende do provedor em revisão (D-25, D-34). Nem a qualidade da extração nem a latência real foram medidas.
 - **Embedder voltado ao inglês** com conversa em pt-BR: o recall de fatos em português pode ser pior (T-07, Q-05, **não resolvida**; pode virar débito técnico).
 - **Isolamento do banco:** o Mem0 usa "o mesmo Postgres" (issue #30); se compartilha banco e credenciais com o Estudo, o processo do Tutor poderia ler a tabela de questões (D-21, PD-14, HR-05).
-- **Dados pessoais** (fatos e mensagens) sem política de retenção ou exclusão (Q-07, Q-11); se o Bedrock (proposta do ADR-0011) for adotado, os fatos podem ser processados fora do Brasil (D-31).
+- **Dados pessoais** (fatos e mensagens) sem política de retenção ou exclusão (Q-07, Q-11); se o Bedrock (alvo do ADR-0011, aceito; adaptador em aberto, D-34) for adotado, os fatos podem ser processados fora do Brasil (D-31).
 - **Risco de duas verdades** (D-15) e de **injeção indireta**: um fato com texto do aluno reaparece no recall; só há mitigação por prompt (E3 do system design).
 - **O filtro "nunca gravar gabarito como fato" é melhor esforço** (regra de prompt e filtro, sem garantia estrutural, FN-02).
 - **Modelo do fastembed a baixar** na primeira execução ou na build: imagem maior ou atraso inicial (T-06); o download real e a extração real ficam sem teste automatizado (issue #30, RNF-28).
