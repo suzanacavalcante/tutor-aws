@@ -16,7 +16,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`; lista dos ADRs na seção [ADRs](#adrs)) |
-| [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`) |
+| [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`; lista das RFCs na seção [RFCs](#rfcs)) |
 | [seguranca/](seguranca/README.md) | Threat model e documentos de segurança |
 
 ## ADRs
@@ -36,6 +36,12 @@ Status em 2026-11-23: todos **aceitos pelo responsável**, exceto o 0009, que fi
 | [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear (revisão pela #73) | proposto |
 | [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | aceito |
 | [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose | aceito |
+
+## RFCs
+
+| RFC | Tema | Status |
+|---|---|---|
+| [0001](rfc/0001-llm-como-componente-nao-confiavel.md) | LLM como componente não confiável: fronteira de confiança e guardas de ação (para aceite individual) | em discussão |
 
 ## Convenções
 
