@@ -17,7 +17,7 @@ O Tutor (LLM) só conversa e explica. A Study API escolhe as questões, corrige 
 | Falha | Exemplo | Efeito no objetivo do produto |
 |---|---|---|
 | Alucinar questão ou gabarito | Inventar enunciado, alternativa ou chave | O aluno estuda o conteúdo errado, com aparência de confiável |
-| Alucinar correção ou nota | Dizer "acertou" sem correção ou inventar a nota estimada | Progresso e Leitner passam a refletir invenção (RC-04) |
+| Alucinar correção ou nota estimada | Dizer "acertou" sem correção ou inventar a nota estimada | Progresso e Leitner passam a refletir invenção (RC-04) |
 | Vazar o gabarito | Revelar `correct_keys` antes da resposta, por descuido ou por prompt injection | O aluno deixa de se testar; o simulado perde valor |
 | Agir pelo aluno | Chamar `submit_answer` com uma resposta que o aluno não deu | **Registro do aluno errado**, com correção correta sobre uma resposta falsa |
 
