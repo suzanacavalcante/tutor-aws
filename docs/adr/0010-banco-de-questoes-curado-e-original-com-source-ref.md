@@ -61,6 +61,6 @@ Adotamos um **banco de questões curado e original**, mantido em arquivo version
 ## Links
 
 - **Requisitos:** [RC-02, RC-04, RF-03, RF-07, RNF-02, RNF-06, RNF-22, RNF-25, RN-08, Q-01, Q-04](../requisitos.md)
-- **RFC:** a RFC da issue #8 (ainda não escrita; sem arquivo em `docs/rfc/`)
+- **RFC:** [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) (situação no [índice de RFCs](../README.md#rfcs))
 - **LLD / componentes afetados:** `study-api` (`seed/questions.json`, `infrastructure/seed.py`); issues #18 (F1-08) e #23 (F1-13); [glossário](../dominio/glossario.md#2-questões) (Banco de questões, Fonte)
 - **ADRs relacionados:** [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md), [ADR-0009](0009-nota-do-simulado-como-estimativa-linear.md); dúvidas [D-12 e D-37](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)
