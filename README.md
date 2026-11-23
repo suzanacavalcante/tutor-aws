@@ -46,7 +46,7 @@ Proposta, em discussão na [RFC-0001](docs/rfc/0001-llm-como-componente-nao-conf
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas, mais a #9 (threat model v1) (na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 segue em discussão):
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 segue em discussão:
 
 | Entregável | Onde |
 |---|---|
