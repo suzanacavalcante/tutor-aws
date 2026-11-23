@@ -46,7 +46,7 @@ Proposta, em discussão na [RFC-0001](docs/rfc/0001-llm-como-componente-nao-conf
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas e a #9 (threat model v1) com o PR aberto (na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 segue em discussão):
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas, mais a #9 (threat model v1) (na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 segue em discussão):
 
 | Entregável | Onde |
 |---|---|
@@ -60,7 +60,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
 | ADRs 0001 a 0011 (PR #72): **aceitos** o 0001 a 0008, o 0010 e o 0011; o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
 | RFC-0001, LLM como componente não confiável (PR #74; em discussão): fronteira de confiança e guardas de ação propostas | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
-| Threat model v1 (issue #9; PR aberto): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM 2025, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como propostas | [threat-model.md](docs/seguranca/threat-model.md) |
+| Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como propostas | [threat-model.md](docs/seguranca/threat-model.md) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
@@ -69,7 +69,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 63 issues do p
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) está escrita e **em discussão** (as guardas de ação A1 a A3 aguardam o aceite individual da responsável); o threat model v1 (#9) está escrito e em revisão; falta o DAS (#10); o ADR-0009 segue proposto (#73) |
+| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) está escrita e **em discussão** (as guardas de ação A1 a A3 aguardam o aceite individual de quem responde pelo projeto); o threat model v1 (#9) está escrito; falta o DAS (#10); o ADR-0009 segue proposto (#73) |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |

@@ -55,7 +55,7 @@ Regra deste documento: **nenhuma pergunta foi decidida aqui.** Toda pergunta em 
 | D-45 | Antes da autenticação (EXT-04), o MVP aceita ficar sem limite de taxa, ou um limitador mínimo (por IP, na `agent-api` ou no proxy do `frontend`) entra no escopo? Na AWS com Bedrock, o alerta de orçamento basta? | O LLM local atende 1 requisição por vez (PS-08) e um cliente satura os demais; no Bedrock vira custo (AM-25, AM-26; LLM10). | Quem responde pelo projeto | RNF-24, RNF-12, EXT-04; #34, #55, #64; AM-25, AM-26 |
 | D-46 | Há forma de **listar e apagar** os fatos da memória longa de um aluno (fato contaminado por instrução, dado pessoal, pedido de exclusão)? A busca por `user_id` basta, ou o Mem0 precisa de rotina própria? A capacidade do Mem0 de listar e apagar **não foi verificada**. | A injeção de prompt indireta pela memória longa persiste entre conversas (AM-08) e a exclusão de dados pessoais depende disso (Q-11). | Tech lead (#30) | RF-18, Q-11; #30, #33; AM-08 |
 
-46 perguntas registradas (D-01 a D-46); a D-32 está **decidida** pelo responsável (2026-11-23) e as demais seguem em aberto. A D-17 foi atendida pela issue #4 e permanece na lista até a validação do responsável; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 a D-39, pela issue #7 (a D-32 também foi ampliada e fechada, e a D-24 reescrita); D-40 e D-41, pela issue #8; D-42 a D-46, pela issue #9. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
+46 perguntas registradas (D-01 a D-46); a D-32 está **decidida** por quem responde pelo projeto (2026-11-23) e as demais seguem em aberto. A D-17 foi atendida pela issue #4 e permanece na lista até a validação de quem responde pelo projeto; D-20 a D-22 foram acrescentadas pela issue #4; D-23 e D-24, pela issue #5; D-25 a D-28, pela issue #63; D-29 a D-35, pela issue #64; D-36 a D-39, pela issue #7 (a D-32 também foi ampliada e fechada, e a D-24 reescrita); D-40 e D-41, pela issue #8; D-42 a D-46, pela issue #9. O impacto das fronteiras de contexto em cada pergunta está em [contextos-delimitados.md, seção 11](contextos-delimitados.md#11-impacto-nas-perguntas-em-aberto).
 
 ### Perguntas já registradas em `requisitos.md` que tocam o domínio
 
@@ -124,11 +124,11 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #25 (F1-15, fechamento) | D-16 |
 | #26 (F2-01, cliente HTTP do mcp-server) | D-24, D-38 |
 | #27 (F2-02, tools) | D-13 |
-| #29 (F3-01, memória curta) | D-27 |
+| #29 (F3-01, memória curta) | D-27, D-44 |
 | #30 (F3-02, memória longa) | D-21, D-46 |
 | #31 (F3-03, Langfuse) | D-32 (decidida; sem mudança com a alternativa A) |
-| #33 (F3-05, grafo) | D-01, D-14, D-15, D-25, D-27, D-28, D-38, D-40 |
-| #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28, D-44 |
+| #33 (F3-05, grafo) | D-01, D-14, D-15, D-25, D-27, D-28, D-38, D-40, D-46 |
+| #34 (F3-06, endpoints HTTP) | D-01, D-15, D-19, D-20, D-22, D-25, D-28, D-44, D-45 |
 | #35 (F3-07, testes de resiliência) | D-32 (decidida; sem mudança com a alternativa A) |
 | #36 (F4-01, dataset do eval) e #37 (F4-02) | D-41 |
 | #38 (F4-03, scores no Langfuse) | D-32 (decidida; sem mudança com a alternativa A), D-41, D-42 |
@@ -137,8 +137,9 @@ Decisões de modelagem **não** previstas literalmente na especificação, nos r
 | #41 (F5-03, painel) | D-09, D-19 |
 | #43 (F6-01, init do Postgres) e #44 (F6-02, compose) | D-21, D-32 (decidida; sem mudança com a alternativa A), D-42 (só #44) |
 | #45 (F6-03, `.env.example`) | D-32 (decidida; sem mudança com a alternativa A) |
-| #46 (F6-04, auditoria de dependências) | D-32 (impacto inferido: a issue só cita `pip-audit`) |
+| #46 (F6-04, auditoria de dependências) | D-32 (impacto inferido: a issue só cita `pip-audit`), D-43 |
+| #48 (F7-01, README) | D-43 |
 | #55 (EXT-04, autenticação) | D-10, D-45 |
 | #63 (system design) | D-25, D-26, D-27, D-28 (Q-03 decidida) |
-| #64 (cloud AWS) | D-29 a D-35 |
-| #65 a #67 (Terraform, análise estática, C4 de implantação) | D-29, D-33, D-35 |
+| #64 (cloud AWS) | D-29 a D-35, D-45 |
+| #65, #66 e #67 (Terraform, análise estática, C4 de implantação) | D-29, D-33, D-35; D-42 (#65 e #66) |
