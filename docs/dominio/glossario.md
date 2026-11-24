@@ -44,8 +44,8 @@ Como ler:
 | **Questão** | Unidade de estudo do banco: enunciado em inglês, alternativas, gabarito, explicação, motivo de cada alternativa errada e fonte. | `Question`; `question_id` | pergunta, exercício, item, "prova" |
 | **Alternativa** | Cada opção de resposta de uma questão, identificada por uma chave. | `options` (por chave) | resposta (a *resposta* é o que o aluno envia), escolha, "opção" na fala de domínio |
 | **Múltipla escolha** | Questão com mais de uma alternativa correta; acerta só quem marca o conjunto exato, sem nota parcial (RN-04). | `multi_select` | "múltipla seleção" em prosa; "multi" abreviado |
-| **Tópico** | Subtema de um domínio do exame (por exemplo IAM, S3, Support plans). Pertence a um domínio. | `topic`; `GET /topics`; tool `list_topics` | assunto, tema, categoria, subdomínio |
-| **Dificuldade** | Grau de dificuldade da questão. Valores válidos a definir. | `difficulty` (valores: a definir em F1-08, #18 e F1-13, #23: D-12) | nível (já é do aluno), complexidade |
+| **Tópico** | Subtema de um domínio do exame, de uma **lista fechada** no `exam_spec`, que parte dos task statements do guia oficial (D-12; o guia tem 19, conferido em 2026-11-23; a lista final é da #11). Pertence a um domínio. Tópico inválido é 422; tópico válido sem questões é lista vazia. | `topic`; `GET /topics`; tool `list_topics` | assunto, tema, categoria, subdomínio |
+| **Dificuldade** | Grau de dificuldade da questão: `easy`, `medium` ou `hard` (lista fechada, identificadores em inglês; a tela mostra em português), decisão D-12. | `difficulty` (`easy`, `medium`, `hard`) | nível (já é do aluno), complexidade |
 | **Serviço AWS** (da questão) | Serviço da AWS tratado pela questão. Informação de apoio, não filtro. | `services` | produto, ferramenta, componente |
 | **Fonte** | Referência na documentação oficial da AWS que sustenta a questão e a explicação. | `source_ref` | link, referência bibliográfica, "docs" |
 | **Gabarito** | O conjunto de alternativas corretas de uma questão. **Estritamente** `correct_keys`. Nunca sai da Study API antes de o aluno responder. Ver [termos ambíguos](#8-termos-ambíguos) para o uso amplo nos requisitos. | `correct_keys` | resposta certa, "resposta correta" e "a alternativa correta é" (frases vetadas ao tutor antes da resposta, RF-16 e eval), chave, solução |
@@ -66,7 +66,7 @@ Como ler:
 | **Estado de revisão** | Situação de uma questão para um aluno no sistema de Leitner: a caixa e a próxima revisão. Único por (aluno, questão). | `ReviewState` (`user_id`, `question_id`, `box`, `due_at`) | agendamento, cartão, "card" |
 | **Próxima revisão** | Momento em que a questão deve voltar: agora mais o intervalo da caixa. O evento `RevisaoAgendada` registra o agendamento. | `due_at`; `next_due(box, now)` | prazo, data de vencimento (em prosa; `due_at` no código) |
 | **Revisão vencida** | Questão cuja próxima revisão já passou (`due_at <= agora`). É **estado derivado do tempo**, não um evento. Tem prioridade na seleção. | `due_at <= now` | revisão atrasada, pendente, "expirada" |
-| **Fila de revisão** | Lista das questões com revisão vencida do aluno, sem gabarito. | `ReviewQueueOut`; `GET /users/{id}/review-queue`; tool `get_review_queue` | lista de pendências, backlog |
+| **Fila de revisão** | Lista das questões com revisão vencida do aluno, sem gabarito. O progresso traz a contagem e uma prévia de até 5 itens (id, domínio, tópico e `due_at`, sem texto de questão: D-19). | `ReviewQueueOut`; `GET /users/{id}/review-queue`; tool `get_review_queue` | lista de pendências, backlog |
 | **Revisão espaçada** | Técnica de rever a questão em intervalos crescentes; no projeto é implementada pelas caixas de Leitner (RF-08). | `ReviewState`; `update_leitner`; `next_due` | repetição espaçada, flashcard (é a extensão RF-23) |
 | **Seleção de questões** | Escolha das próximas questões: revisões vencidas primeiro, depois domínio de menor acerto, nunca a recém-respondida, respeitando filtros (RN-07). | `pick_next_questions`; `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | sorteio solto (a `seed` injetada torna a seleção determinística: mesma entrada e mesma `seed`, mesma saída; RF-05), recomendação |
 
@@ -81,7 +81,7 @@ Como ler:
 | **Simulado abandonado** | Simulado iniciado e nunca enviado. Quando um simulado de domínio vira abandonado e o que isso implica estão em aberto (D-50). | estado de `MockExam` (proposta) | cancelado (não existe cancelar) |
 | **Prazo do simulado** | Limite duro de 90 minutos do simulado completo, contado pelo servidor, nunca pelo LLM; ao estourar, o simulado é enviado sozinho com o que foi respondido (D-07, RF-29). | `deadline_at` (proposta); `started_at` | cronômetro (é como a interface o mostra), timeout (é termo técnico de rede) |
 | **Rascunho do simulado** | Respostas parciais de um simulado em andamento, guardadas no Redis antes do envio (D-03). Não é histórico de estudo: só a submissão grava tentativas. Dono, captura e TTL: D-48. | a definir (D-48) | respostas salvas, tentativa parcial |
-| **Composição do simulado** | Quantas questões de cada domínio do exame entram no simulado: método do maior resto, soma exata do total (RN-05). | `mock_exam_composition(total, weights)` | distribuição aleatória, "mix" |
+| **Composição do simulado** | Quantas questões de cada domínio do exame entram no simulado: método do maior resto, soma exata do total (RN-05). Quais questões entram em cada domínio é outra função, a seleção do simulado: sorteio com `seed`, preferindo as menos vistas (D-11). | `mock_exam_composition(total, weights)` | distribuição aleatória, "mix" |
 | **Simulado público** | Visão do simulado entregue ao aluno: questões públicas, sem gabarito. | `MockExamPublic` | simulado sem gabarito |
 | **Submissão** (do simulado) | Envio das respostas de um simulado para correção; acontece uma única vez por simulado, por pedido do aluno ou, no simulado completo, automaticamente ao fim do prazo. Questões em branco contam como erradas (D-03). | `MockExamSubmit` (`answers`: `{question_id: selected}`); `POST /users/{user_id}/mock-exams/{id}/submit`; tool `submit_mock_exam` | entrega, envio, "finalização" (é o resultado, não o ato) |
 | **Simulado finalizado** | Simulado cuja submissão já foi corrigida (`finished_at` preenchido); é o estado que o evento `SimuladoFinalizado` registra. Não aceita nova submissão (409). | `finished_at` | encerrado, concluído, fechado |
@@ -92,9 +92,10 @@ Como ler:
 | **Aviso de estimativa** | Texto obrigatório que acompanha toda nota de simulado dizendo que é estimativa (RC-03). | `estimate_notice` (proposta; campo de `MockExamResult`, confirmar em F1-04, #14) | disclaimer, nota de rodapé |
 | **Nota de aprovação** | Nota mínima do exame real (referência: 700 de 1000), usada como valor de referência, não como previsão. | `PASSING_SCALED_SCORE` | nota de corte, média |
 | **Escala da nota** | Intervalo da nota estimada (100 a 1000). | `SCALE_MIN`, `SCALE_MAX` | pontuação máxima, teto (a palavra *teto* é da caixa de Leitner) |
-| **Resultado do simulado** | O que a Study API devolve ao corrigir um simulado: percentual de acerto, resultado por domínio, nota estimada (só do simulado inteiro) e aviso. | `MockExamResult` | relatório, boletim |
+| **Resultado do simulado** | O que a Study API devolve ao corrigir um simulado: percentual de acerto, resultado por domínio, nota estimada (só do simulado inteiro), aviso e, por questão, gabarito, explicação e motivo das erradas, revelando as 15 não pontuadas (D-13). | `MockExamResult` | relatório, boletim |
 | **Simulado aprovado** | Simulado finalizado cuja nota estimada é igual ou maior que a nota de aprovação (700). É um rótulo do simulado, **não** previsão de aprovação no exame real. Só se aplica ao simulado completo (premissa PD-20; simulado de domínio: D-51). | `estimated_scaled_score >= PASSING_SCALED_SCORE` (proposta) | previsão de aprovação, chance de aprovação |
 | **Taxa de aprovação nos simulados** | Simulados aprovados dividido por simulados finalizados, em % (D-05). Não é o percentual de acerto por tópico ou por domínio. As 15 questões não pontuadas não entram. | `mock_pass_rate` (proposta) | percentual geral, acerto geral (ambíguos: D-52) |
+| **Histórico de simulados** | Lista dos simulados finalizados do próprio aluno, do mais recente ao mais antigo (últimos 10 no progresso), com data, tipo, percentual, nota estimada com aviso (só o completo), aprovado e resultado por domínio. Decisão D-13 (o aluno vê sua evolução); o conteúdo é premissa PD-22. | `mock_history` (proposta) | evolução, boletim |
 
 ## 5. Progresso
 
@@ -140,7 +141,7 @@ Como ler:
 
 ## 8. Termos ambíguos
 
-Termos que têm mais de um sentido no projeto. A regra de uso resolve a ambiguidade; ela é uma **proposta de padronização**, a confirmar com o responsável (D-14).
+Termos que têm mais de um sentido no projeto. A regra de uso resolve a ambiguidade; ela foi **aprovada** por quem responde pelo projeto em 2026-11-23 (D-14).
 
 | Termo | Sentidos | Regra de uso |
 |---|---|---|

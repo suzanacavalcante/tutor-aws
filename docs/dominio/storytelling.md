@@ -186,7 +186,7 @@ flowchart LR
 | 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico de estudo do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
 | 11 | Study API | calcula | percentual de acerto, percentual e faixa por domínio e, no simulado inteiro, nota estimada (100 a 1000), só sobre as questões pontuadas; em branco conta como errada | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | 12 | Study API | finaliza | simulado (`finished_at` preenchido) | (grava) | RF-10; evento `SimuladoFinalizado` |
-| 13 | Study API | devolve | **resultado do simulado**, sempre com aviso de que a nota é estimativa | Tutor | RF-10, RC-03 |
+| 13 | Study API | devolve | **resultado do simulado**, sempre com aviso de que a nota é estimativa, com o feedback por questão e as 15 não pontuadas reveladas (D-13) | Tutor | RF-10, RC-03 |
 | 14 | Tutor | apresenta | mensagem com o resultado por domínio, a nota estimada e o aviso | Aluno | RF-16, RC-03; pode usar a memória longa para sugerir o que estudar |
 
 Papel do agente vs. Study API: o Tutor não compõe o simulado, não corrige e **não calcula nenhuma nota**; só apresenta o que a API devolveu. A distribuição proporcional (3), a correção (9) e a nota (11) são determinísticas e testáveis sem LLM.
@@ -259,7 +259,7 @@ flowchart LR
 | 4 | Study API | recusa e devolve | erro de conflito (**409**), sem gravar nada | Tutor | RF-10, RF-13, RNF-06, QA-11: nenhum `Attempt` novo |
 | 5 | Tutor | informa | mensagem em pt-BR explicando o conflito, sem inventar nota | Aluno | RF-14, RF-16: erro vira texto legível |
 
-Papel do agente vs. Study API: o Tutor **não decide** que o simulado está finalizado; só traduz o erro devolvido. Esta história expõe uma lacuna: depois de finalizado, a especificação não prevê como rever o resultado do simulado ([D-13](duvidas-em-aberto.md#1-perguntas-em-aberto)). Por isso o passo 5 não oferece mostrar a nota de novo.
+Papel do agente vs. Study API: o Tutor **não decide** que o simulado está finalizado; só traduz o erro devolvido. A D-13 (decidida em 2026-11-23) quer que o aluno veja o histórico de suas notas: o resumo fica no histórico de simulados (RF-30, premissa PD-22) e o resultado pode ser relido por `GET /users/{user_id}/mock-exams/{id}` (premissa PD-23); se isso for confirmado, o passo 5 pode oferecer mostrar o resultado de novo.
 
 ## História 6: o aluno acompanha o progresso e a prontidão
 

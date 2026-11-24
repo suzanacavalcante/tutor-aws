@@ -21,7 +21,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## ADRs
 
-Status em 2026-11-23: todos **aceitos pelo responsável**, exceto o 0009, que fica **proposto** até a issue #73 revisá-lo.
+Status em 2026-11-23: todos **aceitos por quem responde pelo projeto**, exceto o 0009, que fica **proposto** até a issue #73 revisá-lo, e o 0012, **proposto** (decisão D-20, texto ainda não lido).
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -36,6 +36,7 @@ Status em 2026-11-23: todos **aceitos pelo responsável**, exceto o 0009, que fi
 | [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear (revisão pela #73) | proposto |
 | [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | aceito |
 | [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose | aceito |
+| [0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | proposto |
 
 ## RFCs
 

@@ -57,6 +57,7 @@ classDiagram
         +kind
         +status
         +deadline_at
+        +finish_mode
         +finished_at
         +score_pct
         +estimated_scaled_score
@@ -70,7 +71,7 @@ classDiagram
     MockExam ..> Question : question_ids
 ```
 
-Os atributos do diagrama são os principais, não a lista completa de campos (`kind`, `status` e `deadline_at` do `MockExam` são propostas das decisões de 2026-11-23, nomes a definir na #13) (a lista completa é a de F1-03, #13; as chaves de referência são `user_id`, `question_id` e `mock_exam_id`). As setas tracejadas são **referências por identificador** (como as chaves estrangeiras de F1-03, #13), não composição: nenhum agregado guarda o objeto de outro.
+Os atributos do diagrama são os principais, não a lista completa de campos (`kind`, `status`, `deadline_at` e `finish_mode` do `MockExam` são propostas das decisões de 2026-11-23, nomes a definir na #13) (a lista completa é a de F1-03, #13; as chaves de referência são `user_id`, `question_id` e `mock_exam_id`). As setas tracejadas são **referências por identificador** (como as chaves estrangeiras de F1-03, #13), não composição: nenhum agregado guarda o objeto de outro.
 
 | ID | Agregado candidato | Raiz (código) | Identidade | Contexto (confirmado na #4) | Comandos e eventos ([event-storming.md](event-storming.md)) | Issues de implementação |
 |---|---|---|---|---|---|---|
@@ -119,11 +120,11 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-04 | `correct_keys` não é vazio e está contido nas chaves de `options`. | RF-03, F1-13 | unit (validação do seed) | Para cada questão do seed, o teste falha apontando o `id` se houver chave correta fora das opções ou lista vazia. | F1-13 (#23) |
 | INV-05 | `multi_select` é coerente com o número de chaves corretas (interpretação: verdadeiro se, e somente se, há mais de uma chave correta). | F1-13 (a regra "sse" é interpretação) | unit | Questão com 2 chaves corretas e `multi_select=false` (ou 1 chave e `true`) reprova no teste do seed. | F1-13 (#23) |
 | INV-06 | `why_wrong` cobre todas as alternativas erradas e somente elas. | RF-03, F1-13 | unit | Alternativa errada sem motivo, ou motivo para a alternativa correta, reprova apontando o `id`. | F1-13 (#23) |
-| INV-07 | Ids de questão são únicos; `domain` pertence ao `exam_spec`; campos obrigatórios (`explanation`, `source_ref` com URL válida, `topic`, `difficulty`) preenchidos; alternativas sem duplicata e sem texto vazio. | RF-03, F1-13 | unit | Cada violação reprova o teste do seed, apontando o `id` da questão. | F1-13 (#23) |
+| INV-07 | Ids de questão são únicos; `domain` pertence ao `exam_spec`; `topic` pertence à lista fechada de tópicos do `exam_spec` e `difficulty` é `easy`, `medium` ou `hard` (D-12); campos obrigatórios (`explanation`, `source_ref` com URL válida, `topic`, `difficulty`) preenchidos; alternativas sem duplicata e sem texto vazio. | RF-03, F1-13 | unit | Cada violação reprova o teste do seed, apontando o `id` da questão. | F1-13 (#23) |
 | INV-08 | Nenhuma questão do seed afirma valores de preço (nem limites numéricos que mudam com o tempo). | RN-08 | unit | A heurística de `$` e números monetários em `text` reprova a questão problemática; os limites numéricos dependem da revisão factual do responsável. | F1-13 (#23), F1-08 (#18) |
 | INV-09 | O carregamento do seed é idempotente: rodar 2 vezes não altera a contagem e não apaga nem duplica tentativas. | RF-03, RNF-06 | integração | Carregar o seed duas vezes mantém a contagem de questões; tentativas existentes permanecem. | F1-08 (#18) |
 | INV-10 | **Anti-vazamento:** a questão pública e qualquer resposta anterior à resposta do aluno (`questions/next`, `review-queue`, criação de simulado) **não contêm** `correct_keys`, `explanation` nem `why_wrong`. | RN-09, RNF-01, RC-04 | contrato, integração | Varrer recursivamente o JSON bruto das três respostas à procura das chaves proibidas (e do texto da explicação); o schema `QuestionPublic` não declara os campos. Introduzir um vazamento de propósito faz o teste falhar. | F1-04 (#14), F1-10 (#20), F1-11 (#21), F1-14 (#24) |
-| INV-11 | Gabarito, explicação e motivo das erradas só são devolvidos **depois** da resposta, juntos, no resultado da resposta (`AnswerResult`); o que o `submit` devolve por questão é a D-13. | RF-07, RN-09 | integração | Antes da resposta nenhum campo proibido; depois da resposta de `POST /users/{id}/answers`, todos os campos de `AnswerResult` presentes. | F1-10 (#20) |
+| INV-11 | Gabarito, explicação e motivo das erradas só são devolvidos **depois** da resposta, juntos, no resultado da resposta (`AnswerResult`); no resultado do simulado, o `submit` devolve por questão os mesmos campos logo depois da submissão (D-13, decidida em 2026-11-23). | RF-07, RN-09 | integração | Antes da resposta nenhum campo proibido; depois da resposta de `POST /users/{id}/answers`, todos os campos de `AnswerResult` presentes. | F1-10 (#20) |
 
 ### AG-03 Tentativa
 
@@ -153,7 +154,7 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 |---|---|---|---|---|---|
 | INV-24 | A composição soma **exatamente** o total, pelo método do maior resto, com desempate determinístico. | RN-05, RF-09 | unit | 65 com os pesos oficiais; totais 1 e 3; pesos iguais; a soma é sempre o total. | F1-07 (#17) |
 | INV-25 | O total do simulado é limitado ao tamanho do banco, com política documentada. | RN-05, RF-09 | integração | Banco com menos questões que o total configurado: o simulado é criado conforme a política (ver Q-04). | F1-11 (#21) |
-| INV-26 | As questões de um simulado são **distintas**. | PD-10 (premissa) | integração | O simulado criado não repete `question_id`. | F1-11 (#21) |
+| INV-26 | As questões de um simulado são **distintas**; dentro de cada domínio, são sorteadas com `seed`, preferindo as que o aluno menos viu (nunca vistas primeiro, depois as vistas há mais tempo; "vista" é "respondida", PD-24), sem usar revisão vencida como critério; as 15 não pontuadas saem do mesmo sorteio, com posições embaralhadas. | PD-10 (premissa); D-11 (decisão de 2026-11-23) | unit, integração | O simulado criado não repete `question_id`; mesma `seed` e mesmo histórico dão o mesmo simulado; questões nunca respondidas vêm antes das respondidas; revisão vencida não muda a ordem. | F1-07 (#17), F1-11 (#21) |
 | INV-27 | Um simulado **finalizado não aceita nova submissão**: 409, sem alterar nada (número de tentativas igual). | RF-10, RN-06, RNF-06, QA-11 | integração | Submeter duas vezes o mesmo simulado: a segunda retorna 409; a contagem de `Attempt` não muda. Duas submissões concorrentes do mesmo simulado: exatamente uma é aceita, a outra retorna 409, e há uma única `Attempt` por questão (QA-11, P-11). | F1-11 (#21) |
 | INV-28 | Só se aceitam respostas de questões **pertencentes ao simulado**; outras, 422. | F1-11 | integração | Submeter resposta para questão fora do simulado retorna 422. | F1-11 (#21) |
 | INV-29 | A submissão é **tudo ou nada**. | RNF-06, F1-11 | integração | Falha injetada no meio da gravação deixa 0 tentativas gravadas e o simulado não finalizado (premissa P-11). | F1-11 (#21) |
@@ -166,6 +167,8 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-54 | Um aluno tem no máximo **um** simulado completo em andamento; pode ter vários de domínio em andamento. | D-07 (decisão de 2026-11-23) | integração | Criar um segundo simulado completo com o primeiro em andamento é recusado; criar dois de domínio é aceito. | F1-11 (#21) |
 | INV-55 | O resultado traz o percentual de acerto **por domínio com uma faixa** (forte, atenção ou fraco) e o aviso de baixa amostra; **não** traz nota de 100 a 1000 por domínio; a nota estimada é só do simulado inteiro e só sobre as questões pontuadas. | RF-10, RN-03; D-09 (decisão de 2026-11-23); cortes: PD-19 | unit, contrato | O schema de resultado não declara nota por domínio; as faixas mudam nos cortes; domínio com poucas questões leva o aviso. | F1-04 (#14), F1-07 (#17), F1-11 (#21) |
 | INV-56 | A Study API só aceita a submissão se o simulado pertence ao `user_id` da rota; caso contrário, 404. Isso não impede quem digita o id de outro aluno (RC-07, AM-01). | RF-10; D-10 (decisão de 2026-11-23) | integração | `POST /users/{a}/mock-exams/{id}/submit` com simulado do aluno `b` retorna 404 e nada é gravado. | F1-11 (#21) |
+| INV-59 | Um simulado não contém questão de outro simulado do mesmo aluno que esteja em andamento. | D-11, D-08 (decisões de 2026-11-23) | integração | Dois simulados em andamento do mesmo aluno não compartilham `question_id`; terminado o primeiro, as questões voltam a poder ser sorteadas. | F1-11 (#21) |
+| INV-61 | O resultado de um simulado finalizado não muda depois; o simulado grava como terminou (manual, automático ou abandonado). Premissa PD-23, a confirmar. | D-13, D-07; PD-23 | integração | Reler o resultado depois de novas tentativas avulsas dá o mesmo resultado; o modo de término fica gravado. | F1-11 (#21) |
 
 ## 3. Invariantes do exame, dos serviços de domínio e dos modelos de leitura
 
@@ -186,6 +189,8 @@ Cada linha é uma regra que **sempre** deve valer. O "critério de teste" é o q
 | INV-40 | A prontidão é uma regra pura que devolve só `inicial`, `em_progresso` ou `quase_pronto`, com casos de borda (sem data, prova passada). Os limiares são decisão de F1-07 (Q-09). | RF-12 | unit | Um caso por faixa e por borda. | F1-07 (#17), F1-12 (#22) |
 | INV-52 | **Ponto fraco** (D-06): por tópico, no mínimo 5 respostas e acerto abaixo de 70%; por domínio, no mínimo 10 respostas e acerto abaixo de 70%; a lista vem do pior ao melhor; o Tutor recebe no máximo 3; com poucos dados, a resposta é "ainda sem dados suficientes". As constantes são ajustáveis e seus valores são premissa (PD-18). | RF-11; D-06 (decisão de 2026-11-23) | unit | Casos nos limites: 4 e 5 respostas por tópico, 9 e 10 por domínio, 69% e 70%; ordenação; corte em 3; aluno sem dados. | F1-07 (#17), F1-12 (#22) |
 | INV-57 | A **taxa de aprovação nos simulados** é simulados aprovados dividido por simulados finalizados; uma questão não pontuada nunca entra; sem simulado finalizado, não há taxa. Não é o percentual de acerto por tópico ou por domínio. | RF-11, RF-20; D-05 (decisão de 2026-11-23); PD-20 | unit, integração | 10 simulados finalizados, 8 aprovados: 80%; nenhum finalizado: sem taxa; tratamento de simulado abandonado: D-50. | F1-12 (#22) |
+| INV-60 | O histórico de simulados (`mock_history`) traz só simulados **finalizados do próprio aluno**, do mais recente ao mais antigo, no máximo 10; o de domínio só com percentual; o simulado em andamento aparece à parte, com `deadline_at`. Premissa PD-22, a confirmar. | RF-30; D-13 | integração | O aluno A não vê simulado do aluno B; ordem decrescente; 11 simulados finalizados devolvem 10; simulado em andamento não entra na lista de finalizados. | F1-12 (#22) |
+| INV-62 | A prévia da fila de revisão no progresso tem no máximo 5 itens (id da questão, domínio, tópico e `due_at`), sem texto de questão e sem campos proibidos; a contagem de revisões vencidas é a total. | RF-11, RNF-01; D-19 (decisão de 2026-11-23) | contrato, integração | Varredura do JSON bruto do progresso sem `correct_keys`, `explanation`, `why_wrong` nem texto de questão; com 7 vencidas: contagem 7 e 5 itens. | F1-12 (#22), F1-14 (#24) |
 
 ### Exame (valor global)
 
@@ -231,16 +236,16 @@ Visão inversa: o que cada issue F1-xx deve cobrir em testes, derivada da coluna
 | F1-04 (#14) | INV-01, INV-02, INV-10, INV-32, INV-51, INV-55 | 6 |
 | F1-05 (#15) | INV-35, INV-36, INV-37 | 3 |
 | F1-06 (#16) | INV-18, INV-19, INV-20, INV-21 | 4 |
-| F1-07 (#17) | INV-13, INV-14, INV-24, INV-31, INV-40, INV-52, INV-55 | 7 |
+| F1-07 (#17) | INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55 | 8 |
 | F1-08 (#18) | INV-08, INV-09 | 2 |
 | F1-09 (#19) | INV-01, INV-02, INV-03 | 3 |
 | F1-10 (#20) | INV-10, INV-11, INV-12, INV-14, INV-15, INV-17, INV-23, INV-36 | 8 |
-| F1-11 (#21) | INV-10, INV-17, INV-23, INV-25, INV-26, INV-27, INV-28, INV-29, INV-30, INV-32, INV-33, INV-34, INV-53, INV-54, INV-55, INV-56 | 16 |
-| F1-12 (#22) | INV-03, INV-38, INV-39, INV-40, INV-52, INV-57 | 6 |
+| F1-11 (#21) | INV-10, INV-17, INV-23, INV-25, INV-26, INV-27, INV-28, INV-29, INV-30, INV-32, INV-33, INV-34, INV-53, INV-54, INV-55, INV-56, INV-59, INV-61 | 18 |
+| F1-12 (#22) | INV-03, INV-38, INV-39, INV-40, INV-52, INV-57, INV-60, INV-62 | 8 |
 | F1-13 (#23) | INV-04, INV-05, INV-06, INV-07, INV-08 | 5 |
-| F1-14 (#24) | INV-10, INV-41, INV-42, INV-43 | 4 |
+| F1-14 (#24) | INV-10, INV-41, INV-42, INV-43, INV-62 | 5 |
 
-50 invariantes têm ao menos uma issue da Fase 1 como destino de teste (INV-01 a INV-43 e INV-51 a INV-57).
+54 invariantes têm ao menos uma issue da Fase 1 como destino de teste (INV-01 a INV-43, INV-51 a INV-57 e INV-59 a INV-62).
 
 ### Outras fases (registro)
 

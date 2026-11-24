@@ -72,7 +72,6 @@ flowchart TB
     FE -->|"HTTP/JSON<br/>POST /chat, GET /progress (api/chat, api/progress)"| AG
     AG -->|"MCP streamable-http"| MC
     MC -->|"HTTP/JSON, timeout 1,5 s"| ST
-    AG -.->|"HTTP/JSON, só o progresso<br/>RL-04 em aberto, D-20"| ST
     ST -->|"SQL"| PG
     AG -->|"Redis"| RD
     AG -.->|"SQL, pgvector (Mem0)<br/>banco e credencial: D-21"| PG
@@ -81,7 +80,7 @@ flowchart TB
     LF -->|"SQL"| PG
 ```
 
-Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional ou em aberto. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra de domínio (PD-15; as regras técnicas de erro, repetição e identidade são dele). A seta tracejada de `agent-api` para `study-api` existe só se a D-20 decidir por HTTP direto no `GET /progress`; se decidir pela tool `get_progress`, o progresso passa pelo `mcp-server` (RL-02, RL-03) e a seta some. O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre o banco do Estudo e o do Mem0, com credenciais próprias ou não, é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opcional. O `mcp-server` é a camada anticorrupção (ACL) entre a conversa e o estudo: traduz protocolo, identidade e erros, e não tem estado nem regra de domínio (PD-15; as regras técnicas de erro, repetição e identidade são dele). Não há seta direta de `agent-api` para `study-api`: o `GET /progress` usa a tool `get_progress` por um cliente MCP, fora do laço do LLM, e o progresso passa pelo `mcp-server` (RL-02, RL-03; D-20, decidida em 2026-11-23, [ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md), proposto). O `postgres` do desenho abriga o banco da aplicação, o dos vetores do Mem0 e o do Langfuse; ele fica dentro da fronteira de confiança porque guarda os campos proibidos, e o isolamento entre o banco do Estudo e o do Mem0, com credenciais próprias ou não, é a [D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 | Contêiner | Contexto | Responsabilidade em uma linha | Estilo interno |
 |---|---|---|---|
@@ -214,13 +213,13 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 | HR-05 | Isolamento dos campos proibidos entre Estudo e Conversa só por convenção se o banco e as credenciais forem compartilhados | Em aberto | D-21; ameaça AM-19 do [threat model](seguranca/threat-model.md#4-tabela-de-ameaças) |
 | HR-06 | Langfuse v2 sem correções de segurança, com texto de conversas | **Decidido por quem responde pelo projeto em 2026-11-23** (ADR-0007, alternativa A): v2 só para uso local ou demonstração, sem exposição nem conversas reais de terceiros, opcional (RNF-08). **Gatilho:** antes de exposição, de alunos reais ou de aplicação na AWS, migrar para a v4 e superar o ADR; débito registrado em [debito-tecnico.md](debito-tecnico.md) | [ADR-0007](adr/0007-observabilidade-com-langfuse.md); D-32; ameaça AM-29 do [threat model](seguranca/threat-model.md#4-tabela-de-ameaças) |
 | HR-07 | Dados pessoais (nome, nível, data da prova, mensagens, fatos) sem política de retenção | Em aberto | Q-11, D-31; ameaça AM-17 do [threat model](seguranca/threat-model.md#4-tabela-de-ameaças) |
-| HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | O Estudo é a fonte única da verdade | D-15 |
-| HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (RL-04, guardas) | Aprovação da Fase 0.5 pelo responsável (issue #10) | D-18, D-20 |
+| HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | **Decidido (D-15, 2026-11-23):** o Estudo prevalece; o Tutor consulta `get_user_profile` e trata a memória só como pista (FN-10, RF-16) | D-15; risco tratado |
+| HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (guardas, D-21) | Aprovação da Fase 0.5 por quem responde pelo projeto (issue #10) | D-18 |
 | HR-10 | O rascunho do simulado vive no Redis e o simulado completo é enviado sozinho ao fim dos 90 minutos: dono do rascunho, TTL, queda do Redis ou do serviço e como o rascunho chega ao Estudo (que não lê o Redis) | Em aberto | D-48, D-49, D-50; ADR-0003 trata o Redis como perdível sem dano |
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a issue #73 o revisar. O 0008 é da issue #5, o 0011 da #64 e os demais da #7.
+Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a issue #73 o revisar, e o ADR-0012, **proposto** (decisão D-20 ainda sem o texto lido por quem responde pelo projeto). O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20 e os demais da #7.
 
 | ADR | Decisão | Status | Onde este HLD a usa |
 |---|---|---|---|
@@ -235,5 +234,6 @@ Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a 
 | [ADR-0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear | proposto (revisão pela #73) | RC-03 |
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` (meta de pelo menos 130 questões) | aceito | RC-02 |
 | [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS como cloud-alvo, Terraform, não aplicada por padrão e Docker Compose no desenvolvimento | aceito | Seção 7 |
+| [ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | proposto | Nível 2 (sem seta direta ao Estudo) |
 
 **RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; em discussão em 2026-11-23). Documenta o raciocínio do ADR-0001, escrita depois dele, e propõe, para aceite individual, as guardas de ação do HR-01.

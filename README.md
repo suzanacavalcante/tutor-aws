@@ -58,7 +58,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
-| ADRs 0001 a 0011 (PR #72): **aceitos** o 0001 a 0008, o 0010 e o 0011; o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
+| ADRs 0001 a 0012: **aceitos** o 0001 a 0008, o 0010 e o 0011; o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo, e o 0012 (`GET /progress` pela tool `get_progress`, D-20) é **proposto** | [docs/adr/](docs/README.md#adrs) |
 | RFC-0001, LLM como componente não confiável (PR #74; em discussão): fronteira de confiança e guardas de ação propostas | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como propostas | [threat-model.md](docs/seguranca/threat-model.md) |
 | Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |

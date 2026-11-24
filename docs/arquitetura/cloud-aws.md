@@ -68,7 +68,7 @@ flowchart TB
     SM --- KMS
 ```
 
-A aresta `agent-api` a `study-api` direta (RL-04) **não** foi aberta: depende da [D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). `GET /health` (RNF-19) serve de healthcheck das tarefas e do alvo do ALB.
+A aresta `agent-api` a `study-api` direta **não** existe: o progresso passa pelo `mcp-server` ([D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), decidida em 2026-11-23; [ADR-0012](../adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md), proposto). `GET /health` (RNF-19) serve de healthcheck das tarefas e do alvo do ALB.
 
 ## 3. Mapa de serviços
 

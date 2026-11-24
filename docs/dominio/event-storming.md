@@ -192,7 +192,7 @@ Regra "quando evento, então comando" (roxo). Onde a regra não é disparada por
 | PO-04 | O progresso e a prontidão passam a refletir a correção; o painel refaz a consulta após cada resposta do agente. | EV-07, EV-10 | EV-11 | RF-11, RF-12, RF-20 |
 | PO-05 | Ao fim de cada turno, extrair fatos duráveis do aluno (nunca gabarito nem conteúdo de questão). | CM-02 (fim do turno) | CM-11 | RF-18 |
 | PO-06 | Ao escolher questões: revisões vencidas primeiro, depois o domínio de menor percentual de acerto; nunca a recém-respondida nem questão de simulado em andamento (D-08); respeitar filtros. | CM-05 | EV-05 | RN-07, RF-05 |
-| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06 (depois; o feedback de CM-10 é a D-13) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
+| PO-07 | Antes da resposta, nenhum campo proibido (`correct_keys`, `explanation`, `why_wrong`) sai da Study API; depois da resposta, saem juntos. | CM-05, CM-09 (antes); CM-06 (depois); no CM-10, o resultado traz o feedback por questão logo depois da submissão (D-13) | (restrição sobre EV-05, EV-09) | RN-09, RNF-01 |
 | PO-08 | Toda nota de simulado é acompanhada do aviso de que é estimativa. | EV-10 | (conteúdo do resultado) | RC-03, RN-03 |
 | PO-09 | Enquanto um simulado está em andamento, suas questões só são respondidas pelo fluxo do simulado; responder pelo endpoint avulso ou submeter simulado finalizado é recusado com conflito (409) e nada é gravado. | CM-06, CM-10 | (recusa, sem evento: PD-12) | RN-06, RF-10, RNF-06 |
 | PO-10 | Se a Study API estiver indisponível, o Tutor informa a indisponibilidade em pt-BR e não inventa questão. | falha da tool | (mensagem ao aluno) | RNF-09, QA-01 |
@@ -205,10 +205,11 @@ O que o ator consulta antes de decidir ou de comandar (verde).
 |---|---|---|---|---|---|
 | RM-01 | Perfil do aluno | Tutor (antes de personalizar) | (nenhum: apoia a personalização do Tutor) | `GET /users/{id}`; tool `get_user_profile` | RF-02 |
 | RM-02 | Catálogo de domínios do exame e tópicos | Tutor (para filtrar CM-05) | CM-05 | `GET /topics`; tool `list_topics` | RF-02 |
-| RM-03 | Fila de revisão (revisões vencidas, sem gabarito) | Tutor (o Painel, ver [D-19](duvidas-em-aberto.md#1-perguntas-em-aberto)) | CM-05 (entrada de PO-06) | `GET /users/{id}/review-queue`; tool `get_review_queue` | RF-08 |
+| RM-03 | Fila de revisão (revisões vencidas, sem gabarito) | Tutor; o painel mostra a contagem e uma prévia de até 5 itens no progresso ([D-19](duvidas-em-aberto.md#1-perguntas-em-aberto), decidida) | CM-05 (entrada de PO-06) | `GET /users/{id}/review-queue`; tool `get_review_queue` | RF-08 |
 | RM-04 | Questão pública e simulado público (o que o aluno lê antes de responder) | Aluno | CM-06, CM-10 | saída de CM-05 e CM-09 | RF-04, RF-09 |
-| RM-05 | Progresso (acerto por domínio e tópico, pontos fracos, prontidão, dias até a prova, revisões vencidas) | Tutor, Painel | (nenhum: leitura para o aluno decidir o que estudar) | `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | RF-11, RF-12, RF-20 |
+| RM-05 | Progresso (acerto por domínio e tópico, pontos fracos, prontidão, dias até a prova, revisões vencidas com prévia, taxa de aprovação e, por premissa, `mock_history`) | Tutor, Painel | (nenhum: leitura para o aluno decidir o que estudar) | `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | RF-11, RF-12, RF-20 |
 | RM-06 | Histórico da conversa (memória curta) | Aluno, frontend | CM-02 | `GET /history/{thread_id}` (agent-api) | RF-17 |
+| RM-07 | Histórico de simulados (premissa PD-22): simulados finalizados do aluno, com resultado | Aluno, Tutor, Painel | (nenhum: leitura da evolução) | `GET /users/{user_id}/mock-exams/{id}` (premissa PD-23) e `mock_history` no progresso | RF-30 |
 
 ## 8. Sistemas externos
 
@@ -261,9 +262,9 @@ Rosa em losango. Os pontos já decididos por quem responde pelo projeto em 2026-
 | HS-07 | EV-06 | **Decidido (D-08):** 409 enquanto o simulado está em andamento; terminado, a questão volta ao estudo avulso. | [D-08](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-08 | EV-10 | **Decidido (D-09):** percentual de acerto por domínio mais faixa; sem nota de 100 a 1000 por domínio. | [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-09 | CM-10 | **Decidido (D-10):** o `submit` leva `user_id` na rota e a Study API responde 404 se o simulado não for do aluno; quem digita o id de outro aluno segue possível (RC-07). | [D-10](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-10 | EV-10 | Não há como rever o resultado de um simulado finalizado, e reenviar dá 409. | [D-13](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-11 | EV-12 | A data da prova existe na Study API e como fato no Mem0; qual prevalece em caso de divergência? | [D-15](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-12 | todos | Os eventos são conceituais ou haverá registro/publicação deles? | [D-16](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-10 | EV-10 | **Decidido em parte (D-13):** o aluno precisa ver seu histórico de evolução; o resultado traz o feedback por questão e as 15 não pontuadas; o `submit` repetido continua 409. Em aberto: o conteúdo do histórico (premissa PD-22) e o que ele mostra (D-56). | [D-13](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-56](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-11 | EV-12 | **Decidido (D-15):** o Estudo prevalece sobre a memória longa; o Tutor consulta `get_user_profile` e informa a data cadastrada (FN-10). | [D-15](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-12 | todos | **Decidido (D-16): manter como está**; os eventos são só documentados, sem infraestrutura de eventos (PD-02). | [D-16](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-13 | CM-06 | O Tutor mapeia a resposta livre do aluno ("a segunda") para chaves; a API não confere. | RNF-02 e [seção 9.3 de requisitos](../requisitos.md#93-encaminhamentos-para-outras-issues) (issues #36 e #37) |
 | HS-14 | CM-10 | **Decidido em parte (D-03):** questões em branco contam como erradas. Em aberto: o tamanho do simulado com ~60 questões no banco. | [Q-04](../requisitos.md#92-perguntas-em-aberto) |
 | HS-15 | CM-11 | O nó `remember` bloqueia a resposta (e soma ao orçamento de latência)? | RNF-09, RNF-14 e [seção 9.3 de requisitos](../requisitos.md#93-encaminhamentos-para-outras-issues) (issues #33 e #34) |
