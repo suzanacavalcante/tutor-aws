@@ -295,3 +295,4 @@ Os requisitos funcionais ligados a eventos e comandos:
 | RF-19 a RF-21 | Fora do modelo de domínio: interface (RF-19, RF-20 consome EV-11) e avaliação automática (RF-21) |
 | RF-22 a RF-27 | Extensões (Could), sem eventos nesta versão |
 | RF-28, RF-29 | Sem evento nesta versão (tempo por questão: D-53; prazo e envio automático: D-49) |
+| RF-30 | RM-07 (modelo de leitura, premissa PD-22); nenhum evento |

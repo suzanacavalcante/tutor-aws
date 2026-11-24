@@ -2,11 +2,11 @@
 
 - **Status:** proposto
 - **Data:** 2026-11-23
-- **Decisores:** decidido por quem responde pelo projeto em 2026-11-23, ao aceitar a recomendação do Tech Lead para a D-20; o texto deste ADR ainda não foi lido por quem responde pelo projeto, por isso o status é **proposto**
+- **Decisores:** decidido por quem responde pelo projeto em 2026-11-23, ao aceitar a recomendação do Tech Lead para a D-20; o ADR está **proposto**
 
 ## Contexto
 
-O painel de progresso (RF-20) mostra o que o `GET /progress/{user_id}` da `agent-api` devolve, e o navegador só alcança `api/chat` e `api/progress` (RNF-07). A issue #34 descreve esse endpoint como "proxy fino para o progresso da Study API (via MCP client ou HTTP; decidir e documentar)". Hoje há um único caminho da Conversa ao Estudo: Conversa, Integração (`mcp-server`, camada anticorrupção), Estudo ([ADR-0002](0002-mcp-como-camada-de-tools.md) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md), aceitos). A tool `get_progress` já existe (RF-14). O painel não passa pelo LLM, então a chamada à tool, se for adotada, acontece **fora do laço do LLM**. Dúvida de origem: [D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+O painel de progresso (RF-20) mostra o que o `GET /progress/{user_id}` da `agent-api` devolve, e o navegador só alcança `api/chat` e `api/progress` (RNF-07). A issue #34 descreve esse endpoint como "proxy fino para o progresso da Study API (via MCP client ou HTTP; decidir e documentar)". Hoje há um único caminho da Conversa ao Estudo: Conversa, Integração (`mcp-server`, camada anticorrupção), Estudo ([ADR-0002](0002-mcp-como-camada-de-tools.md) e [ADR-0005](0005-servicos-separados-com-contextos-delimitados.md), aceitos). A tool `get_progress` está prevista (RF-14). O painel não passa pelo LLM, então a chamada à tool, se for adotada, acontece **fora do laço do LLM**. Dúvida de origem: [D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 ## Decisão
 

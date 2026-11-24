@@ -219,7 +219,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a issue #73 o revisar, e o ADR-0012, **proposto** (decisão D-20 ainda sem o texto lido por quem responde pelo projeto). O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20 e os demais da #7.
+Status em 2026-11-23: todos **aceitos**, exceto o ADR-0009, **proposto** até a issue #73 o revisar, e o ADR-0012, **proposto** (decisão D-20). O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20 e os demais da #7.
 
 | ADR | Decisão | Status | Onde este HLD a usa |
 |---|---|---|---|

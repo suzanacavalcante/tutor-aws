@@ -21,7 +21,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## ADRs
 
-Status em 2026-11-23: todos **aceitos por quem responde pelo projeto**, exceto o 0009, que fica **proposto** até a issue #73 revisá-lo, e o 0012, **proposto** (decisão D-20, texto ainda não lido).
+Status em 2026-11-23: todos **aceitos por quem responde pelo projeto**, exceto o 0009, que fica **proposto** até a issue #73 revisá-lo, e o 0012, **proposto** (decisão D-20).
 
 | ADR | Decisão | Status |
 |---|---|---|
