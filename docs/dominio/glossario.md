@@ -34,7 +34,7 @@ Como ler:
 | **Nível** (do aluno) | Autodeclaração de experiência: `iniciante` ou `intermediario`. Não é a dificuldade da questão nem a caixa de Leitner. Só ajusta o tom da explicação no prompt; não muda a seleção de questões (Q-08, decisão de produto por delegação, 2026-11-25). | `level` (`iniciante`, `intermediario`) | grau, experiência, "nível" para caixa ou dificuldade |
 | **Data da prova** | Data em que o aluno fará a prova; opcional. Base para os dias até a prova e para a prontidão. | `exam_date` | data do exame, deadline, prazo |
 | **Dias até a prova** | Quantos dias faltam até a data da prova; nulo sem data; prova passada é tratada à parte (RF-11). | `days_to_exam` (parâmetro de `readiness`) | contagem de dias (a *contagem regressiva* é como o painel mostra) |
-| **Perfil do aluno** | Os dados cadastrais do aluno (`id`, nome, data da prova, nível) devolvidos pela consulta de perfil. O nome (até 50 caracteres) e o nível podem ser alterados; a data da prova não (premissa PD-17, a confirmar por quem responde pelo projeto: D-47). | `User`; tools `get_user_profile` e `update_user`; `GET /users/{id}`; `PATCH /users/{id}` | conta, cadastro (o cadastro é o *ato*, ver `AlunoCadastrado`) |
+| **Perfil do aluno** | Os dados cadastrais do aluno (`id`, nome, data da prova, nível) devolvidos pela consulta de perfil. O nome (até 50 caracteres), o nível e a data da prova podem ser alterados; a data alterada passa pela mesma validação do cadastro (não passada, hoje vale, fuso America/Sao_Paulo: D-02, D-47). | `User`; tools `get_user_profile` e `update_user`; `GET /users/{id}`; `PATCH /users/{id}` | conta, cadastro (o cadastro é o *ato*, ver `AlunoCadastrado`) |
 
 ## 2. Questões
 
@@ -103,9 +103,9 @@ Como ler:
 |---|---|---|---|
 | **Progresso** | Visão derivada do histórico de estudo do aluno: percentual de acerto por domínio e tópico, total respondido, dias até a prova, pontos fracos, prontidão, revisões vencidas e taxa de aprovação nos simulados. Não é uma entidade persistida (PD-04). | `ProgressOut`; `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | desempenho, estatísticas, dashboard (é o *painel*), "evolução" |
 | **Acerto** | Resposta correta. O percentual de acerto por tópico e por domínio usa todas as tentativas do aluno (D-06); o do simulado é por simulado (D-05). | `correct` (em `Attempt`) | sucesso, "ponto" (de nota) |
-| **Percentual de acerto por tópico e por domínio** | Acertos sobre respostas, por tópico ou por domínio do exame, usando todas as tentativas (de estudo avulso e de simulado pontuadas; se as 15 não pontuadas entram no tópico é o item 2 da D-52, em aberto). É outra métrica que a taxa de aprovação nos simulados. | campos de `ProgressOut` (nomes: #14, #22) | taxa de acerto, desempenho |
+| **Percentual de acerto por tópico e por domínio** | Acertos sobre respostas, por tópico ou por domínio do exame, usando todas as tentativas (de estudo avulso e de simulado). **Por tópico:** inclui as 15 questões não pontuadas do simulado completo. **Por domínio:** só questões pontuadas (item 2 da D-52, decisão de quem responde pelo projeto de 2026-11-25, que mantém a decisão 2 da #73). É outra métrica que a taxa de aprovação nos simulados. | campos de `ProgressOut` (nomes: #14, #22) | taxa de acerto, desempenho |
 | **Acerto geral** | Percentual de acerto de todas as tentativas pontuadas do aluno, avulsas e de simulado. Aparece no painel e alimenta a prontidão; é outra métrica que a taxa de aprovação nos simulados (D-52 item 1, decisão de produto por delegação, 2026-11-25). | campo de `ProgressOut` (nome: #14, #22) | percentual geral, taxa de acerto |
-| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de 70%, com mínimo de 3 respostas (tópico) ou 10 (domínio). Lista do pior ao melhor; o Tutor recebe no máximo 3; com poucos dados, "ainda sem dados suficientes" (D-06). Os valores são da PD-18, ajustada e confirmada por delegação em 2026-11-25; ajustáveis. | `weak_spots` (proposta de nome; confirmar em F1-04, #14, e F1-12, #22) | lacuna, fraqueza, deficiência, "tópico ruim" |
+| **Ponto fraco** | Tópico ou domínio do exame com percentual de acerto abaixo de 70%, com mínimo de 3 respostas (tópico) ou 10 (domínio). Lista do pior ao melhor; o Tutor recebe no máximo 3; com poucos dados, "ainda sem dados suficientes" (D-06). Segue o percentual de acerto por tópico ou por domínio: no tópico conta as não pontuadas, no domínio não (D-52 item 2). Os valores são da PD-18, ajustada e confirmada por delegação em 2026-11-25; ajustáveis. | `weak_spots` (proposta de nome; confirmar em F1-04, #14, e F1-12, #22) | lacuna, fraqueza, deficiência, "tópico ruim" |
 | **Prontidão** | Classificação do estado de preparo do aluno em `inicial`, `em_progresso` ou `quase_pronto`, por uma regra pura (acerto geral, cobertura mínima por domínio, dias até a prova; limiares na #17). Não é previsão de aprovação. | `readiness(progress, days_to_exam)` | preparo, maturidade, chance de aprovação, probabilidade de passar |
 
 ## 6. Conversa, agente e memória
@@ -165,7 +165,7 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | Endpoint | Tool MCP | Schemas | Termos |
 |---|---|---|---|
 | `POST /users` | `create_user` | `UserCreate` | Aluno, Nível, Data da prova |
-| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome e nível) | Aluno, Nível, Perfil do aluno |
+| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome, nível e data da prova) | Aluno, Nível, Data da prova, Perfil do aluno |
 | `GET /users/{id}` | `get_user_profile` | (perfil) | Perfil do aluno |
 | `GET /topics` | `list_topics` | `TopicsOut` | Domínio do exame, Peso do domínio, Tópico |
 | `POST /users/{id}/questions/next` | `next_questions` | `NextQuestionsRequest`, `QuestionPublic` | Seleção de questões, Questão pública |

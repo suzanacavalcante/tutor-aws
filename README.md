@@ -29,24 +29,24 @@ flowchart LR
 
 **Stack planejada** (nada disso está implementado ainda): FastAPI, LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse v2 self-hosted, opcional e só para uso local ou demonstração (v2 em fim de vida, sem correções de segurança; ver [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md)), PostgreSQL, Next.js e Docker Compose.
 
-**Estilo interno dos serviços:** Clean/Hexagonal em todos os serviços, com as mesmas camadas e a mesma regra de dependência, aceitando camadas vazias ([ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), aceito; comparação em [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md)). O que vai em cada camada de `agent-api`, `mcp-server` e `frontend` foi decidido pelo Tech Lead por delegação em 2026-11-25 (D-38), com confirmação pendente: quem responde pelo projeto pediu para conversar sobre isto.
+**Estilo interno dos serviços:** Clean/Hexagonal em todos os serviços, com as mesmas camadas e a mesma regra de dependência, aceitando camadas vazias ([ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), aceito; comparação em [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md)). O que vai em cada camada de `agent-api`, `mcp-server` e `frontend` foi decidido pelo Tech Lead por delegação em 2026-11-25 e confirmado por quem responde pelo projeto em 2026-11-25 (D-38).
 
 **LLM local:** executar o LLM localmente (Ollama) em vez de uma API paga no desenvolvimento segue como direção, ainda sem ADR (o [system design](docs/arquitetura/system-design.md) já parte dessa premissa). **Nuvem (ADR-0011, aceito):** Docker Compose continua sendo o ambiente de desenvolvimento; a AWS (`sa-east-1`, Terraform, Bedrock na nuvem) é material de estudo, com infraestrutura **não aplicada por padrão** e aplicação pontual (até ~US$ 50) só por ação explícita da responsável; ver [ADR-0011](docs/adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) e [cloud-aws.md](docs/arquitetura/cloud-aws.md). **Observabilidade (ADR-0007, aceito):** Langfuse v2 self-hosted, opcional e só local ou demonstração; como a v2 está em fim de vida, há gatilho obrigatório de migração para a v4 antes de qualquer exposição, uso por alunos reais ou aplicação na AWS.
 
 ### Como o sistema se comporta
 
-O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele é uma **proposta, ainda aguardando a aprovação de quem responde pelo projeto**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação em 2026-11-25, sujeitas à aprovação final. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):
+O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele é uma **proposta, ainda aguardando a aprovação de quem responde pelo projeto**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação e aprovadas por quem responde pelo projeto em 2026-11-25. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):
 
 - **Escala-alvo:** 1 a 3 alunos simultâneos (demonstração e portfólio). O gargalo é o LLM local, e o que mudaria para escalar 100 vezes é descrito, mas não projetado.
 - **Latência:** meta de p95 ≤ 10 s por turno, sem fila (D-28, decidida por delegação em 2026-11-25), e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
 - **Redis fora do ar:** o chat segue para conversa e leitura, sem histórico, e o registro de resposta é recusado com mensagem clara.
-Aceito por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto ([RFC-0001](docs/rfc/0001-llm-como-componente-nao-confiavel.md), [ADR-0013](docs/adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)):
+Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 ([RFC-0001](docs/rfc/0001-llm-como-componente-nao-confiavel.md), [ADR-0013](docs/adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)):
 
 - **Guardrails:** o LLM propõe e o código decide. A chamada de registrar resposta só passa se a resposta veio do aluno naquele turno. Isso protege o registro e a correção, mas não impede o modelo de dizer em texto qual alternativa acha correta; esse risco fica documentado.
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos sujeitos à aprovação final de quem responde pelo projeto:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
 
 | Entregável | Onde |
 |---|---|
@@ -58,10 +58,10 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
-| ADRs 0001 a 0014: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (sujeitos à aprovação final) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
-| RFC-0001, LLM como componente não confiável (PR #74; aceita por delegação em 2026-11-25): fronteira de confiança e guardas de ação (ADR-0013) | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
+| ADRs 0001 a 0014: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (aprovados por quem responde pelo projeto em 2026-11-25) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
+| RFC-0001, LLM como componente não confiável (PR #74; aceita por delegação e aprovada em 2026-11-25): fronteira de confiança e guardas de ação (ADR-0013) | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como aceitas (ADR-0013) | [threat-model.md](docs/seguranca/threat-model.md) |
-| Dúvidas, decisões (as de 2026-11-25 por delegação, sujeitas à aprovação final) e pendências de quem responde pelo projeto | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
+| Dúvidas e decisões (as de 2026-11-25 por delegação, aprovadas por quem responde pelo projeto em 2026-11-25; nenhuma decisão pendente) | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
 
@@ -69,7 +69,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 63 issues do p
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, sujeitas à aprovação final de quem responde pelo projeto); o threat model v1 (#9) está escrito; falta o DAS (#10); o ADR-0009 segue proposto (#73) |
+| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, aprovadas por quem responde pelo projeto em 2026-11-25); o threat model v1 (#9) está escrito; falta o DAS (#10); o ADR-0009 segue proposto (#73) |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |

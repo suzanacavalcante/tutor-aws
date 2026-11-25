@@ -92,7 +92,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Memória curta (Redis, com janela e TTL); memória longa (Mem0 com pgvector); traces no Langfuse; o rascunho do simulado em andamento, no Redis, escrito pelo código da agent-api (D-03, D-48, [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)); os vetores do Mem0 em banco e usuário próprios (`memory`, `memory_app`: D-21). **Nenhum** dado de estudo é fonte da verdade aqui. Dados pessoais: texto das mensagens, fatos e traces (RNF-30). |
 | Depende de | Integração (RL-02), provedor do LLM (RL-05), Langfuse (RL-06); Redis e Mem0 como portas; o Estudo só pela Integração, inclusive o progresso (D-20, ADR-0012). |
 | É usado por | Apresentação (RL-01) e o eval (RF-21). |
-| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com as portas `ShortMemory`, `LongMemory` (T-05) e `LLMProvider` (D-27) e regras próprias (guardas, política da memória); camadas da D-38 (decidida por delegação, confirmação pendente); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com as portas `ShortMemory`, `LongMemory` (T-05) e `LLMProvider` (D-27) e regras próprias (guardas, política da memória); camadas da D-38 (decidida por delegação e confirmada por quem responde pelo projeto em 2026-11-25); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.3 BC-03 Integração (mcp-server)
 
@@ -110,7 +110,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Nenhum: sem banco nem cache (PD-15). |
 | Depende de | Estudo (RL-03). |
 | É usado por | Conversa (RL-02). |
-| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com regras técnicas próprias (erro, repetição, validação de identidade); camadas da D-38 (decidida por delegação, confirmação pendente); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Clean/Hexagonal nas mesmas quatro pastas, com regras técnicas próprias (erro, repetição, validação de identidade); camadas da D-38 (decidida por delegação e confirmada por quem responde pelo projeto em 2026-11-25); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.4 BC-04 Apresentação (frontend)
 
@@ -126,7 +126,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Dados que possui | Estado de interface no navegador (`user_id`, `thread_id`). Dado pessoal: o `user_id` (RNF-30). |
 | Depende de | Conversa (RL-01). Do Estudo, só o **formato** do progresso, que passa pela Conversa sem tradução (TM-02). |
 | É usado por | O Aluno. |
-| Estilo interno | Next.js (App Router, TypeScript) com as quatro pastas adaptadas: `app/` e componentes são a camada `api`, `lib/` é `domain` (D-38, decidida por delegação, confirmação pendente); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
+| Estilo interno | Next.js (App Router, TypeScript) com as quatro pastas adaptadas: `app/` e componentes são a camada `api`, `lib/` é `domain` (D-38, decidida por delegação e confirmada por quem responde pelo projeto em 2026-11-25); [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito; [estilo arquitetural, seção 4.2](../arquitetura/estilo-arquitetural.md#42-demais-serviços). |
 
 ### 3.5 Termos e rótulos sem contexto único
 
@@ -247,7 +247,7 @@ Erros: 404 (inexistente), 422 (entrada inválida) e 409 (conflito de simulado), 
 | Endpoint | Consumido pela tool | Entrada | Saída | Momento | Notas de fronteira |
 |---|---|---|---|---|---|
 | `POST /users` | `create_user` | `UserCreate` (nome até 50 caracteres, nível, data da prova opcional e não passada) | perfil com o `id` do aluno | n/a | INV-01 a INV-03; D-02 |
-| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome e nível; a data da prova não é alterável: PD-17) | perfil do aluno | n/a | 404 se o aluno não existe; 422 nome inválido ou nível inválido; INV-02 |
+| `PATCH /users/{id}` | `update_user` | `UserUpdate` (nome, nível e data da prova: D-47) | perfil do aluno | n/a | 404 se o aluno não existe; 422 nome inválido, nível inválido ou data da prova inválida ou passada (mesma validação do cadastro: D-02, D-47); INV-02, INV-03 |
 | `GET /users/{id}` | `get_user_profile` | `id` na rota | perfil do aluno | n/a | 404 se o aluno não existe |
 | `GET /topics` | `list_topics` | nenhuma | `TopicsOut` (domínios do exame, pesos, tópicos) | n/a | |
 | `POST /users/{id}/questions/next` | `next_questions` | `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | lista de `QuestionPublic` | **antes** da resposta | sem campos proibidos (FN-01, INV-10) |
@@ -269,7 +269,7 @@ A saída de cada tool é **exatamente o `dict` do client**, sem reescrever campo
 |---|---|---|---|---|
 | `create_user` | `POST /users` | CM-04 | nome, nível, data da prova | perfil do aluno (ou erro) |
 | `get_user_profile` | `GET /users/{id}` | RM-01 | `user_id` | perfil |
-| `update_user` | `PATCH /users/{id}` | CM-12 | `user_id`, nome, nível | perfil do aluno (ou erro) |
+| `update_user` | `PATCH /users/{id}` | CM-12 | `user_id`, nome, nível, data da prova (D-47) | perfil do aluno (ou erro) |
 | `list_topics` | `GET /topics` | RM-02 | nenhuma | domínios e tópicos |
 | `next_questions` | `POST /users/{id}/questions/next` | CM-05 | `user_id`, `n` (o Tutor pede 1 por vez: D-27), `domain?`, `topic?` | `QuestionPublic` |
 | `submit_answer` | `POST /users/{id}/answers` | CM-06 | `user_id`, `question_id`, `selected` | `AnswerResult` |
@@ -335,7 +335,7 @@ Dez regras de fronteira. As regras FN-01, FN-03, FN-07 e FN-10 sustentam o argum
 | TM-07 | **Conversa** e **Chat** | **Conversa:** troca de mensagens identificada por `thread_id` (o conteúdo). **Apresentação:** o chat é a interface. **Estudo e Integração:** não possuem. | `POST /chat` leva o `thread_id`; a Apresentação o mantém entre as mensagens. |
 | TM-08 | **Resposta** (do aluno) | **Estudo:** `selected`, as chaves das alternativas, e `AnswerResult`. **Conversa:** o texto livre do aluno ("a segunda") e o `reply` do Tutor. **Integração:** o argumento `selected` (lista de strings) de `submit_answer`. **Apresentação:** a mensagem digitada. | O Tutor mapeia o texto livre em chaves e ninguém confere (HS-13; [requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues), #36 e #37). É a tradução menos confiável do mapa e fica na Conversa; a Integração só valida o formato. |
 | TM-09 | **Erro** | **Estudo:** HTTP 404, 409 ou 422 com mensagem legível, sem detalhes internos (RF-13). **Integração:** `dict` `{ok: false, error, message, status}`, com mensagem em pt-BR para o LLM. **Conversa:** o Tutor explica a falha ao aluno em pt-BR (PO-10, QA-01) e tem erros próprios (422, 503, 502). **Apresentação:** estados de erro da tela, inclusive "agent-api fora do ar". | A Integração converte status e exceções em `dict` ([seção 7.1](#71-o-que-a-camada-anticorrupção-traduz)); a Conversa converte o `dict` em mensagem; a Apresentação, em estado de tela. |
-| TM-10 | **Data da prova** | **Estudo:** atributo `exam_date` do Aluno (opcional), base de `days_to_exam`. **Integração:** argumento de `create_user` e campo do perfil. **Conversa:** pode existir como fato da memória longa ("minha prova é dia 20"). **Apresentação:** a contagem regressiva, derivada dos dias até a prova do progresso. | Nenhuma tradução automática: o mesmo dado pode ter **duas fontes** (Estudo e memória longa). O Estudo é a fonte única da verdade (issue #4); o Estudo prevalece e o Tutor informa a data cadastrada (FN-10, D-15 decidida em 2026-11-23). |
+| TM-10 | **Data da prova** | **Estudo:** atributo `exam_date` do Aluno (opcional), base de `days_to_exam`. **Integração:** argumento de `create_user` e de `update_user` (alterável desde a D-47) e campo do perfil. **Conversa:** pode existir como fato da memória longa ("minha prova é dia 20"). **Apresentação:** a contagem regressiva, derivada dos dias até a prova do progresso. | Nenhuma tradução automática: o mesmo dado pode ter **duas fontes** (Estudo e memória longa). O Estudo é a fonte única da verdade (issue #4); o Estudo prevalece e o Tutor informa a data cadastrada (FN-10, D-15 decidida em 2026-11-23). |
 
 Dez termos. O glossário já qualifica "histórico", "sessão", "memória" e "resposta" em sua [seção 8](glossario.md#8-termos-ambíguos); esta tabela acrescenta **o que cada contexto entende** e **como o sentido é traduzido ao cruzar a fronteira**. Esta tabela atende a D-17.
 
@@ -437,14 +437,14 @@ Sem decidir: **A.** serviços separados, um por contexto (ROADMAP e especificaç
    | agent-api para redis | Redis | (suporte) |
    | agent-api para postgres | SQL (pgvector, pelo Mem0) | (suporte) |
 
-4. **Estilo interno de cada contexto:** definido na #5 em [estilo-arquitetural.md](../arquitetura/estilo-arquitetural.md) (Clean/Hexagonal nos quatro serviços, decisão de quem responde pelo projeto de 2026-11-23; ADR-0008 aceito; camadas decididas por delegação na D-38, com confirmação pendente).
+4. **Estilo interno de cada contexto:** definido na #5 em [estilo-arquitetural.md](../arquitetura/estilo-arquitetural.md) (Clean/Hexagonal nos quatro serviços, decisão de quem responde pelo projeto de 2026-11-23; ADR-0008 aceito; camadas decididas por delegação na D-38 e confirmadas por quem responde pelo projeto em 2026-11-25).
 5. **O que ficou para outras issues, sem invadir:** HLD e C4 (#6), ADRs (#7), threat model (#9) e DAS (#10). Esta issue antecipa referências a elas.
 6. **Defasagens encontradas sem corrigir** (fora do escopo): (a) o ROADMAP lista três contextos (item 1); (b) o modelo de leitura RM-06 ([event-storming.md](event-storming.md#7-modelos-de-leitura)) indica o frontend como consumidor do histórico da conversa, mas o RNF-07 limita o navegador às rotas `api/chat` e `api/progress` (registrado como D-22); (c) as fontes divergiam sobre o caminho do progresso até a Conversa (D-20, decidida em 2026-11-23: pela tool `get_progress`).
 7. **Defesa em profundidade na Integração (decisão da #28).** A issue #28 pede decidir e documentar se a tool `next_questions` filtra os campos proibidos mesmo que a Study API os envie por engano. Em aberto: se a resposta for sim, a saída deixa de ser exatamente o `dict` do client (F2-02, #27) e o RNF-01 ganha uma segunda camada de proteção. A decisão fica a registrar na #28.
 
 ## 11. Impacto nas perguntas em aberto
 
-Esta seção foi escrita antes das decisões de 2026-11-23 de quem responde pelo projeto (D-01, D-02, D-10, D-13 em parte, D-15, D-16, D-17, D-19 e D-20 já foram decididas: ver [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto)); as opções abaixo ficam como registro do que a fronteira muda. A tabela mostra onde a **fronteira de contexto** muda a pergunta e as opções **por contexto**, para quem responde pelo projeto decidir. Em 2026-11-25 as demais, inclusive D-21 e D-22, foram decididas pelo Tech Lead por delegação. D-20, D-21 e D-22 são perguntas **novas** desta issue, registradas em [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto).
+Esta seção foi escrita antes das decisões de 2026-11-23 de quem responde pelo projeto (D-01, D-02, D-10, D-13 em parte, D-15, D-16, D-17, D-19 e D-20 já foram decididas: ver [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto)); as opções abaixo ficam como registro do que a fronteira muda. A tabela mostra onde a **fronteira de contexto** muda a pergunta e as opções **por contexto**, para quem responde pelo projeto decidir. Em 2026-11-25 as demais, inclusive D-21 e D-22, foram decididas pelo Tech Lead por delegação e aprovadas por quem responde pelo projeto. D-20, D-21 e D-22 são perguntas **novas** desta issue, registradas em [duvidas-em-aberto.md](duvidas-em-aberto.md#1-perguntas-em-aberto).
 
 | ID | Contextos tocados | O que a fronteira muda | Opções por contexto (sem decidir) |
 |---|---|---|---|

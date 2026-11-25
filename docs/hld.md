@@ -6,7 +6,7 @@ Termos usados: **MCP** (Model Context Protocol): protocolo pelo qual a `agent-ap
 
 O HLD **resume e liga**; cada fato mora em um documento só: contextos e fronteiras em [contextos-delimitados.md](dominio/contextos-delimitados.md), requisitos em [requisitos.md](requisitos.md), comportamento sob carga e falha em [system-design.md](arquitetura/system-design.md), estrutura interna em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md), nuvem em [cloud-aws.md](arquitetura/cloud-aws.md).
 
-Estado: **rascunho para aprovação de quem responde pelo projeto**. O system design e o cloud AWS são **propostas**; as guardas de ação foram aceitas por delegação ([ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)); os ADRs estão aceitos (o 0012 a 0014 por delegação), exceto o ADR-0009 (proposto até a issue #73). Decisões de 2026-11-25: "Decidido pelo Tech Lead por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto no relatório de 2026-11-25." **A infraestrutura AWS não foi implantada.** O que está em aberto aponta para [duvidas-em-aberto.md](dominio/duvidas-em-aberto.md) (D-xx).
+Estado: **rascunho para aprovação de quem responde pelo projeto**. O system design e o cloud AWS são **propostas**; as guardas de ação foram aceitas por delegação e aprovadas por quem responde pelo projeto em 2026-11-25 ([ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)); os ADRs estão aceitos (o 0012 a 0014 por delegação, aprovados em 2026-11-25), exceto o ADR-0009 (proposto até a issue #73). Decisões de 2026-11-25: "Decidido pelo Tech Lead por delegação em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25." **A infraestrutura AWS não foi implantada.** O que está em aberto aponta para [duvidas-em-aberto.md](dominio/duvidas-em-aberto.md) (D-xx).
 
 ## 1. O sistema em uma frase
 
@@ -84,7 +84,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 
 | Contêiner | Contexto | Responsabilidade em uma linha | Estilo interno |
 |---|---|---|---|
-| `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router, com as quatro pastas adaptadas (D-38, confirmação pendente) |
+| `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router, com as quatro pastas adaptadas (D-38, confirmada em 2026-11-25) |
 | `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Clean/Hexagonal nas quatro pastas; portas `ShortMemory`, `LongMemory` e `LLMProvider` (D-27); nó de guarda (ADR-0013) |
 | `mcp-server` | BC-03 Integração | Expõe as 10 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
 | `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), aceito) |
@@ -92,7 +92,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 | `redis` | Suporte | Memória curta por `thread_id`, a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) e o rascunho do simulado (ADR-0014) | Atrás da porta `ShortMemory` |
 | `langfuse` | Suporte (EX-02) | Traces das conversas; opcional | v2, self-hosted (RC-01, D-32) |
 
-O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean e Vertical Slice e a escolha (resumo: Clean/Hexagonal em todos os serviços, decisão de quem responde pelo projeto de 2026-11-23, aceitando camadas vazias; as camadas por serviço foram decididas por delegação na D-38, com confirmação pendente) estão em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) e no [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) (issue #5).
+O estilo interno de cada serviço, a comparação entre Hexagonal, Onion, Clean e Vertical Slice e a escolha (resumo: Clean/Hexagonal em todos os serviços, decisão de quem responde pelo projeto de 2026-11-23, aceitando camadas vazias; as camadas por serviço foram decididas por delegação na D-38 e confirmadas por quem responde pelo projeto em 2026-11-25) estão em [estilo-arquitetural.md](arquitetura/estilo-arquitetural.md) e no [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md) (issue #5).
 
 ### 3.1 Fronteira de confiança
 
@@ -183,11 +183,11 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 ## 8. Premissas, restrições e riscos
 
-**Premissas** (cada uma tem origem; as de modelagem dependem da aprovação do responsável):
+**Premissas** (cada uma tem origem; as de modelagem, PD-NN, foram confirmadas por delegação e aprovadas por quem responde pelo projeto em 2026-11-25):
 
 - Escala-alvo de 1 a 3 alunos simultâneos, para demonstração e portfólio (DS-01); sem alta disponibilidade (RNF-26).
 - Equipe de uma pessoa; os contextos são desenhados como se tivessem donos distintos (PD-16).
-- Os quatro contextos e seus nomes foram confirmados na issue #4, sujeitos à aprovação (PD-07). Cada contexto acessa só os seus dados e nenhum código de domínio é compartilhado (PD-14).
+- Os quatro contextos e seus nomes foram confirmados na issue #4 e aprovados por quem responde pelo projeto em 2026-11-23 (PD-07, D-17). Cada contexto acessa só os seus dados e nenhum código de domínio é compartilhado (PD-14).
 - Com o Redis fora, o chat segue sem histórico e `submit_answer` é recusado (DS-03, Q-03).
 
 **Restrições:**
@@ -219,7 +219,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-Status: aceitos, exceto o ADR-0009, **proposto** até a issue #73 o revisar; o 0012, o 0013 e o 0014 foram **aceitos por delegação em 2026-11-25, sujeitos à aprovação final de quem responde pelo projeto no relatório de 2026-11-25**. O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20, o 0013 da D-27 e da D-40, o 0014 da D-48 e da D-49, e os demais da #7. Trechos defasados de ADRs aceitos: [docs/README.md](README.md#defasagens-conhecidas-de-documentos-aceitos).
+Status: aceitos, exceto o ADR-0009, **proposto** até a issue #73 o revisar; o 0012, o 0013 e o 0014 foram **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**. O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20, o 0013 da D-27 e da D-40, o 0014 da D-48 e da D-49, e os demais da #7. Trechos defasados de ADRs aceitos: [docs/README.md](README.md#defasagens-conhecidas-de-documentos-aceitos).
 
 | ADR | Decisão | Status | Onde este HLD a usa |
 |---|---|---|---|
@@ -234,8 +234,8 @@ Status: aceitos, exceto o ADR-0009, **proposto** até a issue #73 o revisar; o 0
 | [ADR-0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear | proposto (revisão pela #73) | RC-03 |
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` (meta de pelo menos 130 questões) | aceito | RC-02 |
 | [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS como cloud-alvo, Terraform, não aplicada por padrão e Docker Compose no desenvolvimento | aceito | Seção 7 |
-| [ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação | Nível 2 (sem seta direta ao Estudo) |
-| [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3, S2 só em modo de registro, envio do simulado montado pelo código | aceito por delegação | Seção 3.1, fluxo principal, HR-01 |
-| [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api | aceito por delegação | Seção 5, HR-10 |
+| [ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação e aprovado | Nível 2 (sem seta direta ao Estudo) |
+| [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3, S2 só em modo de registro, envio do simulado montado pelo código | aceito por delegação e aprovado | Seção 3.1, fluxo principal, HR-01 |
+| [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api | aceito por delegação e aprovado | Seção 5, HR-10 |
 
-**RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; aceita por delegação em 2026-11-25, sujeita à aprovação final de quem responde pelo projeto no relatório de 2026-11-25). Documenta o raciocínio do ADR-0001, escrita depois dele, e propôs as guardas de ação do HR-01, aceitas no ADR-0013.
+**RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; aceita por delegação em 2026-11-25 e aprovada por quem responde pelo projeto em 2026-11-25). Documenta o raciocínio do ADR-0001, escrita depois dele, e propôs as guardas de ação do HR-01, aceitas no ADR-0013.

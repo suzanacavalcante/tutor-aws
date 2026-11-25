@@ -1,8 +1,8 @@
 # ADR-0013: Guardas de ação A1 a A3 adotadas, S2 só em modo de registro, envio do simulado montado pelo código
 
-- **Status:** aceito por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto no relatório de 2026-11-25
+- **Status:** aceito por delegação em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25
 - **Data:** 2026-11-25
-- **Decisores:** Tech Lead, por delegação de quem responde pelo projeto (2026-11-25), sujeito à aprovação final no relatório de 2026-11-25; fecha a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) e a [D-40](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)
+- **Decisores:** Tech Lead, por delegação de quem responde pelo projeto (2026-11-25) e aprovado por quem responde pelo projeto em 2026-11-25; fecha a [D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) e a [D-40](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)
 
 ## Contexto
 
@@ -78,6 +78,6 @@ Por quê: a garantia em código é testável sem LLM e aplica a autorização a 
 ## Links
 
 - **Requisitos:** [RNF-02, RNF-05, RNF-06, RF-07, RF-15, RC-04](../requisitos.md); [INV-46 e INV-63](../dominio/agregados-e-invariantes.md)
-- **RFC:** [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) (aceita por delegação em 2026-11-25)
+- **RFC:** [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) (aceita por delegação e aprovada por quem responde pelo projeto em 2026-11-25)
 - **LLD / componentes afetados:** `agent-api` (montagem das tools por estado, nó de guarda, porta `LLMProvider`), `study-api` (registro de questão servida); issues #13, #20, #29, #31, #33 e #36
 - **ADRs relacionados:** complementa o [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md) sem editá-lo; o nó de guarda fica dentro do ciclo do `agent` do [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md), sem mudar os três nós de nível superior; [ADR-0003](0003-redis-para-memoria-curta.md) (estado da questão pendente); [ADR-0014](0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)

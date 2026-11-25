@@ -1,8 +1,8 @@
 # ADR-0014: Rascunho do simulado no Redis e envio automático pela agent-api
 
-- **Status:** aceito por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto no relatório de 2026-11-25
+- **Status:** aceito por delegação em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25
 - **Data:** 2026-11-25
-- **Decisores:** guardar o rascunho no Redis é decisão de quem responde pelo projeto (D-03, 2026-11-23); o restante foi decidido pelo Tech Lead por delegação de quem responde pelo projeto (2026-11-25), sujeito à aprovação final no relatório de 2026-11-25; fecha a [D-48](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) e a [D-49](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)
+- **Decisores:** guardar o rascunho no Redis é decisão de quem responde pelo projeto (D-03, 2026-11-23); o restante foi decidido pelo Tech Lead por delegação de quem responde pelo projeto (2026-11-25) e aprovado por quem responde pelo projeto em 2026-11-25; fecha a [D-48](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) e a [D-49](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)
 
 ## Contexto
 

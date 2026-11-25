@@ -1,8 +1,8 @@
 # ADR-0012: O GET /progress da agent-api usa a tool get_progress pelo cliente MCP, sem HTTP direto à study-api
 
-- **Status:** aceito por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto no relatório de 2026-11-25
+- **Status:** aceito por delegação em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25
 - **Data:** 2026-11-25
-- **Decisores:** a D-20 foi decidida por quem responde pelo projeto em 2026-11-23, ao aceitar a recomendação do Tech Lead; o ADR foi aceito pelo Tech Lead por delegação de quem responde pelo projeto em 2026-11-25, sujeito à aprovação final no relatório de 2026-11-25
+- **Decisores:** a D-20 foi decidida por quem responde pelo projeto em 2026-11-23, ao aceitar a recomendação do Tech Lead; o ADR foi aceito pelo Tech Lead por delegação de quem responde pelo projeto em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25
 
 ## Contexto
 

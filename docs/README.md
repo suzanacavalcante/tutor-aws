@@ -21,7 +21,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## ADRs
 
-Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25, sujeitos à aprovação final de quem responde pelo projeto no relatório de 2026-11-25**; o 0009 fica **proposto** até a issue #73 revisá-lo.
+Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009 fica **proposto** até a issue #73 revisá-lo.
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -36,9 +36,9 @@ Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (202
 | [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear (revisão pela #73) | proposto |
 | [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | aceito |
 | [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose | aceito |
-| [0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação em 2026-11-25 (sujeito à aprovação final) |
-| [0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3 adotadas, S2 só em modo de registro, envio do simulado montado pelo código (D-27, D-40) | aceito por delegação em 2026-11-25 (sujeito à aprovação final) |
-| [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (sujeito à aprovação final) |
+| [0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
+| [0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3 adotadas, S2 só em modo de registro, envio do simulado montado pelo código (D-27, D-40) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
+| [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
 
 ### Defasagens conhecidas de documentos aceitos
 
@@ -52,11 +52,11 @@ ADRs aceitos não se editam (ver Convenções). Os trechos abaixo ficaram defasa
 | [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md), linha 51 | Dados pessoais sem política de retenção ou exclusão; adaptador Bedrock em aberto | RNF-30 (D-43); D-34 decidida, com ADR na implementação do adaptador |
 | [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md), linha 48 | A RL-04 está em aberto | RL-04 retirada ([ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md)) |
 | [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md), linhas 6 e 16 | O nó de guarda continua proposta | Nó de guarda adotado para `submit_answer` (ADR-0013) |
-| [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), linha 68 | Onde ficam LangGraph, FastMCP e Next.js está em aberto (D-38) | D-38, decidida por delegação, com confirmação pendente ([estilo arquitetural, seção 4.2](arquitetura/estilo-arquitetural.md#42-demais-serviços)) |
+| [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), linha 68 | Onde ficam LangGraph, FastMCP e Next.js está em aberto (D-38) | D-38, decidida por delegação e confirmada por quem responde pelo projeto em 2026-11-25 ([estilo arquitetural, seção 4.2](arquitetura/estilo-arquitetural.md#42-demais-serviços)) |
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md), linha 54 | A lista fechada de tópicos segue na D-12 | Decidida na D-12 (2026-11-23) |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linha 24 | D-41 em aberto | D-41 decidida por delegação (2026-11-25) |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linha 119 | D-13 em aberto | D-13 decidida (2026-11-23) |
-| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), seção "Decisão final" | "Em discussão. Não aceita." | O status da RFC (aceita por delegação em 2026-11-25) e o ADR-0013 |
+| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), seção "Decisão final" | "Em discussão. Não aceita." | O status da RFC (aceita por delegação e aprovada por quem responde pelo projeto em 2026-11-25) e o ADR-0013 |
 
 Sobre a data da prova, o ADR-0004 não está defasado: o Mem0 pode guardar a data como fato e o Estudo prevalece (FN-10).
 
@@ -64,7 +64,7 @@ Sobre a data da prova, o ADR-0004 não está defasado: o Mem0 pode guardar a dat
 
 | RFC | Tema | Status |
 |---|---|---|
-| [0001](rfc/0001-llm-como-componente-nao-confiavel.md) | LLM como componente não confiável: fronteira de confiança e guardas de ação | aceita por delegação em 2026-11-25 (sujeita à aprovação final); registro no ADR-0013 |
+| [0001](rfc/0001-llm-como-componente-nao-confiavel.md) | LLM como componente não confiável: fronteira de confiança e guardas de ação | aceita por delegação em 2026-11-25 (aprovada por quem responde pelo projeto em 2026-11-25); registro no ADR-0013 |
 
 ## Convenções
 
