@@ -1,6 +1,6 @@
 # RFC-0001: LLM como componente não confiável
 
-- **Status:** em discussão
+- **Status:** aceita por delegação em 2026-11-25, sujeita à aprovação final de quem responde pelo projeto no relatório de 2026-11-25 (A1, A2 e A3 aceitas; S2 só em modo de registro; botões não adotados; registro no [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md))
 - **Autor:** arquitetura do projeto (issue #8), redação assistida por IA; decisão da responsável
 - **Data:** 2026-11-23
 
