@@ -38,7 +38,7 @@ flowchart LR
 O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele é uma **proposta, ainda aguardando a aprovação de quem responde pelo projeto**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação em 2026-11-25, sujeitas à aprovação final. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):
 
 - **Escala-alvo:** 1 a 3 alunos simultâneos (demonstração e portfólio). O gargalo é o LLM local, e o que mudaria para escalar 100 vezes é descrito, mas não projetado.
-- **Latência:** meta de p95 ≤ 10 s por turno, sem fila (D-28), e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
+- **Latência:** meta de p95 ≤ 10 s por turno, sem fila (D-28, decidida por delegação em 2026-11-25), e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
 - **Redis fora do ar:** o chat segue para conversa e leitura, sem histórico, e o registro de resposta é recusado com mensagem clara.
 Aceito por delegação em 2026-11-25, sujeito à aprovação final de quem responde pelo projeto ([RFC-0001](docs/rfc/0001-llm-como-componente-nao-confiavel.md), [ADR-0013](docs/adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)):
 
@@ -61,7 +61,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | ADRs 0001 a 0014: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (sujeitos à aprovação final) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
 | RFC-0001, LLM como componente não confiável (PR #74; aceita por delegação em 2026-11-25): fronteira de confiança e guardas de ação (ADR-0013) | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como aceitas (ADR-0013) | [threat-model.md](docs/seguranca/threat-model.md) |
-| Dúvidas em aberto e decisões pendentes da responsável | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
+| Dúvidas, decisões (as de 2026-11-25 por delegação, sujeitas à aprovação final) e pendências de quem responde pelo projeto | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 
 ## O que vem a seguir
 

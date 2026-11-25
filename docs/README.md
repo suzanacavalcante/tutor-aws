@@ -48,7 +48,7 @@ ADRs aceitos não se editam (ver Convenções). Os trechos abaixo ficaram defasa
 |---|---|---|
 | [ADR-0001](adr/0001-correcao-e-gabarito-fora-do-llm.md), linhas 6, 23 e 61 | As guardas A1 a A3 e o filtro S2 continuam proposta | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md): A1 a A3 aceitas, S2 só em modo de registro |
 | [ADR-0002](adr/0002-mcp-como-camada-de-tools.md), linhas 10 e 14 | "Nove tools" | São 10 tools (RF-14; `update_user`, D-02) |
-| [ADR-0003](adr/0003-redis-para-memoria-curta.md), linhas 6, 14 e 16 | O conteúdo do Redis é perdível sem dano; a guarda de escrita continua proposta | O rascunho do simulado é exceção ([ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)); guardas no ADR-0013 |
+| [ADR-0003](adr/0003-redis-para-memoria-curta.md), linhas 6, 14 e 16 | O conteúdo do Redis é perdível sem dano; a guarda de escrita continua proposta; linha 16: "a Q-03 não foi editada em requisitos.md" | O rascunho do simulado é exceção ([ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)); guardas no ADR-0013; Q-03 registrada em requisitos.md em 2026-11-25 |
 | [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md), linha 51 | Dados pessoais sem política de retenção ou exclusão; adaptador Bedrock em aberto | RNF-30 (D-43); D-34 decidida, com ADR na implementação do adaptador |
 | [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md), linha 48 | A RL-04 está em aberto | RL-04 retirada ([ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md)) |
 | [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md), linhas 6 e 16 | O nó de guarda continua proposta | Nó de guarda adotado para `submit_answer` (ADR-0013) |

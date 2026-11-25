@@ -78,7 +78,7 @@ sequenceDiagram
     FE-->>Aluno: reply como texto inerte (FN-09)
 ```
 
-Notas: a ordem `recall`, `agent`, `remember` é a do grafo ([estilo, 5.2](estilo-arquitetural.md#52-agent-api)); se o `remember` bloqueia a resposta é decisão em aberto de F3-05/F3-06 ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)) e pesa na seção 4. A guarda `[A2]` é um nó entre `agent` e `tools` (D-27, ADR-0013); `[S2]` só registra no trace, sem bloquear. **Modo cadastro (decisão D-01, 2026-11-23):** sem `user_id`, só `create_user` é exposta; o código lê o id do resultado da tool, guarda na sessão e o devolve na resposta, e depois do cadastro `create_user` sai da lista. É uma regra de exposição decidida, que a A1 (seção 11) incorpora.
+Notas: a ordem `recall`, `agent`, `remember` é a do grafo ([estilo, 5.2](estilo-arquitetural.md#52-agent-api)); se o `remember` bloqueia a resposta é decisão em aberto de F3-05/F3-06 ([requisitos, 9.3](../requisitos.md#93-encaminhamentos-para-outras-issues)) e pesa na seção 4. A guarda `[A2]` fica dentro do ciclo do `agent` (subgrafo entre a decisão do modelo e a execução da tool), como o ADR-0006, linha 16, prevê; os três nós de nível superior não mudam (RF-15; D-27, ADR-0013); `[S2]` só registra no trace, sem bloquear. **Modo cadastro (decisão D-01, 2026-11-23):** sem `user_id`, só `create_user` é exposta; o código lê o id do resultado da tool, guarda na sessão e o devolve na resposta, e depois do cadastro `create_user` sai da lista. É uma regra de exposição decidida, que a A1 (seção 11) incorpora.
 
 ### 3.2 Pedir questão
 
@@ -196,7 +196,7 @@ sequenceDiagram
     AG->>RD: lê o rascunho
     AG->>MC: submit_mock_exam (sem retry, P-03)
     MC->>ST: POST /users/id/mock-exams/id/submit
-    Note over ST: 404 se o simulado não é do aluno (D-10). 409 se já finalizado (INV-27) ou depois do prazo mais 2 min (D-49), 422 se questão fora do simulado (INV-28)
+    Note over ST: 404 se o simulado não é do aluno (D-10). 409 se já finalizado (INV-27), no envio manual depois do prazo (D-07) ou no automático depois do prazo mais 2 min (D-49), 422 se questão fora do simulado (INV-28)
     ST->>PG: transação tudo ou nada: Attempts, ReviewStates e nota
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o resultado devolve por questão os campos proibidos juntos, logo depois da submissão (D-13, decidida)
     ST-->>MC: MockExamResult com aviso de estimativa (FN-08)
@@ -204,7 +204,7 @@ sequenceDiagram
     AG-->>Aluno: nota estimada, sempre com o aviso
 ```
 
-O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a partir das mensagens do aluno ([D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) item 3, ADR-0013). **Envio automático** (D-49, [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)): uma tarefa periódica da `agent-api`, a cada 30 s, lê o rascunho dos simulados completos com prazo vencido e chama `submit_mock_exam` pelo cliente MCP, fora do laço do LLM, com `finish_mode` automático. A Study API aceita a submissão até o prazo mais 2 minutos e não lê o Redis (FN-06); sem envio até lá, o simulado vira **abandonado** (D-50), verificado no próximo acesso. Com o Redis fora, o rascunho se perde, o Tutor avisa e `submit_mock_exam` é recusado.
+O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a partir das mensagens do aluno ([D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) item 3, ADR-0013). **Envio automático** (D-49, [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)): uma tarefa periódica da `agent-api`, a cada 30 s, lê o rascunho dos simulados completos com prazo vencido e chama `submit_mock_exam` pelo cliente MCP, fora do laço do LLM, com `finish_mode` automático. A Study API não lê o Redis (FN-06); a tolerância de 2 minutos vale só para o envio automático da `agent-api` (`finish_mode` automático); depois do prazo, o envio manual é recusado com 409 (D-07), e o automático, depois do prazo mais 2 minutos; sem envio automático até lá, o simulado vira **abandonado** (D-50), verificado no próximo acesso. Com o Redis fora, o rascunho se perde, o Tutor avisa e `submit_mock_exam` é recusado.
 
 **O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado inteiro e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 
@@ -228,7 +228,7 @@ Leituras: (1) o `remember` bloqueante só cabe se o turno tiver no máximo uma t
 
 | Fluxo sem LLM | Meta | Origem |
 |---|---|---|
-| `questions/next`, `answers`, `progress`, `review-queue` na `study-api` | p95 < 300 ms (10 requisições concorrentes por 30 s, seed de ~60 questões) | RNF-13, P-01 |
+| `questions/next`, `answers`, `progress`, `review-queue` na `study-api` | p95 < 300 ms (10 requisições concorrentes por 30 s, seed de pelo menos 65 questões, lote 1, Q-04) | RNF-13, P-01 |
 | `POST /users/{id}/mock-exams` e `POST /users/{user_id}/mock-exams/{id}/submit` | p95 < 1 s (**premissa PS-03**: o RNF-13 não os cobre; o submit grava dezenas de tentativas em uma transação) | a validar na #21 |
 
 O que dá visibilidade: latência por nó no trace do Langfuse (RNF-14, QA-10); o frontend mostra "digitando" durante a espera; o timeout total do `/chat` é o teto de 30 s, e o do LLM é configurável (RNF-12).
@@ -240,7 +240,7 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | Dependência | O que o aluno vê quando cai | Timeout, retry e circuit breaker | Obrigatória? | Requisito |
 |---|---|---|---|---|
 | **postgres** (banco da aplicação) | Conversa continua; qualquer tool que dependa da `study-api` responde com mensagem clara de indisponibilidade. `study-api` responde erro genérico sem detalhe (503, **premissa PS-04**). O Mem0 também perde o `pgvector` (linha abaixo). | Sem retry de escrita. Leituras seguem P-03. | Sim, para estudar | RNF-09, RNF-26 |
-| **redis** | **Decidido (DS-03, Q-03):** conversa e leitura seguem **sem histórico**; `submit_answer` **recusado** com mensagem clara (a guarda não valida a questão pendente). Consequência decidida (D-27): `next_questions` e `submit_answer` saem da lista de tools e o Tutor avisa que responder questões está indisponível. | Timeout curto na porta `ShortMemory` (PS-05); falha vira log, nunca exceção solta. Sem retry (2 s a mais por turno não se justificam). | Sim, para responder questões; opcional para conversar. Com o rascunho do simulado no Redis (D-03), a queda também faz perder as respostas ainda não enviadas e `submit_mock_exam` é recusado; sem envio até o prazo mais 2 minutos, o completo vira abandonado (D-48, D-49) | RNF-11, QA-07 |
+| **redis** | **Decidido (DS-03, Q-03):** conversa e leitura seguem **sem histórico**; `submit_answer` **recusado** com mensagem clara (a guarda não valida a questão pendente). Consequência decidida (D-27): `next_questions` e `submit_answer` saem da lista de tools e o Tutor avisa que responder questões está indisponível. | Timeout curto na porta `ShortMemory` (PS-05); falha vira log, nunca exceção solta. Sem retry (2 s a mais por turno não se justificam). | Sim, para responder questões; opcional para conversar. Com o rascunho do simulado no Redis (D-03), a queda também faz perder as respostas ainda não enviadas e `submit_mock_exam` é recusado; sem envio automático até o prazo mais 2 minutos (a tolerância vale só para ele), o completo vira abandonado (D-48, D-49) | RNF-11, QA-07 |
 | **Mem0 e pgvector** | Chat segue sem memória longa (menos personalização); `remember` perdido. | Timeout de 1 s no recall (RNF-14). Sem retry. Após falha, **pular o recall por uma janela curta** (PS-06) para não pagar o timeout em todo turno. Inicialização preguiçosa, sem derrubar a subida. | **Opcional** | RNF-08 |
 | **langfuse** | Nada: só ficam sem trace. | Envio assíncrono, em segundo plano; falha vira log. Só ativo com chaves. | **Opcional** | RNF-08, RNF-18 |
 | **LLM** (`LLMProvider`, local) | Erro claro (502 ou mensagem ao aluno), sem detalhe interno; inclui o 503 do Ollama com a fila cheia (PS-08), tratado como provedor indisponível; nenhuma tool é chamada sem o LLM. | Timeout configurável, teto de 30 s (RNF-12). **Sem retry** do LLM no mesmo turno (um retry dobraria o teto) e **sem modelo de fallback** (seção 13). | Sim | RNF-12 |
@@ -293,7 +293,7 @@ Escala-alvo **DS-01**: 1 a 3 alunos simultâneos. Os números abaixo são **prem
 | Chamadas ao LLM por turno | 2 a 4 (decide a tool, compõe a resposta, e `remember` se houver) | Seção 4, RNF-24 |
 | Tokens por chamada | ~1.500 de entrada e ~200 de saída | PS-02 |
 | **Tokens por sessão** | 20 turnos x 3,5 chamadas x 1.700 tokens ~ **119 mil** | Cálculo sobre as premissas acima |
-| Banco de questões | ~60 questões no seed | RNF-13 |
+| Banco de questões | pelo menos 65 questões no seed (lote 1, Q-04) | RNF-13, Q-04 |
 
 **Custo:** com o LLM local, o custo variável por aluno é **zero em moeda** (a máquina e a energia estão fora do cálculo). Se o provedor mudar para uma API paga, o custo por sessão é `tokens de entrada x preço de entrada + tokens de saída x preço de saída`; os **preços não foram verificados** e não são afirmados aqui. Sem teto de custo por conversa no MVP local; no Bedrock, vale o teto da demonstração (Q-06, decidida por delegação em 2026-11-25).
 

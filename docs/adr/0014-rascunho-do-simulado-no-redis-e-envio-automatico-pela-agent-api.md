@@ -16,7 +16,7 @@ Adotamos:
 2. **TTL:** simulado completo, prazo mais 15 minutos; simulado de domínio, 7 dias.
 3. **Redis fora:** o rascunho se perde, o Tutor avisa e `submit_mock_exam` é recusado (falha fechada, DS-03).
 4. **Envio manual e automático:** feitos pela `agent-api`, que lê o rascunho e chama `submit_mock_exam` pelo cliente MCP fora do laço do LLM (como no [ADR-0012](0012-get-progress-da-agent-api-pela-tool-get-progress.md)). A Study API continua sem ler o Redis (FN-06).
-5. **Prazo do completo:** uma tarefa periódica da `agent-api`, a cada 30 s, envia os rascunhos de simulados completos com prazo vencido (`finish_mode` automático). A Study API aceita a submissão até o prazo mais 2 minutos de tolerância e recusa depois, com 409; sem envio até lá, o simulado vira **abandonado** (D-50), verificado sob demanda no próximo acesso. O progresso traz `deadline_at` e `server_time`, para o painel calcular o tempo restante sem depender do relógio do navegador.
+5. **Prazo do completo:** uma tarefa periódica da `agent-api`, a cada 30 s, envia os rascunhos de simulados completos com prazo vencido (`finish_mode` automático). A tolerância de 2 minutos vale só para o envio automático da `agent-api` (`finish_mode` automático); depois do prazo, o envio manual é recusado com 409 (D-07), e o automático, depois do prazo mais 2 minutos; sem envio automático até lá, o simulado vira **abandonado** (D-50), verificado sob demanda no próximo acesso. O progresso traz `deadline_at` e `server_time`, para o painel calcular o tempo restante sem depender do relógio do navegador.
 
 Este ADR registra a **exceção ao ADR-0003** sem editá-lo (a defasagem está listada em [docs/README.md](../README.md#defasagens-conhecidas-de-documentos-aceitos)).
 

@@ -31,7 +31,7 @@ Por quê: a garantia em código é testável sem LLM e aplica a autorização a 
 
 ### Alternativa A: só prompt e eval (nenhuma guarda)
 
-- **Prós:** nenhum código novo; grafo de três nós como no [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md).
+- **Prós:** nenhum código novo; sem guarda no ciclo do `agent` do [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md).
 - **Contras:** o registro do aluno depende do comportamento do modelo, frágil sob pressão no teste informal (risco alto em AM-05).
 
 ### Alternativa B: A2 também para `submit_mock_exam`
@@ -64,7 +64,7 @@ Por quê: a garantia em código é testável sem LLM e aplica a autorização a 
 
 ### Negativas
 
-- Um nó a mais no grafo, além dos três do ADR-0006 (aceito, não editado; a defasagem está listada em [docs/README.md](../README.md#defasagens-conhecidas-de-documentos-aceitos)).
+- O nó de guarda fica dentro do ciclo do `agent` (subgrafo entre a decisão do modelo e a execução da tool), como o ADR-0006, linha 16, prevê; os três nós de nível superior não mudam (RF-15). O `agent` deixa de ser um agente pronto e vira subgrafo próprio, com mais código a manter e testar (o ADR-0006, aceito e não editado, ainda chama o nó de proposta: [docs/README.md](../README.md#defasagens-conhecidas-de-documentos-aceitos)).
 - A Study API ganha um registro de questão servida (D-26) e um invariante novo; muda o schema (#13, #20).
 - Parser e testes a manter; com Redis fora, o aluno não pratica (falha fechada).
 
@@ -80,4 +80,4 @@ Por quê: a garantia em código é testável sem LLM e aplica a autorização a 
 - **Requisitos:** [RNF-02, RNF-05, RNF-06, RF-07, RF-15, RC-04](../requisitos.md); [INV-46 e INV-63](../dominio/agregados-e-invariantes.md)
 - **RFC:** [RFC-0001](../rfc/0001-llm-como-componente-nao-confiavel.md) (aceita por delegação em 2026-11-25)
 - **LLD / componentes afetados:** `agent-api` (montagem das tools por estado, nó de guarda, porta `LLMProvider`), `study-api` (registro de questão servida); issues #13, #20, #29, #31, #33 e #36
-- **ADRs relacionados:** complementa o [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md) sem editá-lo; acrescenta o nó de guarda ao grafo do [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md); [ADR-0003](0003-redis-para-memoria-curta.md) (estado da questão pendente); [ADR-0014](0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)
+- **ADRs relacionados:** complementa o [ADR-0001](0001-correcao-e-gabarito-fora-do-llm.md) sem editá-lo; o nó de guarda fica dentro do ciclo do `agent` do [ADR-0006](0006-langgraph-com-grafo-de-3-nos.md), sem mudar os três nós de nível superior; [ADR-0003](0003-redis-para-memoria-curta.md) (estado da questão pendente); [ADR-0014](0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)
