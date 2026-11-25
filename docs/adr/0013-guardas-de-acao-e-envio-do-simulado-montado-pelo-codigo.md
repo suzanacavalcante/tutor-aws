@@ -14,7 +14,7 @@ Adotamos as guardas do [system design, seção 11](../arquitetura/system-design.
 
 | Item | Decisão |
 |---|---|
-| A1, exposição por estado | `submit_answer` só é exposta com questão pendente; `submit_mock_exam`, só com simulado em andamento; `create_user`, só sem `user_id` (D-01). `update_user` e `start_mock_exam` ficam sempre expostas com `user_id`: a Study API garante um simulado completo por vez (INV-54) e alterar nome e nível é reversível. |
+| A1, exposição por estado | `submit_answer` só é exposta com questão pendente; `submit_mock_exam`, só com simulado em andamento; `create_user`, só sem `user_id` (D-01). `update_user` e `start_mock_exam` ficam sempre expostas com `user_id`: a Study API garante um simulado completo por vez (INV-54) e alterar nome, nível e data da prova é reversível (D-47). |
 | A2, nó de guarda | Vale para `submit_answer`: a alternativa aparece na última mensagem do aluno, com parser conservador (só formas explícitas) e confirmação do aluno na ambiguidade; `question_id` do estado; `user_id` do sistema; chamada não repetida. Reprovou: descarta a chamada e emite o evento `guard_blocked`. |
 | A3, invariante na Study API | Resposta avulsa só é aceita com registro de questão servida e ainda aberto (D-26, INV-63); repetida ou sem registro: 409. |
 | `submit_mock_exam` | Não leva respostas do LLM: o código monta o envio a partir do rascunho do simulado e do `mock_exam_id` do estado e ignora os argumentos de respostas que o LLM emitir (rascunho e envio: [ADR-0014](0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)). |

@@ -183,7 +183,7 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 
 ## 8. Premissas, restrições e riscos
 
-**Premissas** (cada uma tem origem; as de modelagem, PD-NN, foram confirmadas por delegação e aprovadas por quem responde pelo projeto em 2026-11-25):
+**Premissas** (cada uma tem origem; as de modelagem, PD-NN, foram confirmadas ou ajustadas por delegação e aprovadas por quem responde pelo projeto em 2026-11-25, exceto a PD-17, revista na D-47):
 
 - Escala-alvo de 1 a 3 alunos simultâneos, para demonstração e portfólio (DS-01); sem alta disponibilidade (RNF-26).
 - Equipe de uma pessoa; os contextos são desenhados como se tivessem donos distintos (PD-16).
