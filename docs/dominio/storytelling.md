@@ -88,7 +88,7 @@ flowchart LR
 
 Papel do agente vs. Study API: o Tutor só **repassa** os dados; quem valida o nível e a data e quem guarda o perfil é a Study API. A data da prova também vai para a Memória longa como fato conversacional, o que cria duas cópias da informação (ver [D-15](duvidas-em-aberto.md#1-perguntas-em-aberto)).
 
-Pontos de atenção levantados por esta história, **decididos em 2026-11-23** por quem responde pelo projeto: o `POST /chat` aceita `user_id` ausente (modo cadastro) e o código devolve o id ([D-01](duvidas-em-aberto.md#1-perguntas-em-aberto)); nome e nível podem ser alterados, a data da prova passada é recusada e a data não é alterável depois do cadastro (premissa PD-17: [D-02](duvidas-em-aberto.md#1-perguntas-em-aberto) e [D-47](duvidas-em-aberto.md#1-perguntas-em-aberto)). Em aberto: recuperar um id perdido ([D-55](duvidas-em-aberto.md#1-perguntas-em-aberto)).
+Pontos de atenção levantados por esta história, **decididos em 2026-11-23** por quem responde pelo projeto: o `POST /chat` aceita `user_id` ausente (modo cadastro) e o código devolve o id ([D-01](duvidas-em-aberto.md#1-perguntas-em-aberto)); nome e nível podem ser alterados, a data da prova passada é recusada e a data não é alterável depois do cadastro (premissa PD-17: [D-02](duvidas-em-aberto.md#1-perguntas-em-aberto) e [D-47](duvidas-em-aberto.md#1-perguntas-em-aberto)). Um id perdido não se recupera no MVP: o painel e o chat mostram o código com "anote seu código" ([D-55](duvidas-em-aberto.md#1-perguntas-em-aberto), decisão de produto por delegação em 2026-11-25).
 
 ## História 2: o aluno responde uma questão e é corrigido
 
@@ -180,7 +180,7 @@ flowchart LR
 | 4 | Study API | cria | simulado (`MockExam`), ainda sem `finished_at` | (grava) | RF-09; evento `SimuladoIniciado` |
 | 5 | Study API | entrega | **simulado público** (questões sem `correct_keys`, `explanation`, `why_wrong`) | Tutor | RF-09, RNF-01 |
 | 6 | Tutor | apresenta | questões do simulado, como vieram | Aluno | RF-16 |
-| 7 | Aluno | responde | alternativas marcadas para cada questão; pode voltar a uma questão, e o Tutor avisa "faltam N, quer voltar ou entregar assim?" | Tutor | RF-15; D-03 (as respostas parciais ficam no rascunho, no Redis: D-48) |
+| 7 | Aluno | responde | alternativas marcadas para cada questão; pode voltar a uma questão, e o Tutor avisa "faltam N, quer voltar ou entregar assim?" | Tutor | RF-15; D-03 (as respostas parciais ficam no rascunho, no Redis, gravado pela `agent-api`: D-48) |
 | 8 | Tutor | submete | respostas do simulado (`{question_id: selected}`) | Study API | tool `submit_mock_exam` → `POST /users/{user_id}/mock-exams/{id}/submit` (RF-10; 404 se o simulado não é do aluno: D-10) |
 | 9 | Study API | corrige | respostas, uma a uma | respostas corrigidas | `grade` (RF-06, RN-04) |
 | 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico de estudo do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
@@ -191,7 +191,7 @@ flowchart LR
 
 Papel do agente vs. Study API: o Tutor não compõe o simulado, não corrige e **não calcula nenhuma nota**; só apresenta o que a API devolveu. A distribuição proporcional (3), a correção (9) e a nota (11) são determinísticas e testáveis sem LLM.
 
-Pontos de atenção: **decididos em 2026-11-23**: o simulado completo tem prazo de 90 minutos contado pelo servidor e é enviado sozinho ao fim ([D-07](duvidas-em-aberto.md#1-perguntas-em-aberto)); o resultado traz percentual e faixa por domínio, sem nota de 100 a 1000 por domínio ([D-09](duvidas-em-aberto.md#1-perguntas-em-aberto)); questões em branco contam como erradas ([D-03](duvidas-em-aberto.md#1-perguntas-em-aberto)). Em aberto: como o envio automático e o rascunho funcionam e o que é "abandonado" ([D-48](duvidas-em-aberto.md#1-perguntas-em-aberto) a [D-50](duvidas-em-aberto.md#1-perguntas-em-aberto)); como escolher as questões dentro de cada domínio ([D-11](duvidas-em-aberto.md#1-perguntas-em-aberto)); o tamanho do simulado com banco menor ([Q-04](../requisitos.md#92-perguntas-em-aberto)).
+Pontos de atenção: **decididos em 2026-11-23**: o simulado completo tem prazo de 90 minutos contado pelo servidor e é enviado sozinho ao fim ([D-07](duvidas-em-aberto.md#1-perguntas-em-aberto)); o resultado traz percentual e faixa por domínio, sem nota de 100 a 1000 por domínio ([D-09](duvidas-em-aberto.md#1-perguntas-em-aberto)); questões em branco contam como erradas ([D-03](duvidas-em-aberto.md#1-perguntas-em-aberto)). Decididos depois: como escolher as questões dentro de cada domínio ([D-11](duvidas-em-aberto.md#1-perguntas-em-aberto), 2026-11-23); e, por delegação em 2026-11-25, como o envio automático e o rascunho funcionam e o que é "abandonado" ([D-48](duvidas-em-aberto.md#1-perguntas-em-aberto) a [D-50](duvidas-em-aberto.md#1-perguntas-em-aberto)) e que o completo só existe com pelo menos 65 questões no banco ([Q-04](../requisitos.md#92-perguntas-em-aberto)).
 
 ## História 4: o aluno erra uma questão e a revisão é agendada
 
@@ -259,7 +259,7 @@ flowchart LR
 | 4 | Study API | recusa e devolve | erro de conflito (**409**), sem gravar nada | Tutor | RF-10, RF-13, RNF-06, QA-11: nenhum `Attempt` novo |
 | 5 | Tutor | informa | mensagem em pt-BR explicando o conflito, sem inventar nota | Aluno | RF-14, RF-16: erro vira texto legível |
 
-Papel do agente vs. Study API: o Tutor **não decide** que o simulado está finalizado; só traduz o erro devolvido. A D-13 (decidida em 2026-11-23) quer que o aluno veja o histórico de suas notas: o resumo fica no histórico de simulados (RF-30, premissa PD-22) e o resultado pode ser relido por `GET /users/{user_id}/mock-exams/{id}` (premissa PD-23); se isso for confirmado, o passo 5 pode oferecer mostrar o resultado de novo.
+Papel do agente vs. Study API: o Tutor **não decide** que o simulado está finalizado; só traduz o erro devolvido. A D-13 (decidida em 2026-11-23) quer que o aluno veja o histórico de suas notas: o resumo fica no histórico de simulados (RF-30) e o resultado pode ser relido por `GET /users/{user_id}/mock-exams/{id}` (PD-22 e PD-23, confirmadas por delegação em 2026-11-25); o passo 5 pode oferecer mostrar o resultado de novo.
 
 ## História 6: o aluno acompanha o progresso e a prontidão
 

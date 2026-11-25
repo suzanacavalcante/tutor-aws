@@ -89,7 +89,7 @@ flowchart LR
 
     AL1["Aluno"]:::ator --> CM9["IniciarSimulado"]:::comando
     CM9 --> EV9["SimuladoIniciado"]:::evento
-    HS6{"HS-06: prazo e limites decididos (D-07); envio automático e abandono em aberto (D-49, D-50)"}:::hotspot -.-> EV9
+    HS6{"HS-06: prazo, limites, envio automático e abandono decididos (D-07, D-49, D-50)"}:::hotspot -.-> EV9
 
     AL2["Aluno"]:::ator --> CM10["SubmeterSimulado"]:::comando
     EV9 --> CM10
@@ -140,7 +140,7 @@ Todo evento aponta para o comando que o dispara e, quando existe, para o endpoin
 | EV-02 | `ConversaIniciada` | Chega uma mensagem sem `thread_id` e o sistema gera um. | CM-02 `EnviarMensagem` | `POST /chat` (agent-api); frontend: botão "nova conversa" | RF-15, RF-17, RF-19 | Conversa | Conversa | Sim, na memória curta (Redis, com TTL) |
 | EV-03 | `FatosRecuperados` | O nó `recall` busca fatos do aluno na Memória longa antes de o agente responder. | CM-03 `RecuperarFatos` (Sistema, por PO-01) | Sem endpoint: nó `recall` do grafo (F3-05, #33) | RF-15, RF-18 | Memória longa do aluno | Conversa | Não (leitura) |
 | EV-04 | `AlunoCadastrado` | Um aluno é criado com nome (até 50 caracteres), nível e (opcionalmente) data da prova, que não está no passado. | CM-04 `CadastrarAluno` (Aluno, via Tutor) | `POST /users`; tool `create_user` | RF-01 | Aluno | Estudo | Sim (`User`) |
-| EV-05 | `QuestaoApresentada` | A Study API entrega ao Tutor uma **questão pública** (sem gabarito) escolhida para o aluno. | CM-05 `SolicitarQuestoes` (Aluno, via Tutor) | `POST /users/{id}/questions/next`; tool `next_questions` | RF-04, RF-05, RN-07, RN-09 | Questão (projeção pública) | Estudo | **Não** (PD-03, HS-03) |
+| EV-05 | `QuestaoApresentada` | A Study API entrega ao Tutor uma **questão pública** (sem gabarito) escolhida para o aluno. | CM-05 `SolicitarQuestoes` (Aluno, via Tutor) | `POST /users/{id}/questions/next`; tool `next_questions` | RF-04, RF-05, RN-07, RN-09 | Questão (projeção pública) | Estudo | No estudo avulso, sim: registro de questão servida (PD-03 ajustada, D-26); no simulado, não |
 | EV-06 | `QuestaoRespondida` | O aluno responde uma questão (resposta avulsa) ou as respostas de um simulado são submetidas. | CM-06 `ResponderQuestao` (avulsa) ou CM-10 `SubmeterSimulado` (uma por questão) | `POST /users/{id}/answers`; tool `submit_answer`; ou `POST /users/{user_id}/mock-exams/{id}/submit`; tool `submit_mock_exam` | RF-06, RF-07, RF-10 | Tentativa | Estudo | Sim (`Attempt`, junto com EV-07: PD-09) |
 | EV-07 | `RespostaCorrigida` | A resposta é corrigida de forma determinística; o resultado (`correct`) fica gravado. | CM-07 `CorrigirResposta` (Sistema, por PO-02) | Mesma chamada de EV-06 (sem endpoint próprio): função `grade` | RF-06, RF-07, RN-04, RC-04 | Tentativa | Estudo | Sim (`Attempt.correct`) |
 | EV-08 | `RevisaoAgendada` | A caixa de Leitner da questão é atualizada e a próxima revisão fica marcada (`due_at`). | CM-08 `AgendarRevisao` (Sistema, por PO-03) | Mesma chamada de EV-06: funções `update_leitner` e `next_due` (F1-06, #16) | RF-08, RN-02 | Estado de revisão | Estudo | Sim (`ReviewState`) |
@@ -174,7 +174,7 @@ Imperativo, com o ator que o executa. "Pré-condições e erros" resume o que o 
 | CM-07 | `CorrigirResposta` | Sistema (PO-02) | Função pura `grade`; sem endpoint próprio | EV-07 | Seleção única igual à chave; múltipla = conjunto exato, sem parcial | RF-06, RN-04, RC-04 |
 | CM-08 | `AgendarRevisao` | Sistema (PO-03) | Funções `update_leitner` e `next_due`; sem endpoint próprio | EV-08 | Caixa fora de 1..5 é erro claro | RF-08, RN-02 |
 | CM-09 | `IniciarSimulado` | Aluno, via Tutor | `POST /users/{id}/mock-exams`; tool `start_mock_exam` | EV-09 | 404 aluno; total limitado ao tamanho do banco; sem campos proibidos; recusa o segundo simulado completo em andamento (D-07) | RF-09, RN-05 |
-| CM-10 | `SubmeterSimulado` | Aluno, via Tutor (ou o sistema, ao fim do prazo do simulado completo: D-49) | `POST /users/{user_id}/mock-exams/{id}/submit` `{answers}`; tool `submit_mock_exam` | EV-06, EV-07, EV-08 (por questão) e EV-10 | 404 simulado ou simulado que não é do aluno (D-10); 409 se já finalizado; 422 resposta a questão que não é do simulado; questões em branco contam como erradas (D-03); tudo ou nada | RF-10, RN-06, RNF-06, RF-29 |
+| CM-10 | `SubmeterSimulado` | Aluno, via Tutor (ou a `agent-api`, ao fim do prazo do simulado completo: D-49, ADR-0014) | `POST /users/{user_id}/mock-exams/{id}/submit` `{answers}`; tool `submit_mock_exam` | EV-06, EV-07, EV-08 (por questão) e EV-10 | 404 simulado ou simulado que não é do aluno (D-10); 409 se já finalizado; 422 resposta a questão que não é do simulado; questões em branco contam como erradas (D-03); tudo ou nada | RF-10, RN-06, RNF-06, RF-29 |
 | CM-11 | `MemorizarFatos` | Sistema (nó `remember`) | Interno ao grafo (Mem0) | EV-12 | Melhor esforço; nunca grava gabarito nem conteúdo de questão como fato | RF-18, RNF-08 |
 | CM-12 | `AlterarPerfil` | Aluno, via Tutor | `PATCH /users/{id}`; tool `update_user` | EV-13 | 404 aluno inexistente; 422 nome vazio ou com mais de 50 caracteres, ou nível inválido; a data da prova não é aceita | RF-01, RF-13 |
 
@@ -208,8 +208,8 @@ O que o ator consulta antes de decidir ou de comandar (verde).
 | RM-03 | Fila de revisão (revisões vencidas, sem gabarito) | Tutor; o painel mostra a contagem e uma prévia de até 5 itens no progresso ([D-19](duvidas-em-aberto.md#1-perguntas-em-aberto), decidida) | CM-05 (entrada de PO-06) | `GET /users/{id}/review-queue`; tool `get_review_queue` | RF-08 |
 | RM-04 | Questão pública e simulado público (o que o aluno lê antes de responder) | Aluno | CM-06, CM-10 | saída de CM-05 e CM-09 | RF-04, RF-09 |
 | RM-05 | Progresso (acerto por domínio e tópico, pontos fracos, prontidão, dias até a prova, revisões vencidas com prévia, taxa de aprovação e, por premissa, `mock_history`) | Tutor, Painel | (nenhum: leitura para o aluno decidir o que estudar) | `GET /users/{id}/progress`; tool `get_progress`; `GET /progress/{user_id}` (agent-api) | RF-11, RF-12, RF-20 |
-| RM-06 | Histórico da conversa (memória curta) | Aluno, frontend | CM-02 | `GET /history/{thread_id}` (agent-api) | RF-17 |
-| RM-07 | Histórico de simulados (premissa PD-22): simulados finalizados do aluno, com resultado | Aluno, Tutor, Painel | (nenhum: leitura da evolução) | `GET /users/{user_id}/mock-exams/{id}` (premissa PD-23) e `mock_history` no progresso | RF-30 |
+| RM-06 | Histórico da conversa (memória curta) | Eval e diagnóstico, sem rota de proxy no navegador (D-22) | CM-02 | `GET /history/{thread_id}` (agent-api) | RF-17 |
+| RM-07 | Histórico de simulados (PD-22, confirmada): simulados finalizados do aluno, com resultado | Aluno, Tutor, Painel | (nenhum: leitura da evolução) | `GET /users/{user_id}/mock-exams/{id}` (PD-23, confirmada) e `mock_history` no progresso | RF-30 |
 
 ## 8. Sistemas externos
 
@@ -217,7 +217,7 @@ Fora do domínio, mas com quem o domínio troca informação (rosa).
 
 | ID | Sistema | Interação | Observação |
 |---|---|---|---|
-| EX-01 | Provedor do LLM (Anthropic, via `langchain-anthropic`) | O Tutor envia o contexto da conversa e recebe a resposta; o Mem0 também o usa para extrair fatos (PO-05). | O texto das conversas sai para o provedor (Q-11 em [../requisitos.md](../requisitos.md#92-perguntas-em-aberto)). |
+| EX-01 | Provedor do LLM (Ollama local; Bedrock proposto: D-25) | O Tutor envia o contexto da conversa e recebe a resposta; o Mem0 também o usa para extrair fatos (PO-05). | O texto das conversas sai para o provedor; o README informa isso (RNF-30 em [../requisitos.md](../requisitos.md#310-privacidade)). |
 | EX-02 | Langfuse (v2, self-hosted) | Recebe o trace de cada conversa (`session_id = thread_id`, `user_id`). | Só com chaves configuradas; falha não derruba o chat (RNF-08, RNF-18). |
 | EX-03 | Guia oficial do exame e documentação da AWS | Fonte dos valores do exame (`exam_spec`) e dos `source_ref` das questões. | Consulta humana na F1-01 (#11) e na curadoria do seed (F1-08, #18); não há integração em tempo de execução. |
 
@@ -253,23 +253,23 @@ Rosa em losango. Os pontos já decididos por quem responde pelo projeto em 2026-
 
 | ID | Onde | Dúvida ou risco | Detalhe |
 |---|---|---|---|
-| HS-01 | EV-04 | **Decidido (D-01):** o `POST /chat` aceita `user_id` ausente (modo cadastro) e o código devolve o id lido do resultado da tool. Em aberto: recuperar um id perdido (D-55). | [D-01](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-55](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-01 | EV-04 | **Decidido (D-01):** o `POST /chat` aceita `user_id` ausente (modo cadastro) e o código devolve o id lido do resultado da tool. Id perdido não se recupera no MVP; o painel e o chat mostram o código (D-55, por delegação em 2026-11-25). | [D-01](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-55](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-02 | EV-04 | **Decidido (D-02):** nome e nível são alteráveis (EV-13); data passada é recusada; a data da prova não é alterável (premissa PD-17, a confirmar na D-47). | [D-02](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-47](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-03 | EV-05 | **Decidido (D-03):** no estudo avulso, a questão entregue e não respondida pode voltar; no simulado, o aluno pode voltar a uma questão, e o rascunho fica no Redis (D-48, em aberto). | [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-48](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-03 | EV-05 | **Decidido (D-03):** no estudo avulso, a questão entregue e não respondida pode voltar; no simulado, o aluno pode voltar a uma questão, e o rascunho fica no Redis, gravado e enviado pela `agent-api` (D-48, ADR-0014). | [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-48](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-04 | EV-08 | **Decidido (D-04):** a primeira resposta parte da caixa 1 e a regra normal se aplica. | [D-04](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-05 | EV-11 | **Decidido em parte (D-05, D-06):** o percentual de acerto de um simulado é por simulado; por tópico e por domínio, o ponto fraco usa todas as tentativas (D-06); a taxa de aprovação nos simulados (aprovados sobre finalizados) está decidida; ficam em aberto o "acerto geral" (D-52) e o que é "aprovado" (D-51). | [D-05](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-51](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-52](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-06 | EV-09 | **Decidido em parte (D-07):** só o simulado completo tem prazo de 90 minutos; vários de domínio e um completo em andamento. Em aberto: envio automático, rascunho, abandono e simulado de domínio (D-48 a D-51). | [D-07](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-49](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-05 | EV-11 | **Decidido em parte (D-05, D-06):** o percentual de acerto de um simulado é por simulado; por tópico e por domínio, o ponto fraco usa todas as tentativas (D-06); a taxa de aprovação nos simulados (aprovados sobre finalizados) está decidida; o "acerto geral" (D-52 item 1) e o "aprovado" só no completo (D-51) foram decididos por delegação em 2026-11-25; segue aberto se as 15 não pontuadas entram no percentual por tópico (D-52 item 2). | [D-05](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-51](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-52](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-06 | EV-09 | **Decidido (D-07; o resto por delegação em 2026-11-25, D-48 a D-51):** só o simulado completo tem prazo de 90 minutos; vários de domínio e um completo em andamento; a `agent-api` envia o rascunho vencido; sem envio até o prazo mais 2 minutos, o simulado vira abandonado. | [D-07](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-49](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-07 | EV-06 | **Decidido (D-08):** 409 enquanto o simulado está em andamento; terminado, a questão volta ao estudo avulso. | [D-08](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-08 | EV-10 | **Decidido (D-09):** percentual de acerto por domínio mais faixa; sem nota de 100 a 1000 por domínio. | [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-09 | CM-10 | **Decidido (D-10):** o `submit` leva `user_id` na rota e a Study API responde 404 se o simulado não for do aluno; quem digita o id de outro aluno segue possível (RC-07). | [D-10](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-10 | EV-10 | **Decidido em parte (D-13):** o aluno precisa ver seu histórico de evolução; o resultado traz o feedback por questão e as 15 não pontuadas; o `submit` repetido continua 409. Em aberto: o conteúdo do histórico (premissa PD-22) e o que ele mostra (D-56). | [D-13](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-56](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-10 | EV-10 | **Decidido em parte (D-13):** o aluno precisa ver seu histórico de evolução; o resultado traz o feedback por questão e as 15 não pontuadas; o `submit` repetido continua 409. O conteúdo do histórico (PD-22) e o que ele mostra (D-56) foram decididos por delegação em 2026-11-25. | [D-13](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-56](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-11 | EV-12 | **Decidido (D-15):** o Estudo prevalece sobre a memória longa; o Tutor consulta `get_user_profile` e informa a data cadastrada (FN-10). | [D-15](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-12 | todos | **Decidido (D-16): manter como está**; os eventos são só documentados, sem infraestrutura de eventos (PD-02). | [D-16](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | HS-13 | CM-06 | O Tutor mapeia a resposta livre do aluno ("a segunda") para chaves; a API não confere. | RNF-02 e [seção 9.3 de requisitos](../requisitos.md#93-encaminhamentos-para-outras-issues) (issues #36 e #37) |
-| HS-14 | CM-10 | **Decidido em parte (D-03):** questões em branco contam como erradas. Em aberto: o tamanho do simulado com ~60 questões no banco. | [Q-04](../requisitos.md#92-perguntas-em-aberto) |
+| HS-14 | CM-10 | **Decidido (D-03; o resto por delegação em 2026-11-25):** questões em branco contam como erradas; o completo só existe com pelo menos 65 questões no banco, e abaixo disso a criação retorna 409. | [Q-04](../requisitos.md#92-perguntas-em-aberto) |
 | HS-15 | CM-11 | O nó `remember` bloqueia a resposta (e soma ao orçamento de latência)? | RNF-09, RNF-14 e [seção 9.3 de requisitos](../requisitos.md#93-encaminhamentos-para-outras-issues) (issues #33 e #34) |
-| HS-16 | EV-09, EV-10 | O rascunho do simulado no Redis e o envio automático ao fim do prazo: quem escreve, quem envia, o que se perde se o Redis ou o serviço cair. | [D-48](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-49](duvidas-em-aberto.md#1-perguntas-em-aberto) |
-| HS-17 | EV-09 | Simulado "abandonado" e "não existe cancelar"; o que é o simulado de domínio e se há "aprovado" nele. | [D-50](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-51](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-16 | EV-09, EV-10 | **Decidido por delegação (D-48, D-49, ADR-0014):** a `agent-api` grava o rascunho e o envia, inclusive ao fim do prazo; com o Redis ou o serviço fora, o rascunho se perde e o completo vira abandonado. | [D-48](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-49](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| HS-17 | EV-09 | **Decidido por delegação (D-50, D-51):** abandonado é estado do sistema, o aluno não cancela; o simulado de domínio tem 10 questões de um domínio, sem prazo, sem nota estimada e sem "aprovado". | [D-50](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-51](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 
 ## 12. Cobertura dos requisitos
 
@@ -295,4 +295,4 @@ Os requisitos funcionais ligados a eventos e comandos:
 | RF-19 a RF-21 | Fora do modelo de domínio: interface (RF-19, RF-20 consome EV-11) e avaliação automática (RF-21) |
 | RF-22 a RF-27 | Extensões (Could), sem eventos nesta versão |
 | RF-28, RF-29 | Sem evento nesta versão (tempo por questão: D-53; prazo e envio automático: D-49) |
-| RF-30 | RM-07 (modelo de leitura, premissa PD-22); nenhum evento |
+| RF-30 | RM-07 (modelo de leitura, PD-22, confirmada); nenhum evento |
