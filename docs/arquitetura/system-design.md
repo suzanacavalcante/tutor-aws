@@ -179,9 +179,9 @@ sequenceDiagram
     Note over AG: [E2] user_id injetado pelo código
     AG->>MC: start_mock_exam
     MC->>ST: POST /users/id/mock-exams
-    ST->>PG: cria o simulado com questões distintas (INV-26)
+    ST->>PG: cria o simulado com questões distintas (INV-26) e grava quais são as 15 não pontuadas do completo (INV-68)
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] ficam no banco
-    Note over ST: [S1] MockExamPublic sem campos proibidos e sem nota
+    Note over ST: [S1] MockExamPublic sem campos proibidos, sem nota e sem o marcador de não pontuada (INV-69)
     ST-->>MC: MockExamPublic
     Note over MC,LL: [SEM CAMPOS PROIBIDOS]
     MC-->>AG: simulado público
@@ -197,8 +197,8 @@ sequenceDiagram
     AG->>MC: submit_mock_exam (sem retry, P-03)
     MC->>ST: POST /users/id/mock-exams/id/submit
     Note over ST: 404 se o simulado não é do aluno (D-10). 409 se já finalizado (INV-27), no envio manual depois do prazo (D-07) ou no automático depois do prazo mais 2 min (D-49), 422 se questão fora do simulado (INV-28)
-    ST->>PG: transação tudo ou nada: Attempts, ReviewStates e nota
-    Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o resultado devolve por questão os campos proibidos juntos, logo depois da submissão (D-13, decidida)
+    ST->>PG: transação tudo ou nada: Attempts e ReviewStates de todas as questões, nota só das 50 pontuadas (INV-70)
+    Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o resultado devolve por questão os campos proibidos juntos, logo depois da submissão, e revela as 15 não pontuadas (D-13, decidida)
     ST-->>MC: MockExamResult com aviso de estimativa (FN-08)
     MC-->>AG: resultado
     AG-->>Aluno: nota estimada, sempre com o aviso
@@ -206,7 +206,7 @@ sequenceDiagram
 
 O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a partir das mensagens do aluno ([D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) item 3, ADR-0013). **Envio automático** (D-49, [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)): uma tarefa periódica da `agent-api`, a cada 30 s, lê o rascunho dos simulados completos com prazo vencido e chama `submit_mock_exam` pelo cliente MCP, fora do laço do LLM, com `finish_mode` automático. A Study API não lê o Redis (FN-06); a tolerância de 2 minutos vale só para o envio automático da `agent-api` (`finish_mode` automático); depois do prazo, o envio manual é recusado com 409 (D-07), e o automático, depois do prazo mais 2 minutos; sem envio automático até lá, o simulado vira **abandonado** (D-50), verificado no próximo acesso. Com o Redis fora, o rascunho se perde, o Tutor avisa e `submit_mock_exam` é recusado.
 
-**O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado inteiro e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
+**O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado inteiro e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o marcador das não pontuadas é sorteado e gravado na criação, fica oculto até a submissão como os campos proibidos, e a nota e o resultado por domínio usam só as 50 pontuadas (RN-10, #73); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 
 ## 4. Orçamento de latência
 
