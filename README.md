@@ -2,7 +2,7 @@
 
 Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> **Estado em 2026-11-23: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+> **Estado em 2026-11-25: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
 
 ## A ideia central
 

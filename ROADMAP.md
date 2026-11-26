@@ -71,7 +71,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - Unitários das regras.
   - Integração da API com o banco.
   - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos e mínimo por domínio (falha abaixo de 16, 19, 22 e 8; avisa abaixo de 32, 38, 44 e 16: D-58, #23).
-  - Anti-vazamento: varredura do JSON bruto de `questions/next` e da criação de simulado (também sem o marcador de questão não pontuada: RN-10).
+  - Anti-vazamento: varredura do JSON bruto de `questions/next`, `review-queue` e da criação de simulado (RNF-01); o marcador de questão não pontuada também não aparece na criação de simulado nem no `progress` (RN-10, INV-69).
   - **Fitness functions (teste de arquitetura):** o domínio não importa FastAPI nem SQLAlchemy, e os schemas públicos nunca contêm `correct_keys`.
 - [ ] **1.8 Docs:** LLD da study-api, ADRs do serviço, DAS atualizado.
 
