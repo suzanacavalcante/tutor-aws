@@ -177,14 +177,14 @@ flowchart LR
 | 1 | Aluno | pede | mensagem ("quero fazer um simulado") | Tutor | RF-15 |
 | 2 | Tutor | solicita | pedido de simulado | Study API | tool `start_mock_exam` → `POST /users/{id}/mock-exams` (RF-09) |
 | 3 | Study API | distribui | quantidade de questões por domínio do exame | composição por domínio | `mock_exam_composition`: maior resto, soma exata (RF-09, RN-05) |
-| 4 | Study API | cria | simulado (`MockExam`), ainda sem `finished_at` | (grava) | RF-09; evento `SimuladoIniciado` |
-| 5 | Study API | entrega | **simulado público** (questões sem `correct_keys`, `explanation`, `why_wrong`) | Tutor | RF-09, RNF-01 |
+| 4 | Study API | cria | simulado (`MockExam`), ainda sem `finished_at`; no completo, com as 15 não pontuadas já sorteadas e gravadas (INV-68) | (grava) | RF-09, RN-10; evento `SimuladoIniciado` |
+| 5 | Study API | entrega | **simulado público** (questões sem `correct_keys`, `explanation`, `why_wrong` e sem o marcador de questão não pontuada) | Tutor | RF-09, RNF-01, INV-69 |
 | 6 | Tutor | apresenta | questões do simulado, como vieram | Aluno | RF-16 |
 | 7 | Aluno | responde | alternativas marcadas para cada questão; pode voltar a uma questão, e o Tutor avisa "faltam N, quer voltar ou entregar assim?" | Tutor | RF-15; D-03 (as respostas parciais ficam no rascunho, no Redis, gravado pela `agent-api`: D-48) |
 | 8 | Tutor | submete | respostas do simulado (`{question_id: selected}`) | Study API | tool `submit_mock_exam` → `POST /users/{user_id}/mock-exams/{id}/submit` (RF-10; 404 se o simulado não é do aluno: D-10) |
 | 9 | Study API | corrige | respostas, uma a uma | respostas corrigidas | `grade` (RF-06, RN-04) |
 | 10 | Study API | grava e atualiza (em paralelo) | tentativas com `mock_exam_id` e estados de revisão | histórico de estudo do aluno | RF-10, RN-02; atômico, tudo ou nada (RNF-06). Mesmo número = atividades em paralelo |
-| 11 | Study API | calcula | percentual de acerto, percentual e faixa por domínio e, no simulado inteiro, nota estimada (100 a 1000), só sobre as questões pontuadas; em branco conta como errada | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto) |
+| 11 | Study API | calcula | percentual de acerto, percentual e faixa por domínio e, no simulado completo, nota estimada (100 a 1000), só sobre as 50 questões pontuadas (RN-10); em branco conta como errada | resultado do simulado | `score_exam` (RF-10, RN-03); [D-09](duvidas-em-aberto.md#1-perguntas-em-aberto), [D-03](duvidas-em-aberto.md#1-perguntas-em-aberto) |
 | 12 | Study API | finaliza | simulado (`finished_at` preenchido) | (grava) | RF-10; evento `SimuladoFinalizado` |
 | 13 | Study API | devolve | **resultado do simulado**, sempre com aviso de que a nota é estimativa, com o feedback por questão e as 15 não pontuadas reveladas (D-13) | Tutor | RF-10, RC-03 |
 | 14 | Tutor | apresenta | mensagem com o resultado por domínio, a nota estimada e o aviso | Aluno | RF-16, RC-03; pode usar a memória longa para sugerir o que estudar |
