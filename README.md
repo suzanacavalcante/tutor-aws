@@ -35,7 +35,7 @@ flowchart LR
 
 ### Como o sistema se comporta
 
-O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele é uma **proposta, ainda aguardando a aprovação de quem responde pelo projeto**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação e aprovadas por quem responde pelo projeto em 2026-11-25. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):
+O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele foi **aprovado por quem responde pelo projeto em 2026-11-26, com a Fase 0.5**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação e aprovadas por quem responde pelo projeto em 2026-11-25. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):
 
 - **Escala-alvo:** 1 a 3 alunos simultâneos (demonstração e portfólio). O gargalo é o LLM local, e o que mudaria para escalar 100 vezes é descrito, mas não projetado.
 - **Latência:** meta de p95 ≤ 10 s por turno, sem fila (D-28, decidida por delegação em 2026-11-25), e teto de 30 s, com o modo "thinking" desligado por padrão. É uma meta a validar na Fase 3, medida com a stack real.
