@@ -256,9 +256,9 @@ Os trade-offs T-01 a T-08 são a leitura deste documento a partir da especifica�
 
 ## 7. Rastreabilidade
 
-A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. O vínculo com ADR e teste não aparece nas tabelas: é **"a definir" para todos os requisitos** até existirem os artefatos (ADRs na issue #7; testes a partir da Fase 1).
+A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. O vínculo com ADR, componente e teste não aparece nas tabelas: está na [matriz do DAS](das.md#1-matriz-de-rastreabilidade) (issue #10), que importa a fase/issue daqui.
 
-**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-36 e RNF-01 a RNF-30, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de quem responde pelo projeto aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é de quem responde pelo projeto.
+**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-36 e RNF-01 a RNF-30, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de quem responde pelo projeto aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é de quem responde pelo projeto. Atendido pela #10: uma linha por RF/RNF na [matriz do DAS](das.md#1-matriz-de-rastreabilidade).
 
 ## 8. Mapeamento de IDs de issues
 
@@ -326,7 +326,7 @@ Pontos da revisão que não cabem no escopo da #2. Este documento só registra p
 | Sobre o RNF-02: a métrica não impede reescrita de alternativa nem mapeamento errado de resposta livre | Critério de eval: enunciado e alternativas da resposta como substring do retorno da tool; cenário com resposta em texto livre ("a letra C") conferindo a chave enviada | #36, #37 |
 | Sobre o RNF-05: onde injetar o `user_id` (nó de tools ou MCP) | Decidido por delegação (2026-11-25, D-27): no nó de guarda da `agent-api` ([ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)) | #33 |
 | Privacidade (Q-07, Q-11, T-04) | Atendido pelo RNF-30 (D-43, 2026-11-25) | #46, #48 |
-| Sobre o RF-19: reúne muitas cláusulas | Decidir se a matriz do DAS rastreia como um item ou o divide | #10 |
+| Sobre o RF-19: reúne muitas cláusulas | Decidir se a matriz do DAS rastreia como um item ou o divide; proposta da #10: uma linha ([DAS, seção 1](das.md#1-matriz-de-rastreabilidade)) | #10 |
 | Sobre o RNF-09 e o RNF-14: o nó `remember` bloqueia a resposta? | Decidir ao implementar o grafo; se bloquear, somar ao orçamento; medir a latência real do LLM | #33, #34 |
 
 ## Itens que este documento não cobre
