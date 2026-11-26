@@ -46,7 +46,7 @@ Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 (
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #10, #63, #64, #73 e #80 concluídas; a #9 entregou o threat model v1; a #73, o requisito das questões não pontuadas do simulado completo (RN-10 e RF-31 em [requisitos.md](docs/requisitos.md)); a #80, o banco de questões que cresce com qualidade (RF-32 a RF-36, RN-11, RN-12 e ADR-0015); e a #10, o DAS v1 com a matriz de rastreabilidade, que aguarda a aprovação da fase. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #10, #63, #64, #73 e #80 concluídas; a #9 entregou o threat model v1; a #73, o requisito das questões não pontuadas do simulado completo (RN-10 e RF-31 em [requisitos.md](docs/requisitos.md)); a #80, o banco de questões que cresce com qualidade (RF-32 a RF-36, RN-11, RN-12 e ADR-0015); e a #10, o DAS v1 com a matriz de rastreabilidade. A fase foi aprovada por quem responde pelo projeto em 2026-11-26 ([DAS, seção 7](docs/das.md#7-aprovação-por-fase)). Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
 
 | Entregável | Onde |
 |---|---|
@@ -61,7 +61,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | ADRs 0001 a 0015: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (aprovados por quem responde pelo projeto em 2026-11-25) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado), revisado pela issue #73, **aceito por quem responde pelo projeto** em 2026-11-25; o 0015 (rascunhos de questões por LLM com revisão humana, issue #80), **aceito por quem responde pelo projeto** em 2026-11-26 | [docs/adr/](docs/README.md#adrs) |
 | RFC-0001, LLM como componente não confiável (PR #74; aceita por delegação e aprovada em 2026-11-25): fronteira de confiança e guardas de ação (ADR-0013) | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como aceitas (ADR-0013) | [threat-model.md](docs/seguranca/threat-model.md) |
-| Dúvidas e decisões (as de 2026-11-25 por delegação, aprovadas por quem responde pelo projeto em 2026-11-25; as da #80, decididas por quem responde pelo projeto em 2026-11-26; pendente: a D-65, correções de texto da #10) | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
+| Dúvidas e decisões (as de 2026-11-25 por delegação, aprovadas por quem responde pelo projeto em 2026-11-25; as da #80, decididas por quem responde pelo projeto em 2026-11-26; a D-65, correções de texto da #10, decidida por quem responde pelo projeto em 2026-11-26) | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
 | DAS v1 (issue #10): matriz de rastreabilidade (RF, RNF, RN, RC, ADRs, RFC e issues), desfecho dos trade-offs (P-10), checklist e aprovação da Fase 0.5 | [das.md](docs/das.md) |
 
 ## O que vem a seguir
@@ -70,7 +70,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As issues do proj
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (documentos concluídos; aguarda a aprovação da fase no [DAS](docs/das.md#7-aprovação-por-fase)): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, aprovadas por quem responde pelo projeto em 2026-11-25); o threat model v1 (#9) e o DAS v1 (#10) estão escritos; o ADR-0009 foi aceito em 2026-11-25, depois da revisão da #73 |
+| 0.5 | Arquitetura e domínio (aprovada por quem responde pelo projeto em 2026-11-26, no [DAS](docs/das.md#7-aprovação-por-fase)): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, aprovadas por quem responde pelo projeto em 2026-11-25); o threat model v1 (#9) e o DAS v1 (#10) estão escritos; o ADR-0009 foi aceito em 2026-11-25, depois da revisão da #73 |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |

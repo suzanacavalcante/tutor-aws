@@ -217,4 +217,4 @@ Cobertura dos contratos da API: cada nome público remete a termos deste glossá
 | `SHORT_MEMORY_WINDOW`, `SHORT_MEMORY_TTL` | Memória curta |
 | `AGENT_MAX_ITERATIONS`, `MAX_MESSAGE_CHARS` | Tutor, Mensagem |
 | `CAIXA_INICIAL` (constante, #16) | Caixa de Leitner |
-| `ANTHROPIC_MODEL`, `ANTHROPIC_API_KEY` | Tutor (modelo e chave do LLM; a chave nunca vai para o código: RNF-03) |
+| Variáveis do provedor do LLM (nomes definidos na #33; D-25, D-65) | Tutor (modelo e, se houver, credencial do provedor do LLM; a credencial nunca vai para o código: RNF-03) |
