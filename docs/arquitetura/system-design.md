@@ -209,11 +209,11 @@ O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a pa
 
 **O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado completo e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o marcador das não pontuadas é sorteado e gravado na criação, fica oculto até a submissão como os campos proibidos, e a nota e o resultado por domínio usam só as 50 pontuadas (RN-10, #73); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 
-**O que a #80 muda neste fluxo (decisão de quem responde pelo projeto, 2026-11-25):** o simulado completo nunca é recusado por questões presas em simulados de domínio em andamento (exceção da INV-59; o motivo `questions_locked` saiu do RF-31); essas questões ficam por último na escolha (proposta do docs-architect, revisada e aprovada pelo Tech Lead em 2026-11-26), e o custo aceito é o aluno reencontrar no completo uma questão cuja resposta viu no simulado de domínio, inclusive quando submete o simulado de domínio com o completo ainda em andamento (a questão então conta como repetida, INV-73). O resultado traz quantas das 50 pontuadas o aluno já tinha respondido, calculado pela `study-api` na mesma transação da submissão, e o rótulo "estimativa menos confiável: questões repetidas" a partir do limiar (RF-32, INV-73, D-59 em aberto); o LLM só repete o que veio da tool.
+**O que a #80 muda neste fluxo (decisão de quem responde pelo projeto, 2026-11-25):** o simulado completo nunca é recusado por questões presas em simulados de domínio em andamento (exceção da INV-59; o motivo `questions_locked` saiu do RF-31); essas questões ficam por último na escolha (proposta do docs-architect, revisada e aprovada pelo Tech Lead em 2026-11-26), e o custo aceito é o aluno reencontrar no completo uma questão cuja resposta viu no simulado de domínio, inclusive quando submete o simulado de domínio com o completo ainda em andamento (a questão então conta como repetida, INV-73). O resultado traz quantas das 50 pontuadas o aluno já tinha respondido, calculado pela `study-api` na mesma transação da submissão, e o rótulo "estimativa menos confiável: questões repetidas" a partir do limiar (a partir de 10 das 50, RF-32, INV-73, D-59); o LLM só repete o que veio da tool.
 
 ### 3.5 Rascunho de questão até o banco
 
-Fluxo fora dos serviços, proposto no [ADR-0015](../adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) (proposto). Nenhum serviço do compose participa até o merge: o Tutor não cria nem altera questões, e um rascunho só chega ao aluno depois de virar questão do seed por PR aprovado por pessoa (RN-12, INV-74).
+Fluxo fora dos serviços, decidido no [ADR-0015](../adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) (aceito). Nenhum serviço do compose participa até o merge: o Tutor não cria nem altera questões, e um rascunho só chega ao aluno depois de virar questão do seed por PR aprovado por pessoa (RN-12, INV-74).
 
 ```mermaid
 flowchart LR
@@ -224,8 +224,8 @@ flowchart LR
 
     Mant(["Quem mantém o banco"]):::pessoa
     DOC["Documentação oficial da AWS"]:::externo
-    Gerador["LLM gerador, D-64"]:::externo
-    Revisor["LLM revisor, D-64"]:::externo
+    Gerador["LLM gerador local (Ollama), D-64"]:::externo
+    Revisor["LLM revisor no Bedrock (Sonnet 5.5), D-64"]:::externo
     Ferr["Ferramenta de rascunhos<br/>fora do compose"]:::ferramenta
     Rasc[("question-drafts/<br/>com o marcador de rascunho")]:::ferramenta
     PR["PR do lote<br/>checklist do ADR-0010, RN-11<br/>e relatório do revisor"]:::pessoa
@@ -252,7 +252,7 @@ flowchart LR
 | Etapa | Garantia | Onde |
 |---|---|---|
 | Rascunho | Fora de `seed/`, com marcador; o carregador lê só `seed/questions.json` e não carrega questão com o marcador; o teste do seed também o recusa | INV-74, #23 |
-| Revisão | O LLM revisor aponta suspeitas e não aprova; a pessoa confere cada questão pelo RN-11 | ADR-0015, RN-11, D-62 |
+| Revisão | O LLM revisor aponta suspeitas e não aprova; a pessoa confere cada questão pelo RN-11 | ADR-0015, RN-11, D-62 (só quem responde pelo projeto, lotes de até 20) |
 | Entrada no banco | PR do lote com os testes do seed; merge por pessoa | RN-12, D-54 |
 | Depois do merge | Números de uso e cobertura (relatório do banco), reportes dos alunos e verificador de fontes; correção pela D-37 | RF-33 a RF-36, INV-64 |
 
@@ -323,8 +323,8 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | Histórico recente da conversa (memória curta) | Conversa | `redis`, por `thread_id`, janela e TTL (24 h, P-04) | **Sim**: a conversa recomeça sem histórico | Não |
 | Rascunho do simulado em andamento (D-03) | Conversa (`agent-api`; D-48, ADR-0014) | `redis`, com TTL próprio: prazo mais 15 minutos no completo, 7 dias no de domínio | **Em parte**: perder o rascunho perde respostas ainda não enviadas, nunca tentativas gravadas | Não |
 | Questão pendente | Conversa | `redis`, por `thread_id` (**premissa PS-05**: no mesmo estado da sessão) | **Sim, sem dano**: perder significa recusar a escrita (falhar fechado) | Não |
-| Reporte de questão (RF-35, conforme D-61) | Estudo (`study-api`) | `postgres`, banco `study` | **Não**: é o sinal do aluno para quem mantém o banco; não altera a questão (INV-75) | Junto do banco `study` (PS-09) |
-| Rascunho de questão (ADR-0015, proposto) | Ninguém do compose: ferramenta de quem mantém o banco | `question-drafts/`, fora de `seed/` e fora do Git (proposta) | **Sim**: o que importa é a questão aprovada no seed | Não |
+| Reporte de questão (RF-35, D-61) | Estudo (`study-api`) | `postgres`, banco `study` | **Não**: é o sinal do aluno para quem mantém o banco; não altera a questão (INV-75) | Junto do banco `study` (PS-09) |
+| Rascunho de questão (ADR-0015, aceito) | Ninguém do compose: ferramenta de quem mantém o banco | `question-drafts/`, fora de `seed/` e fora do Git | **Sim**: o que importa é a questão aprovada no seed | Não |
 | Fatos do aluno (memória longa) | Conversa | `pgvector` no banco `memory` do `postgres` (Mem0), com usuário próprio (D-21) | **Sim**: melhor esforço, menos personalização. Dados pessoais: RNF-30 | Opcional; exclusão por `delete_all(user_id=...)` (RNF-30, D-46) |
 | Traces e métricas do Langfuse | Conversa (sistema externo EX-02) | Banco **separado** do Langfuse, no compose | **Sim**: só perde diagnóstico | Não |
 | `user_id` e `thread_id` do navegador | Apresentação | Estado de interface (PD-15) | Sim | Não |
