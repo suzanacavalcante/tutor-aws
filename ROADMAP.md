@@ -85,11 +85,11 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 ## Fase 3: agent-api (porta 8000)
 - [ ] `memory_short.py`: Redis, lista por `thread_id`, janela de N mensagens e TTL.
-- [ ] Rascunho do simulado no Redis, gravado pelo código a partir das mensagens do aluno, e envio automático por tarefa periódica ao fim do prazo (ADR-0014, D-48, D-49).
+- [ ] Rascunho do simulado no Redis, gravado pelo código a partir das mensagens do aluno, e envio do simulado pela `agent-api` fora do laço do LLM: manual, a pedido do aluno, e automático por tarefa periódica ao fim do prazo (ADR-0013, ADR-0014, D-48, D-49).
 - [ ] `memory_long.py`: Mem0 (pgvector no banco `memory`, D-21; fastembed; LLM do provedor do projeto, D-25) atrás de uma interface (port), com degradação graciosa.
 - [ ] `observability.py`: Langfuse v2 só se as chaves existirem, com `session_id` e `user_id`.
 - [ ] `tools.py`: carga das tools MCP com retry no startup.
-- [ ] `graph.py`: LangGraph com `recall` → `agent` (ReAct) → `remember`, mais o system prompt em português com as regras e as guardas de ação A1 a A3, com nó de guarda para `submit_answer` (ADR-0013).
+- [ ] `graph.py`: LangGraph com `recall` → `agent` (ReAct) → `remember` e o system prompt em português com as regras. Guardas de ação em código (ADR-0013): A1, tools expostas conforme o estado; A2, nó de guarda para `submit_answer` dentro do ciclo do `agent`. A A3 (resposta avulsa só com questão servida e aberta; senão 409) fica na study-api (D-26).
 - [ ] `main.py`: `/chat`, `/history/{thread_id}` (só eval e diagnóstico, com o `user_id` dono do `thread_id`: D-22, D-44), `/progress/{user_id}` (pela tool `get_progress`, ADR-0012) e `/health`. O `tools_used` vem dos `ToolMessage` executados.
 - [ ] Testes com fakes (LLM, Redis, Mem0): fluxo do grafo, `tools_used`, degradação quando o Mem0 ou o Langfuse falham e `/health`.
 - [ ] LLD, ADRs e DAS atualizados.
@@ -108,33 +108,33 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 6: docker-compose e segurança
-- [ ] Serviços: `postgres` (pgvector; init com os bancos `study`, `memory`, com a extensão `vector`, e `langfuse`, cada um com usuário próprio: D-21), `redis`, `langfuse` v2, `study-api`, `mcp-server`, `agent-api` e `frontend`.
-- [ ] Portas publicadas: só `frontend` (3000) e `agent-api` (8000), ligadas a `127.0.0.1`, mais o Langfuse em `127.0.0.1` para desenvolvimento; `mcp-server`, `study-api`, Redis e Postgres sem porta publicada (D-42).
+- [ ] Serviços: `postgres` (pgvector; init com os bancos `study`, `memory` (com a extensão `vector`) e `langfuse`, cada um com usuário próprio: D-21), `redis`, `langfuse` v2, `study-api`, `mcp-server`, `agent-api` e `frontend`.
+- [ ] Portas publicadas: só `frontend` (3000) e `agent-api` (8000), ligadas a `127.0.0.1`, mais o Langfuse em `127.0.0.1` para desenvolvimento; `mcp-server`, `study-api`, Redis e Postgres sem porta publicada; o Ollama alcançável pela `agent-api` sem se expor à rede local, na forma escolhida para o ambiente (D-42, #44).
 - [ ] Healthchecks e `depends_on` com `service_healthy`.
 - [ ] `.env.example`.
 - [ ] Cache do modelo do fastembed pré-baixado na build ou em volume.
-- [ ] **Visão de implantação** (C4 de implantação).
+- [ ] **Visão de implantação local** (C4 de implantação do Docker Compose, #47); a visão na AWS fica na Fase 6.5 (#67).
 - [ ] **Segurança:** threat model final contra o OWASP Top 10, `bandit` e `ruff` (análise estática), `pip-audit` e `npm audit` (dependências), segredos só por variável de ambiente.
 
 ## Fase 6.5: Infra como código (AWS, não aplicada)
 Base: [cloud-aws.md](docs/arquitetura/cloud-aws.md) e ADR-0011. A infraestrutura não é aplicada por padrão; a aplicação pontual é opcional, dentro do teto da DC-01 (D-29, D-35).
 - [ ] Módulos Terraform da implantação na AWS, validados e não aplicados (#65).
 - [ ] Análise estática de segurança e estimativa de custo do Terraform (#66).
-- [ ] Implantação na AWS documentada (C4 de implantação) e riscos do não aplicado (#67).
+- [ ] Implantação na AWS documentada (C4 de implantação na AWS, que referencia a visão local da #47) e riscos do não aplicado (#67).
 
 ## Fase 7: README (em português)
 - [ ] Visão geral, diagrama, como subir, testes e eval, como adicionar questões e a seção "Decisões de arquitetura" para entrevista (resumo que aponta para `docs/`). Cobre MCP, Redis, Mem0, correção fora do LLM, tool sem gabarito, observabilidade e eval.
 
 ## Fase 8: Revisão e evolução
 - [ ] Revisão final do `debito-tecnico.md` (prioridade e plano de cada item).
-- [ ] Desenho de evolução para escala e implantação na AWS (filas, cache, múltiplas instâncias, banco gerenciado).
+- [ ] Desenho de evolução para escala na AWS (filas, cache, múltiplas instâncias, banco gerenciado), partindo do gargalo do LLM local (D-28) e referenciando o [cloud-aws.md](docs/arquitetura/cloud-aws.md) e o Terraform da Fase 6.5, sem refazê-los (#50).
 - [ ] DAS final e retrospectiva.
 
 ## O que não é possível testar no ambiente de desenvolvimento
 
 | Item | Como validar |
 |---|---|
-| `docker compose up --build` (depende de ter Docker no Windows) | Rodar o comando e conferir `/health` dos três serviços |
+| `docker compose up --build` (depende de ter Docker no Windows) | Rodar o comando; conferir com `docker compose ps` que todos os serviços estão `healthy` (os healthchecks de `study-api`, `mcp-server` e `agent-api` chamam o `GET /health` de cada um) e chamar o `GET /health` da `agent-api` em `127.0.0.1:8000` (#44, D-42) |
 | Chamada real ao provedor do LLM (Ollama local; Bedrock proposto, D-25) | Configurar o provedor no `.env` e conversar pelo frontend |
 | Mem0 baixando o modelo do fastembed | Conversa nova no frontend lembrando fatos de uma anterior |
 | Traces no Langfuse | Criar as chaves na UI do Langfuse e conferir os traces |
