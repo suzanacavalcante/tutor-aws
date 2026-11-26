@@ -66,8 +66,8 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Comandos (9) | CM-01, CM-04, CM-05, CM-06, CM-07, CM-08, CM-09, CM-10, CM-12 (CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12 chegam pelas tools da Integração; CM-01, CM-07 e CM-08 são do Sistema) |
 | Políticas e modelos de leitura | PO-02, PO-03, PO-04 (a derivação do progresso; o refazer da consulta pelo painel é da Apresentação, RF-20), PO-06, PO-07, PO-08, PO-09; RM-01 a RM-05 e RM-07 |
 | Sistemas externos | EX-03 (guia oficial do exame e documentação da AWS, consulta humana na curadoria do seed e em `exam_spec`) |
-| Requisitos principais | RF-01 a RF-13, RF-28, RF-29 e RF-30 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-10; RC-02, RC-03, RC-05 |
-| Invariantes (61) | INV-01 a INV-43, INV-51 a INV-57, INV-59 a INV-64 e INV-66 a INV-70 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
+| Requisitos principais | RF-01 a RF-13, RF-28 a RF-31 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-10; RC-02, RC-03, RC-05 |
+| Invariantes (63) | INV-01 a INV-43, INV-51 a INV-57, INV-59 a INV-64 e INV-66 a INV-72 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
 | Dados que possui | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` e o registro de questão servida (D-26) no PostgreSQL (RC-01), em banco e usuário próprios (`study`, `study_app`: D-21). Dados pessoais: nome, nível, data da prova, tentativas, histórico de simulados e tempo por questão (RNF-30). |
 | Depende de | Nenhum contexto. Usa o PostgreSQL como infraestrutura de suporte. |
 | É usado por | Integração (RL-03). A Conversa só o alcança por ela, inclusive para o progresso (D-20, ADR-0012). |
@@ -138,7 +138,7 @@ Cinco termos do glossário não pertencem a um contexto (o **Rascunho do simulad
 
 | Contexto | RF |
 |---|---|
-| Estudo | RF-01 a RF-13; RF-28, RF-29 e RF-30 (contexto proposto) |
+| Estudo | RF-01 a RF-13; RF-28 a RF-31 (contexto proposto; o RF-31 também afeta a Integração e a Conversa) |
 | Integração | RF-14 |
 | Conversa | RF-15 a RF-18 |
 | Apresentação | RF-19, RF-20 |
@@ -253,7 +253,7 @@ Erros: 404 (inexistente), 422 (entrada inválida) e 409 (conflito de simulado), 
 | `POST /users/{id}/questions/next` | `next_questions` | `NextQuestionsRequest` (`n`, `domain?`, `topic?`) | lista de `QuestionPublic` | **antes** da resposta | sem campos proibidos (FN-01, INV-10) |
 | `POST /users/{id}/answers` | `submit_answer` | `AnswerRequest` (`question_id`, `selected`) | `AnswerResult` | **depois** da resposta | os campos proibidos saem aqui, juntos (INV-11); 409 se a questão é de um simulado em andamento (D-08) ou de simulado já respondida, e, no estudo avulso, se não há registro de questão servida e aberto ou a resposta é repetida (D-26, INV-63) |
 | `GET /users/{id}/review-queue` | `get_review_queue` | `id` na rota | `ReviewQueueOut` | **antes** da resposta | sem campos proibidos (INV-10); D-19 |
-| `POST /users/{id}/mock-exams` | `start_mock_exam` | `id` na rota; `kind` (completo ou de domínio) e `domain` (D-51) | `MockExamPublic` | **antes** da resposta | sem campos proibidos, nem nota, nem o marcador de questão não pontuada (FN-01, INV-69); recusa o segundo simulado completo em andamento (D-07); completo com menos de 65 questões no banco: 409 (Q-04) |
+| `POST /users/{id}/mock-exams` | `start_mock_exam` | `id` na rota; `kind` (completo ou de domínio) e `domain` (D-51) | `MockExamPublic` | **antes** da resposta | sem campos proibidos, nem nota, nem o marcador de questão não pontuada (FN-01, INV-69); recusa o segundo simulado completo em andamento (D-07); completo com menos de 65 questões no banco, ou com domínio abaixo do mínimo: 409 com motivo explicado (Q-04, D-58, RF-31, INV-71) |
 | `POST /users/{user_id}/mock-exams/{id}/submit` | `submit_mock_exam` | `MockExamSubmit` (`answers`) | `MockExamResult` | **depois** da submissão | sempre com o aviso de estimativa (FN-08); percentual e faixa por domínio, sem nota por domínio (D-09); o resultado traz o feedback por questão e revela as 15 não pontuadas (D-13); leva `user_id` na rota e responde 404 se o simulado não é do aluno (D-10); 409 se já finalizado; no completo, a tolerância de 2 minutos vale só para o envio automático da `agent-api` (`finish_mode` automático); depois do prazo, o envio manual é recusado com 409 (D-07), e o automático, depois do prazo mais 2 minutos (D-49) |
 | `GET /users/{user_id}/mock-exams/{id}` | (nenhuma; só viraria tool se o Tutor precisar: PD-23) | `user_id` e `id` na rota | `MockExamResult` | **depois** da submissão | PD-23, confirmada por delegação em 2026-11-25: 404 se o simulado não é do aluno; só simulado finalizado; resultado imutável (INV-61) |
 | `GET /users/{id}/progress` | `get_progress` | `id` na rota | `ProgressOut` | n/a | derivado, sem registro (PD-04); traz a contagem de revisões vencidas e uma prévia de até 5 itens, sem texto de questão (D-19), `mock_history`, o `deadline_at` do simulado em andamento e `server_time` (PD-22, D-49), o acerto geral e a taxa de aprovação nos simulados (D-52 item 1) |
@@ -487,4 +487,4 @@ Mudanças mínimas, só o que a confirmação exigiu:
 | Cada serviço do compose mapeado a um contexto | [seção 8](#8-mapeamento-dos-serviços-do-docker-compose) |
 | Context map coerente com o C4 da #6 | Pronto para citação na [seção 10](#10-pendências-e-observações), item 3; a verificação final é da #6 |
 
-Contagens vigentes (depois das decisões de 2026-11-23 e de 2026-11-25): 4 contextos; 5 relacionamentos (3 entre contextos e 2 externos); 4 modelos publicados; 10 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 13 eventos, 12 comandos e 70 invariantes, cada um em exatamente um contexto (Estudo: 10 eventos, 9 comandos e 61 invariantes; Conversa: 3, 3 e 9); 30 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 14 transversais, conforme a tabela da seção 3.6). As perguntas e as premissas são contadas em [duvidas-em-aberto.md](duvidas-em-aberto.md).
+Contagens vigentes (depois das decisões de 2026-11-23 e de 2026-11-25): 4 contextos; 5 relacionamentos (3 entre contextos e 2 externos); 4 modelos publicados; 10 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 13 eventos, 12 comandos e 72 invariantes, cada um em exatamente um contexto (Estudo: 10 eventos, 9 comandos e 63 invariantes; Conversa: 3, 3 e 9); 30 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 14 transversais, conforme a tabela da seção 3.6). As perguntas e as premissas são contadas em [duvidas-em-aberto.md](duvidas-em-aberto.md).

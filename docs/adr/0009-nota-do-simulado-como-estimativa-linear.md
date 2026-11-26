@@ -1,10 +1,10 @@
 # ADR-0009: Nota do simulado como estimativa linear (e por que não é a nota oficial)
 
-- **Status:** proposto
+- **Status:** aceito (2026-11-25, por quem responde pelo projeto)
 - **Data:** 2026-11-22
-- **Decisores:** proposta da issue #7; a regra consta da especificação (RC-03, RN-03); aceite formal do responsável ainda não dado
+- **Decisores:** proposta da issue #7; a regra consta da especificação (RC-03, RN-03); aceite de quem responde pelo projeto em 2026-11-25, no PR #78: "Vamos seguir assim então, com a nota estimada calculada sobre as 50 questões pontuadas"
 - **Nota (2026-11-23):** não aceito; ficou proposto até a [issue #73](https://github.com/suzanacavalcante/tutor-aws/issues/73) revisá-lo, porque o motivo (2) contradizia a decisão de que o simulado completo tem 65 questões (50 pontuadas e 15 não pontuadas).
-- **Revisão (2026-11-25, issue #73):** a nota estimada incide só sobre as 50 questões pontuadas do simulado completo ([RN-10](../requisitos.md#52-regras-de-negócio)); não há nota de 100 a 1.000 por domínio (D-09); o simulado de domínio não tem nota estimada (D-51). Continua **proposto**: o aceite é de quem responde pelo projeto.
+- **Revisão (2026-11-25, issue #73):** a nota estimada incide só sobre as 50 questões pontuadas do simulado completo ([RN-10](../requisitos.md#52-regras-de-negócio)); não há nota de 100 a 1.000 por domínio (D-09); o simulado de domínio não tem nota estimada (D-51). **Aceito** por quem responde pelo projeto em 2026-11-25.
 
 ## Contexto
 
@@ -49,7 +49,7 @@ Adotamos a **nota estimada**: a proporção de acertos nas **50 questões pontua
 
 - **A estimativa pode errar para cima ou para baixo.** Com a fórmula natural acima, 700 corresponderia a cerca de 66,7% de acertos (aritmética deste ADR, **não é um dado da AWS**); a AWS não publica o percentual equivalente, então o aluno pode ler "700" como aprovação garantida quando não é.
 - **Falsa precisão:** um número de três ou quatro algarismos parece mais exato do que é; a dificuldade do banco não foi calibrada ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)).
-- **O simulado do projeto difere do exame real:** as 15 não pontuadas são questões curadas do banco, não questões em avaliação, e a sua distribuição por domínio é conforme D-57, em aberto; o completo só existe com pelo menos 65 questões no banco (Q-04). As questões não respondidas contam como erradas (D-03, INV-30), como no guia.
+- **O simulado do projeto difere do exame real:** as 15 não pontuadas são questões curadas do banco, não questões em avaliação, e seguem os mesmos pesos dos domínios (4, 4, 5 e 2, D-57, decidida em 2026-11-25), escolha do projeto, pois o guia não diz como a AWS as distribui; o completo só existe com pelo menos 65 questões no banco (Q-04). As questões não respondidas contam como erradas (D-03, INV-30), como no guia.
 - **Duas leituras da mesma nota** (percentual de acerto, nota estimada e nota de aprovação) exigem sempre o termo completo no texto e no painel (glossário, seção 8).
 - A duração do exame (90 minutos) não consta do guia consultado em 2026-11-22, mas **foi confirmada em 2026-11-23** na [página oficial do exame](https://aws.amazon.com/certification/certified-cloud-practitioner/) (90 minutos e 65 questões); o registro no `exam_spec` é da #11. O RF-10 pede também o resultado por domínio, que traz percentual e faixa por domínio e nenhuma nota de 100 a 1.000 por domínio (D-09, decidida em 2026-11-23); a nota estimada é só do simulado completo (D-51).
 
