@@ -233,7 +233,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 
 ## 2. Trade-offs T-01 a T-08 (P-10)
 
-A P-10 de [requisitos.md](requisitos.md#91-premissas-assumidas) diz que os trade-offs da seção 6 ficam "a confirmar nas ADRs". Conferência contra os ADRs aceitos:
+A P-10 de [requisitos.md](requisitos.md#91-premissas-assumidas) dizia que os trade-offs da seção 6 ficavam "a confirmar nas ADRs". Conferência contra os ADRs aceitos:
 
 | Trade-off | Desfecho | Onde |
 |---|---|---|
@@ -284,7 +284,7 @@ Proposta da #10, em vigor desde a aprovação da Fase 0.5 em 2026-11-26 (seção
 | Trechos defasados de documentos aceitos | Leitura dos ADRs contra as decisões posteriores | Listados em [README.md](README.md#defasagens-conhecidas-de-documentos-aceitos); esta issue acrescentou o ADR-0004, linha 49 (T-07) |
 | (1) O RNF-22 diz que a #24 verifica "as quatro regras"; o [estilo arquitetural](arquitetura/estilo-arquitetural.md#6-regra-de-dependência) diz "regras 1 a 3" na study-api (a regra 4 é dos outros serviços) | Leitura | Corrigida no RNF-22 (D-65, 2026-11-26) |
 | (2) A P-03 chama `questions/next` de "só leitura", mas desde a D-26 ele cria ou renova o registro de questão servida | Leitura | Corrigida na P-03; o retry continua seguro (D-65, 2026-11-26) |
-| (3) O glossário ainda lista `ANTHROPIC_MODEL` e `ANTHROPIC_API_KEY`, e a D-25 tira o nome do provedor dos requisitos | Leitura | Corrigida no glossário: variáveis do provedor do LLM, nomes na #33 (D-65, 2026-11-26) |
+| (3) O glossário ainda lista `ANTHROPIC_MODEL` e `ANTHROPIC_API_KEY`, e a D-25 tira o nome do provedor dos requisitos | Leitura | Corrigida no glossário: variáveis do provedor do LLM, nomes na #45 (D-65, 2026-11-26) |
 | (4) O RF-09 dizia "limitado ao tamanho do banco" | Leitura | Resolvida no PR #78 (RF-09 e RN-05: o total vem do `exam_spec`) |
 | P-10 | Seção 2 | Desfecho registrado; texto de `requisitos.md` corrigido (D-65, 2026-11-26) |
 | Histórias 1 a 3 e glossário lidos por quem responde pelo projeto (D-18) | Declaração de quem aprova | Na seção 7 |
