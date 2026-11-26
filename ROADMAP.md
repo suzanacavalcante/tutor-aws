@@ -31,19 +31,24 @@ Documentação em português, na pasta `docs/`.
 - [x] Repositório privado `tutor-aws` criado, com `.gitignore` e README provisório.
 
 ## Fase 0.5: Arquitetura e Domínio (antes de qualquer código)
-- [ ] **Estrutura `docs/`** (`requisitos.md`, `hld.md`, `lld/`, `adr/`, `rfc/`, `das.md`, `debito-tecnico.md`, `dominio/`).
-- [ ] **Requisitos** funcionais e não funcionais (desempenho, disponibilidade, segurança, testabilidade, observabilidade, custo), com cenários de qualidade mensuráveis.
-- [ ] **DDD:**
+- [x] **Estrutura `docs/`** (`requisitos.md`, `hld.md`, `lld/`, `adr/`, `rfc/`, `das.md`, `debito-tecnico.md`, `dominio/`) (#1).
+- [x] **Requisitos** funcionais e não funcionais (desempenho, disponibilidade, segurança, testabilidade, observabilidade, custo), com cenários de qualidade mensuráveis (#2).
+- [x] **DDD** (#3 e #4):
   - Domain Storytelling de uma sessão de estudo.
   - Event Storming simplificado (eventos como `QuestaoRespondida`, `SimuladoFinalizado`, `RevisaoAgendada`).
-  - Bounded Contexts: *Estudo* (study-api), *Conversa* (agent-api) e *Integração* (mcp-server, como camada anticorrupção).
+  - Bounded Contexts: *Estudo* (study-api), *Conversa* (agent-api), *Integração* (mcp-server, como camada anticorrupção) e *Apresentação* (frontend), conforme a issue #4 ([contextos delimitados](docs/dominio/contextos-delimitados.md)).
   - Glossário da linguagem ubíqua.
-- [ ] **Estilo arquitetural:** tabela comparando Hexagonal, Onion, Clean e Vertical Slice, com a escolha justificada.
-- [ ] **HLD** com C4 níveis 1 (Contexto) e 2 (Contêineres), em Mermaid.
-- [ ] **ADRs iniciais:** MCP, Redis para memória curta, Mem0 para memória longa, serviços separados, Langfuse, correção fora do LLM.
-- [ ] **RFC** "LLM como componente não confiável: correção e gabarito fora do modelo".
-- [ ] **Threat model inicial** (OWASP Top 10 + ameaças de LLM: prompt injection, vazamento de gabarito, abuso de tools).
-- [ ] **DAS** inicial com a matriz de rastreabilidade.
+- [x] **Estilo arquitetural:** tabela comparando Hexagonal, Onion, Clean e Vertical Slice, com a escolha justificada (#5, ADR-0008).
+- [x] **HLD** com C4 níveis 1 (Contexto) e 2 (Contêineres), em Mermaid (#6).
+- [x] **ADRs iniciais:** MCP, Redis para memória curta, Mem0 para memória longa, serviços separados, Langfuse, correção fora do LLM (#7; índice em [docs/README.md](docs/README.md)).
+- [x] **RFC** "LLM como componente não confiável: correção e gabarito fora do modelo" (#8; registro da decisão no ADR-0013).
+- [x] **Threat model inicial** (OWASP Top 10 + ameaças de LLM: prompt injection, vazamento de gabarito, abuso de tools) (#9).
+- [x] **System design:** fluxos, falhas, latência, consistência e capacidade (#63).
+- [x] **Cloud AWS:** provedor e IaC (ADR-0011), mapa de serviços e custo estimado (#64, [cloud-aws.md](docs/arquitetura/cloud-aws.md)).
+- [ ] **Requisito** das questões não pontuadas no simulado completo (65 = 50 + 15) (#73).
+- [ ] **DAS** inicial com a matriz de rastreabilidade (#10).
+
+As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md).
 
 **Entrega:** documentos revisados e aprovados por você antes do primeiro código.
 
@@ -52,7 +57,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 - [ ] **1.1 Verificação do exame.** Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
 - [ ] **1.2 Esqueleto.** `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
-- [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2. Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
+- [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2, mais o registro de questão servida (D-26; nome definido na #13). Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
 - [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
   - `pick_next_questions`
   - `update_leitner` e `next_due`
@@ -60,8 +65,8 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - `grade` (inclui multi-select)
   - `score_exam`
   - `readiness`
-- [ ] **1.5 Seed.** Escrever ~60 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios. Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup.
-- [ ] **1.6 Endpoints.** Usuários, tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter) e `progress`. Erros 404, 422 e 409 tratados.
+- [ ] **1.5 Seed.** Lote 1 (#18): escrever pelo menos 65 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios. Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup. Lote 2 (#76): ampliar até 130 questões originais.
+- [ ] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10) e `progress`. Erros 404, 422 e 409 tratados.
 - [ ] **1.7 Testes.**
   - Unitários das regras.
   - Integração da API com o banco.
@@ -74,22 +79,23 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 ## Fase 2: mcp-server (porta 8002)
 - [ ] `client.py`: cliente HTTP da Study API, com timeout e retry. Erros HTTP e API fora do ar viram `dict` legível.
-- [ ] `server.py`: FastMCP com streamable-http e as 9 tools (`create_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
+- [ ] `server.py`: FastMCP com streamable-http e as 10 tools do RF-14 (`create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
 - [ ] Testes com a Study API mockada: sucesso, 404/409 e API fora do ar.
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 3: agent-api (porta 8000)
 - [ ] `memory_short.py`: Redis, lista por `thread_id`, janela de N mensagens e TTL.
-- [ ] `memory_long.py`: Mem0 (pgvector, fastembed, LLM Anthropic) atrás de uma interface (port), com degradação graciosa.
+- [ ] Rascunho do simulado no Redis, gravado pelo código a partir das mensagens do aluno, e envio automático por tarefa periódica ao fim do prazo (ADR-0014, D-48, D-49).
+- [ ] `memory_long.py`: Mem0 (pgvector no banco `memory`, D-21; fastembed; LLM do provedor do projeto, D-25) atrás de uma interface (port), com degradação graciosa.
 - [ ] `observability.py`: Langfuse v2 só se as chaves existirem, com `session_id` e `user_id`.
 - [ ] `tools.py`: carga das tools MCP com retry no startup.
-- [ ] `graph.py`: LangGraph com `recall` → `agent` (ReAct) → `remember`, mais o system prompt em português com as regras.
-- [ ] `main.py`: `/chat`, `/history/{thread_id}`, `/progress/{user_id}` e `/health`. O `tools_used` vem dos `ToolMessage` executados.
+- [ ] `graph.py`: LangGraph com `recall` → `agent` (ReAct) → `remember`, mais o system prompt em português com as regras e as guardas de ação A1 a A3, com nó de guarda para `submit_answer` (ADR-0013).
+- [ ] `main.py`: `/chat`, `/history/{thread_id}` (só eval e diagnóstico, com o `user_id` dono do `thread_id`: D-22, D-44), `/progress/{user_id}` (pela tool `get_progress`, ADR-0012) e `/health`. O `tools_used` vem dos `ToolMessage` executados.
 - [ ] Testes com fakes (LLM, Redis, Mem0): fluxo do grafo, `tools_used`, degradação quando o Mem0 ou o Langfuse falham e `/health`.
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 4: eval (E2E com BDD)
-- [ ] `dataset.json` com os cenários descritos também em Gherkin (Dado/Quando/Então): cadastro, questão de segurança, não vazar gabarito, correção, progresso, simulado, memória curta e sem alucinar.
+- [ ] `dataset.json` com os cenários descritos também em Gherkin (Dado/Quando/Então): cadastro, questão de segurança, não vazar gabarito, correção, progresso, simulado, memória curta, sem alucinar e o cenário de pressão, com zero escrita sem resposta do aluno (D-41).
 - [ ] `scoring.py`: tools esperadas, termos esperados e proibidos, comparação sem acento.
 - [ ] `run_eval.py`: roda contra a stack, publica scores no Langfuse e sai com código 1 se algum turno falhar.
 - [ ] Teste unitário do scoring.
@@ -102,12 +108,19 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 6: docker-compose e segurança
-- [ ] Serviços: `postgres` (pgvector, init com banco do Langfuse e extensão `vector`), `redis`, `langfuse` v2, `study-api`, `mcp-server`, `agent-api` e `frontend`.
+- [ ] Serviços: `postgres` (pgvector; init com os bancos `study`, `memory`, com a extensão `vector`, e `langfuse`, cada um com usuário próprio: D-21), `redis`, `langfuse` v2, `study-api`, `mcp-server`, `agent-api` e `frontend`.
+- [ ] Portas publicadas: só `frontend` (3000) e `agent-api` (8000), ligadas a `127.0.0.1`, mais o Langfuse em `127.0.0.1` para desenvolvimento; `mcp-server`, `study-api`, Redis e Postgres sem porta publicada (D-42).
 - [ ] Healthchecks e `depends_on` com `service_healthy`.
 - [ ] `.env.example`.
 - [ ] Cache do modelo do fastembed pré-baixado na build ou em volume.
 - [ ] **Visão de implantação** (C4 de implantação).
 - [ ] **Segurança:** threat model final contra o OWASP Top 10, `bandit` e `ruff` (análise estática), `pip-audit` e `npm audit` (dependências), segredos só por variável de ambiente.
+
+## Fase 6.5: Infra como código (AWS, não aplicada)
+Base: [cloud-aws.md](docs/arquitetura/cloud-aws.md) e ADR-0011. A infraestrutura não é aplicada por padrão; a aplicação pontual é opcional, dentro do teto da DC-01 (D-29, D-35).
+- [ ] Módulos Terraform da implantação na AWS, validados e não aplicados (#65).
+- [ ] Análise estática de segurança e estimativa de custo do Terraform (#66).
+- [ ] Implantação na AWS documentada (C4 de implantação) e riscos do não aplicado (#67).
 
 ## Fase 7: README (em português)
 - [ ] Visão geral, diagrama, como subir, testes e eval, como adicionar questões e a seção "Decisões de arquitetura" para entrevista (resumo que aponta para `docs/`). Cobre MCP, Redis, Mem0, correção fora do LLM, tool sem gabarito, observabilidade e eval.
@@ -122,7 +135,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 | Item | Como validar |
 |---|---|
 | `docker compose up --build` (depende de ter Docker no Windows) | Rodar o comando e conferir `/health` dos três serviços |
-| Chamada real ao Claude | Preencher `ANTHROPIC_API_KEY` no `.env` e conversar pelo frontend |
+| Chamada real ao provedor do LLM (Ollama local; Bedrock proposto, D-25) | Configurar o provedor no `.env` e conversar pelo frontend |
 | Mem0 baixando o modelo do fastembed | Conversa nova no frontend lembrando fatos de uma anterior |
 | Traces no Langfuse | Criar as chaves na UI do Langfuse e conferir os traces |
 | `run_eval.py` completo | Rodar com a stack no ar |
