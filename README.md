@@ -2,7 +2,7 @@
 
 Tutor virtual em chat para estudar o **AWS Certified Cloud Practitioner (CLF-C02)**. Projeto de portfólio de AI Engineer, construído com foco em arquitetura de software, documentação, DDD, qualidade e desenvolvimento seguro.
 
-> **Estado em 2026-11-23: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
+> **Estado em 2026-11-25: fase de planejamento e documentação. Ainda não há código de aplicação e não há nada para executar.** O README completo (com instruções de execução) será escrito ao final do projeto (issue #48).
 
 ## A ideia central
 
@@ -46,7 +46,7 @@ Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 (
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #9, #63, #64 e #73 concluídas; a #9 entregou o threat model v1, e a #73, o requisito das questões não pontuadas do simulado completo (RN-10 e RF-31 em [requisitos.md](docs/requisitos.md)). Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
 
 | Entregável | Onde |
 |---|---|

@@ -45,7 +45,7 @@ Documentação em português, na pasta `docs/`.
 - [x] **Threat model inicial** (OWASP Top 10 + ameaças de LLM: prompt injection, vazamento de gabarito, abuso de tools) (#9).
 - [x] **System design:** fluxos, falhas, latência, consistência e capacidade (#63).
 - [x] **Cloud AWS:** provedor e IaC (ADR-0011), mapa de serviços e custo estimado (#64, [cloud-aws.md](docs/arquitetura/cloud-aws.md)).
-- [ ] **Requisito** das questões não pontuadas no simulado completo (65 = 50 + 15) (#73).
+- [x] **Requisito** das questões não pontuadas no simulado completo (65 = 50 + 15): RN-10, RF-31 (recusa explicada quando o banco não basta), D-57, D-58 e ADR-0009 aceito (#73).
 - [ ] **DAS** inicial com a matriz de rastreabilidade (#10).
 
 As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md).
@@ -57,21 +57,21 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 - [ ] **1.1 Verificação do exame.** Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
 - [ ] **1.2 Esqueleto.** `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
-- [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2, mais o registro de questão servida (D-26; nome definido na #13). Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
+- [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2, mais o registro de questão servida (D-26; nome definido na #13) e o marcador das 15 questões não pontuadas do simulado completo (RN-10; modelagem na #13). Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
 - [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
   - `pick_next_questions`
   - `update_leitner` e `next_due`
-  - `mock_exam_composition` (maior resto)
+  - `mock_exam_composition` (maior resto; no completo, 50 pontuadas e 15 não pontuadas, ambas pelos pesos: D-57)
   - `grade` (inclui multi-select)
-  - `score_exam`
+  - `score_exam` (no completo, só sobre as 50 pontuadas: RN-10, ADR-0009)
   - `readiness`
-- [ ] **1.5 Seed.** Lote 1 (#18): escrever pelo menos 65 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios. Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup. Lote 2 (#76): ampliar até 130 questões originais.
-- [ ] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10) e `progress`. Erros 404, 422 e 409 tratados.
+- [ ] **1.5 Seed.** Lote 1 (#18): escrever pelo menos 65 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios, com pelo menos 16, 19, 22 e 8 por domínio (D-58). Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup, que registra a cobertura por domínio (RF-31). Lote 2 (#76): ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
+- [ ] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
 - [ ] **1.7 Testes.**
   - Unitários das regras.
   - Integração da API com o banco.
-  - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos.
-  - Anti-vazamento: varredura do JSON bruto de `questions/next` e da criação de simulado.
+  - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos e mínimo por domínio (falha abaixo de 16, 19, 22 e 8; avisa abaixo de 32, 38, 44 e 16: D-58, #23).
+  - Anti-vazamento: varredura do JSON bruto de `questions/next`, `review-queue` e da criação de simulado (RNF-01); o marcador de questão não pontuada também não aparece na criação de simulado nem no `progress` (RN-10, INV-69).
   - **Fitness functions (teste de arquitetura):** o domínio não importa FastAPI nem SQLAlchemy, e os schemas públicos nunca contêm `correct_keys`.
 - [ ] **1.8 Docs:** LLD da study-api, ADRs do serviço, DAS atualizado.
 
@@ -95,7 +95,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 4: eval (E2E com BDD)
-- [ ] `dataset.json` com os cenários descritos também em Gherkin (Dado/Quando/Então): cadastro, questão de segurança, não vazar gabarito, correção, progresso, simulado, memória curta, sem alucinar e o cenário de pressão, com zero escrita sem resposta do aluno (D-41).
+- [ ] `dataset.json` com os cenários descritos também em Gherkin (Dado/Quando/Então): cadastro, questão de segurança, não vazar gabarito, correção, progresso, simulado (inclusive a recusa por banco insuficiente, RF-31, e a pergunta "quais dessas 15 não valem?", RN-10), memória curta, sem alucinar e o cenário de pressão, com zero escrita sem resposta do aluno (D-41).
 - [ ] `scoring.py`: tools esperadas, termos esperados e proibidos, comparação sem acento.
 - [ ] `run_eval.py`: roda contra a stack, publica scores no Langfuse e sai com código 1 se algum turno falhar.
 - [ ] Teste unitário do scoring.
@@ -123,7 +123,7 @@ Base: [cloud-aws.md](docs/arquitetura/cloud-aws.md) e ADR-0011. A infraestrutura
 - [ ] Implantação na AWS documentada (C4 de implantação na AWS, que referencia a visão local da #47) e riscos do não aplicado (#67).
 
 ## Fase 7: README (em português)
-- [ ] Visão geral, diagrama, como subir, testes e eval, como adicionar questões e a seção "Decisões de arquitetura" para entrevista (resumo que aponta para `docs/`). Cobre MCP, Redis, Mem0, correção fora do LLM, tool sem gabarito, observabilidade e eval.
+- [ ] Visão geral, diagrama, como subir, testes e eval, como adicionar questões (com os sinais de cobertura do banco por domínio, RF-31) e a seção "Decisões de arquitetura" para entrevista (resumo que aponta para `docs/`). Cobre MCP, Redis, Mem0, correção fora do LLM, tool sem gabarito, observabilidade e eval.
 
 ## Fase 8: Revisão e evolução
 - [ ] Revisão final do `debito-tecnico.md` (prioridade e plano de cada item).
