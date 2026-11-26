@@ -21,7 +21,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## ADRs
 
-Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009 fica **proposto** até a issue #73 revisá-lo.
+Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009, revisado pela issue #73, **aceito por quem responde pelo projeto** em 2026-11-25.
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -33,7 +33,7 @@ Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (202
 | [0006](adr/0006-langgraph-com-grafo-de-3-nos.md) | LangGraph com grafo de três nós | aceito |
 | [0007](adr/0007-observabilidade-com-langfuse.md) | Observabilidade com Langfuse v2 self-hosted, só para uso local, com gatilho de migração para a v4 (decidido: D-32) | aceito |
 | [0008](adr/0008-estilo-interno-clean-hexagonal.md) | Estilo interno Clean/Hexagonal em todos os serviços | aceito |
-| [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear (revisão pela #73) | proposto |
+| [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear, só sobre as 50 questões pontuadas do simulado completo (revisado pela #73) | aceito (2026-11-25) |
 | [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | aceito |
 | [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose | aceito |
 | [0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
@@ -53,9 +53,11 @@ ADRs aceitos não se editam (ver Convenções). Os trechos abaixo ficaram defasa
 | [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md), linha 48 | A RL-04 está em aberto | RL-04 retirada ([ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md)) |
 | [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md), linhas 6 e 16 | O nó de guarda continua proposta | Nó de guarda adotado para `submit_answer` (ADR-0013) |
 | [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), linhas 9, 15, 51, 68 e 69 | Guardas de ação propostas (D-27); camadas do frontend como proposta (D-38) e verificação por serviço em aberto (D-24); onde ficam LangGraph, FastMCP e Next.js em aberto (D-38); Pydantic no domínio não decidido (D-23) | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) (guardas); D-38 confirmada por quem responde pelo projeto em 2026-11-25 ([estilo arquitetural, seção 4.2](arquitetura/estilo-arquitetural.md#42-demais-serviços)); D-24 e D-23 decididas por delegação e aprovadas em 2026-11-25 (`domain` só com a biblioteca padrão) |
+| [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md), linha 48 | A meta de 130 é "requisito a registrar na issue #73", o RF-03 "ainda diz cerca de 60" e a Q-04 fica superada pelo "simulado sempre completo de 65" | RF-03 (lote 1 com pelo menos 65 questões; meta de 130 no lote 2, #76; pelo menos 16, 19, 22 e 8 por domínio no lote 1 e 32, 38, 44 e 16 na meta, D-58; recusa explicada, RF-31); Q-04 (completo só com pelo menos 65 questões, abaixo disso 409; o simulado de domínio existe, D-51); RN-10 |
 | [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md), linha 54 | A lista fechada de tópicos segue na D-12 | Decidida na D-12 (2026-11-23) |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linhas 24, 56, 102, 107 e 133 e seção "Perguntas em aberto" (linhas 157 a 160) | D-25 a D-27, D-34, D-40 e D-41 em aberto; guardas "se aceitas" | D-26, D-27 e D-40 decididas ([ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)); D-25, D-34 e D-41 decididas por delegação e aprovadas em 2026-11-25; guardas A1 a A3 aceitas |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linha 119 | D-13 em aberto | D-13 decidida (2026-11-23) |
+| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linhas 52 e 161 | Requisito do marcador de questão não pontuada "ainda não escrito"; nome, formato e glossário do marcador com a #73 | RN-10 e INV-67 a INV-70 (#73); glossário, "Questão não pontuada" (`unscored_question_ids`, proposta); FN-01 |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), seção "Decisão final" | "Em discussão. Não aceita." | O status da RFC (aceita por delegação e aprovada por quem responde pelo projeto em 2026-11-25) e o ADR-0013 |
 
 Sobre a data da prova, o ADR-0004 não está defasado: o Mem0 pode guardar a data como fato e o Estudo prevalece (FN-10).

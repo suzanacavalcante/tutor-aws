@@ -46,7 +46,7 @@ Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 (
 
 ## O que já está pronto
 
-Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos e o 0009 proposto; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
+Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a #8, #63 e #64 concluídas; a #9 (threat model v1) entrega o documento. Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
 
 | Entregável | Onde |
 |---|---|
@@ -58,7 +58,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 | HLD: diagramas C4 níveis 1 e 2, fluxo principal, dados, premissas e riscos | [hld.md](docs/hld.md) |
 | System design: fluxos críticos, orçamento de latência, falhas e degradação, consistência, capacidade e guardrails | [system-design.md](docs/arquitetura/system-design.md) |
 | Implantação na AWS: mapa de serviços, região, custo por ambiente (proposta, não aplicada) | [cloud-aws.md](docs/arquitetura/cloud-aws.md) |
-| ADRs 0001 a 0014: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (aprovados por quem responde pelo projeto em 2026-11-25) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado) segue **proposto** até a issue #73 revisá-lo | [docs/adr/](docs/README.md#adrs) |
+| ADRs 0001 a 0014: **aceitos** o 0001 a 0008, o 0010 e o 0011; **aceitos por delegação em 2026-11-25** (aprovados por quem responde pelo projeto em 2026-11-25) o 0012 (`GET /progress` pela tool `get_progress`), o 0013 (guardas de ação) e o 0014 (rascunho e envio do simulado); o 0009 (nota do simulado), revisado pela issue #73, **aceito por quem responde pelo projeto** em 2026-11-25 | [docs/adr/](docs/README.md#adrs) |
 | RFC-0001, LLM como componente não confiável (PR #74; aceita por delegação e aprovada em 2026-11-25): fronteira de confiança e guardas de ação (ADR-0013) | [docs/rfc/0001-llm-como-componente-nao-confiavel.md](docs/rfc/0001-llm-como-componente-nao-confiavel.md) |
 | Threat model v1 (issue #9): fronteiras de confiança, STRIDE, OWASP Top 10:2025 e OWASP Top 10 for LLM Applications, ameaças de LLM e riscos aceitos; trata as guardas da RFC-0001 como aceitas (ADR-0013) | [threat-model.md](docs/seguranca/threat-model.md) |
 | Dúvidas e decisões (as de 2026-11-25 por delegação, aprovadas por quem responde pelo projeto em 2026-11-25; nenhuma decisão pendente) | [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md) |
@@ -69,7 +69,7 @@ O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As issues do proj
 
 | Fase | Foco |
 |---|---|
-| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, aprovadas por quem responde pelo projeto em 2026-11-25); o threat model v1 (#9) está escrito; falta o DAS (#10); o ADR-0009 segue proposto (#73) |
+| 0.5 | Arquitetura e domínio (em andamento): a RFC-0001 "LLM como componente não confiável" (#8) foi **aceita por delegação em 2026-11-25** (guardas A1 a A3 no ADR-0013, aprovadas por quem responde pelo projeto em 2026-11-25); o threat model v1 (#9) está escrito; falta o DAS (#10); o ADR-0009 foi aceito em 2026-11-25, depois da revisão da #73 |
 | 1 | `study-api` (regras puras com TDD, banco de questões, endpoints) |
 | 2 | `mcp-server` |
 | 3 | `agent-api` (LangGraph, memória, observabilidade) |
