@@ -303,7 +303,7 @@ Total: 2 rotas de proxy mais a página. Nada mais é alcançável pelo navegador
 
 ### Banco que cresce com qualidade (#80, proposta)
 
-Proposta do docs-architect para a revisão do Tech Lead; nada aqui muda as contagens acima enquanto a D-61 estiver em aberto.
+Proposta do docs-architect, revisada e aprovada pelo Tech Lead em 2026-11-26; nada aqui muda as contagens acima enquanto a D-61 estiver em aberto.
 
 | O quê | Onde vive | Contrato |
 |---|---|---|

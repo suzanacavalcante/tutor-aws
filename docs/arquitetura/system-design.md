@@ -209,7 +209,7 @@ O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a pa
 
 **O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado completo e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o marcador das não pontuadas é sorteado e gravado na criação, fica oculto até a submissão como os campos proibidos, e a nota e o resultado por domínio usam só as 50 pontuadas (RN-10, #73); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
 
-**O que a #80 muda neste fluxo (decisão de quem responde pelo projeto, 2026-11-25):** o simulado completo nunca é recusado por questões presas em simulados de domínio em andamento (exceção da INV-59; o motivo `questions_locked` saiu do RF-31); essas questões ficam por último na escolha (proposta), e o custo aceito é o aluno reencontrar no completo uma questão cuja resposta viu no simulado de domínio. O resultado traz quantas das 50 pontuadas o aluno já tinha respondido, calculado pela `study-api` na mesma transação da submissão, e o rótulo "estimativa menos confiável: questões repetidas" a partir do limiar (RF-32, INV-73, D-59 em aberto); o LLM só repete o que veio da tool.
+**O que a #80 muda neste fluxo (decisão de quem responde pelo projeto, 2026-11-25):** o simulado completo nunca é recusado por questões presas em simulados de domínio em andamento (exceção da INV-59; o motivo `questions_locked` saiu do RF-31); essas questões ficam por último na escolha (proposta), e o custo aceito é o aluno reencontrar no completo uma questão cuja resposta viu no simulado de domínio, inclusive quando submete o simulado de domínio com o completo ainda em andamento (a questão então conta como repetida, INV-73). O resultado traz quantas das 50 pontuadas o aluno já tinha respondido, calculado pela `study-api` na mesma transação da submissão, e o rótulo "estimativa menos confiável: questões repetidas" a partir do limiar (RF-32, INV-73, D-59 em aberto); o LLM só repete o que veio da tool.
 
 ### 3.5 Rascunho de questão até o banco
 
@@ -251,7 +251,7 @@ flowchart LR
 
 | Etapa | Garantia | Onde |
 |---|---|---|
-| Rascunho | Fora de `seed/`, com marcador; o carregador lê só `seed/questions.json` e o teste do seed recusa o marcador | INV-74, #23 |
+| Rascunho | Fora de `seed/`, com marcador; o carregador lê só `seed/questions.json` e não carrega questão com o marcador; o teste do seed também o recusa | INV-74, #23 |
 | Revisão | O LLM revisor aponta suspeitas e não aprova; a pessoa confere cada questão pelo RN-11 | ADR-0015, RN-11, D-62 |
 | Entrada no banco | PR do lote com os testes do seed; merge por pessoa | RN-12, D-54 |
 | Depois do merge | Números de uso e cobertura (relatório do banco), reportes dos alunos e verificador de fontes; correção pela D-37 | RF-33 a RF-36, INV-64 |
