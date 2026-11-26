@@ -13,7 +13,7 @@ O simulado precisa devolver um resultado que o aluno entenda, e o aluno vai comp
 
 Adotamos a **nota estimada**: a proporção de acertos do simulado mapeada **linearmente** para a escala de 100 a 1.000 (`score_exam`, RN-03, RF-10), sempre acompanhada do **aviso de estimativa** (RC-03, FN-08, glossário), e **nunca apresentada como a nota oficial nem como previsão de aprovação**. A fórmula exata (por exemplo, 100 mais 900 vezes o percentual de acertos) e o tratamento dos extremos e do arredondamento são da issue #17 (F1-07); este ADR não os fixa. Os valores de referência (escala, nota de aprovação 700, total de questões) vêm de `exam_spec.py` (#11), nunca de outro lugar (RN-01).
 
-**Por que é estimativa e não a nota oficial (RC-03):** (1) a AWS usa escala própria e equaliza as formas do exame, e não publica a tabela de conversão; (2) 15 das 65 questões do exame real não contam, e o simulado do projeto é feito só de questões do banco curado ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)), com dificuldade não calibrada; (3) o modelo da AWS é compensatório, então a nota por domínio do simulado é informativa e não decide aprovação (D-09 trata do formato da nota por domínio).
+**Por que é estimativa e não a nota oficial (RC-03):** (1) a AWS usa escala própria e equaliza as formas do exame, e não publica a tabela de conversão; (2) 15 das 65 questões do exame real não contam, e o simulado do projeto é feito só de questões do banco curado ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)), com dificuldade não calibrada; (3) o modelo da AWS é compensatório, então o resultado por domínio do simulado é informativo e não decide aprovação; traz percentual de acerto e faixa por domínio, e **não** uma nota de 100 a 1.000 por domínio (D-09, decidida em 2026-11-23).
 
 ## Alternativas consideradas
 
@@ -50,7 +50,7 @@ Adotamos a **nota estimada**: a proporção de acertos do simulado mapeada **lin
 - **Falsa precisão:** um número de três ou quatro algarismos parece mais exato do que é; a dificuldade do banco não foi calibrada ([ADR-0010](0010-banco-de-questoes-curado-e-original-com-source-ref.md)).
 - **O simulado do projeto difere do exame real:** o seed tem cerca de 60 questões para 65 do exame (Q-04), e as questões não respondidas contam como erradas, política proposta na issue #21 e coerente com o guia consultado, mas não decidida como requisito.
 - **Duas leituras da mesma nota** (percentual de acerto, nota estimada e nota de aprovação) exigem sempre o termo completo no texto e no painel (glossário, seção 8).
-- A duração do exame (90 minutos, usada como referência no `exam_spec`) **não foi confirmada** na consulta do guia de 2026-11-22; a conferência é da #11. O RF-10 pede também a nota por domínio, cujo formato segue aberto (D-09).
+- A duração do exame (90 minutos) não consta do guia consultado em 2026-11-22, mas **foi confirmada em 2026-11-23** na [página oficial do exame](https://aws.amazon.com/certification/certified-cloud-practitioner/) (90 minutos e 65 questões); o registro no `exam_spec` é da #11. O RF-10 pede também o resultado por domínio, que traz percentual e faixa por domínio e nenhuma nota de 100 a 1.000 por domínio (D-09, decidida em 2026-11-23); a nota estimada é só do simulado inteiro.
 
 ### Riscos
 

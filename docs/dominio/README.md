@@ -6,7 +6,7 @@ Artefatos de DDD do Tutor AWS: descoberta do domínio antes de modelar o código
 
 | Documento | Propósito | Issue | Estado |
 |---|---|---|---|
-| [storytelling.md](storytelling.md) | Domain Storytelling: 6 histórias (cadastro e data da prova, responder e ser corrigido, simulado e nota por domínio, e 3 variações ou complementos), com atores, atividades, objetos de trabalho e o papel do Tutor (LLM) vs. Study API | #3 | pronto para revisão |
+| [storytelling.md](storytelling.md) | Domain Storytelling: 6 histórias (cadastro e data da prova, responder e ser corrigido, simulado e resultado por domínio, e 3 variações ou complementos), com atores, atividades, objetos de trabalho e o papel do Tutor (LLM) vs. Study API | #3 | pronto para revisão |
 | [event-storming.md](event-storming.md) | Event Storming simplificado: eventos (laranja), comandos, atores, políticas, modelos de leitura, sistemas externos, hot spots; cada evento aponta para o comando, endpoint ou tool que o dispara | #3 | pronto para revisão |
 | [glossario.md](glossario.md) | Linguagem ubíqua: definição, nome no código (EN) e sinônimos proibidos de cada termo; termos ambíguos; nomes dos contratos | #3 | pronto para revisão |
 | [agregados-e-invariantes.md](agregados-e-invariantes.md) | Agregados candidatos e invariantes, com critério de teste e a issue F1-xx que deve cobri-los (entrada para os testes da Fase 1) | #3 | pronto para revisão |

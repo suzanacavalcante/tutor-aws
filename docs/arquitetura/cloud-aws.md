@@ -2,7 +2,7 @@
 
 Propósito: dizer **onde e como** o Tutor AWS rodaria na AWS, sem aplicar nada. Responde à issue #64 (F0.5-12) e alimenta as issues #65 (módulos Terraform), #66 (análise estática e custo) e #67 (C4 de implantação). A decisão formal está no [ADR-0011](../adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) (aceito em 2026-11-23). Serviços, portas e fronteiras vêm de [contextos-delimitados.md, seção 8](../dominio/contextos-delimitados.md#8-mapeamento-dos-serviços-do-docker-compose); comportamento sob falha e carga, do [system design](system-design.md), que este documento **mapeia e não contradiz**.
 
-Estado: **proposta para aprovação do responsável**. **Nada foi implantado nem testado na AWS**: a infraestrutura não foi aplicada, não há conta nem credenciais neste repositório. Tudo o que não tem fonte é **premissa** (`PC-NN`, seção 11) ou dúvida em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md) (D-29 a D-35). Preços e disponibilidade vêm de fontes oficiais consultadas em **2026-11-22** (seção 12); o que não foi conferido está na seção 13.
+Estado: **proposta para aprovação de quem responde pelo projeto**. **Nada foi implantado nem testado na AWS**: a infraestrutura não foi aplicada, não há conta nem credenciais neste repositório. Tudo o que não tem fonte é **premissa** (`PC-NN`, seção 11) ou dúvida em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md) (D-29 a D-35, decididas em 2026-11-25: "Decidido pelo Tech Lead por delegação em 2026-11-25 e aprovado por quem responde pelo projeto em 2026-11-25."; a D-30 tem gatilho no eval e a D-34, ADR na implementação do adaptador). Preços e disponibilidade vêm de fontes oficiais consultadas em **2026-11-22** (seção 12); o que não foi conferido está na seção 13.
 
 ## 1. Decisões do responsável
 
@@ -12,7 +12,7 @@ Tomadas em **2026-11-22**, em conversa, e registradas sem reabrir. `requisitos.m
 |---|---|---|
 | DC-01 | **Teto de gasto: até ~US$ 50 por demonstração pontual** (poucas horas, com `terraform destroy` logo depois). A infraestrutura é **não aplicada por padrão**; a aplicação pontual é permitida dentro do teto. | Seção 8 desenha o "ambiente de demonstração" e mostra a conta. A premissa das issues #65 a #67 ("não aplicada") muda para "não aplicada por padrão, aplicação pontual possível" ([D-29](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)); as issues não foram editadas. |
 | DC-02 | **Região `sa-east-1` (São Paulo).** | Seção 6 compara com `us-east-1` e mostra o que a escolha custa. |
-| DC-03 | **LLM na AWS: Amazon Bedrock (Claude)**, atrás da porta `LLMProvider`. Local: Ollama (candidato `qwen3:8b`, [DS-02](system-design.md#1-decisões-do-responsável-e-escopo)). | Seção 7. O adaptador Bedrock é **novo** na porta (D-27 item 5, D-25, [D-34](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)). |
+| DC-03 | **LLM na AWS: Amazon Bedrock (Claude)**, atrás da porta `LLMProvider`. Local: Ollama (candidato `qwen3:8b`, [DS-02](system-design.md#1-decisões-do-responsável-e-escopo)). | Seção 7. O adaptador Bedrock é **novo** na porta (D-27 item 5, D-25, [D-34](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): `langchain-aws`, `ChatBedrockConverse`, credenciais pelo papel IAM; ADR na implementação). |
 | DC-04 | **IaC: Terraform** (já assumido pelas issues #65 a #67). | ADR-0011. |
 
 Valem também a escala-alvo de 1 a 3 alunos (DS-01) e o Docker Compose como ambiente de desenvolvimento ([RNF-20](../requisitos.md), [RNF-21](../requisitos.md)).
@@ -68,7 +68,7 @@ flowchart TB
     SM --- KMS
 ```
 
-A aresta `agent-api` a `study-api` direta (RL-04) **não** foi aberta: depende da [D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto). `GET /health` (RNF-19) serve de healthcheck das tarefas e do alvo do ALB.
+A aresta `agent-api` a `study-api` direta **não** existe: o progresso passa pelo `mcp-server` ([D-20](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), decidida em 2026-11-23; [ADR-0012](../adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md), aceito por delegação em 2026-11-25). `GET /health` (RNF-19) serve de healthcheck das tarefas e do alvo do ALB.
 
 ## 3. Mapa de serviços
 
@@ -91,7 +91,7 @@ Cada componente do compose ligado a um serviço AWS **candidato**, com duas alte
 | Criptografia | **Chaves gerenciadas pela AWS**; uma chave KMS própria (US$ 1 por mês) só para segredos | Chave KMS própria para tudo | Sem chave própria | A chave própria dá trilha e controle de revogação; o custo é pequeno, mas cada chave soma ao teto. Qual chave em cada recurso: #65 |
 | Orçamento | **AWS Budgets** com alerta | Alarme de cobrança no CloudWatch | Cost Explorer manual | Budgets alerta por valor; preço **não verificado** (premissa: custo desprezível); Cost Explorer só informa depois |
 | Autenticação (EXT-04, #55; fora do MVP, RC-07) | **Amazon Cognito** (candidato, só se a #55 for implantada) | Autenticação própria na `agent-api` (a #55 como está) | Autenticação OIDC no ALB com um provedor externo | Cognito é gerenciado e está no escopo do exame, mas troca a solução da #55 por outra (preço não levantado); a própria é a única que o Compose já exercita; OIDC no ALB exige provedor e domínio com HTTPS (D-33). Nada disso entra na demonstração: o acesso é por IP (seção 5.3) |
-| Domínio e certificado (D-33) | **Route 53 + ACM** (só se a D-33 pedir HTTPS) | CloudFront com o domínio padrão (não verificado) | HTTP por IP, como na demonstração | Route 53 e ACM custam domínio e configuração para um ambiente de poucas horas; preço não levantado; escolha da D-33 |
+| Domínio e certificado (D-33) | **Route 53 + ACM** (só antes de uso contínuo: a D-33 aceitou HTTP na demonstração) | CloudFront com o domínio padrão (não verificado) | HTTP por IP, como na demonstração | Route 53 e ACM custam domínio e configuração para um ambiente de poucas horas; preço não levantado; escolha da D-33 |
 | Trilha de auditoria | **CloudTrail** (trilha de eventos de gerenciamento, padrão da conta) | Sem trilha própria | Trilha para S3 com retenção | O histórico de 90 dias de eventos de gerenciamento vem sem configurar (não verificado nesta sessão); trilha em S3 soma armazenamento e não é necessária à demonstração (preço não levantado) |
 | Firewall de aplicação | **Nenhum** (restrição do security group do ALB ao IP do operador) | AWS WAF no ALB | CloudFront com WAF | WAF cobra por regra e por requisição (preço não levantado) e não se justifica para 1 a 3 alunos; o filtro por IP é mais forte para este caso. Ver "não será adotado" |
 
@@ -160,7 +160,7 @@ Nenhum papel de tarefa lê Secrets Manager, S3 ou RDS pela API: os segredos cheg
 
 - **Segredos (RNF-03):** nada no código, na definição da tarefa nem no estado do Terraform; senha do banco **gerada e guardada pelo RDS no Secrets Manager** (recurso de senha gerenciada pelo RDS, a confirmar na #65) em vez de `random_password` (que entraria no estado). Com o Bedrock **não há chave de API**: o papel da tarefa faz o papel da `ANTHROPIC_API_KEY`. Segredos novos: chaves e salt do Langfuse e os usuários do banco por contexto ([D-21](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto); a criação dos usuários é do script de init, #43, fora do Terraform).
 - **Em repouso:** RDS, ElastiCache, logs e segredos criptografados (a configuração de cada um é tarefa da #65; a oferta de criptografia em repouso e em trânsito pelos serviços **não foi conferida** na documentação nesta sessão).
-- **Em trânsito:** do navegador ao ALB é **HTTP** no ambiente de demonstração (sem domínio e sem certificado, D-33); entre tarefas, HTTP dentro da VPC (aceito: escala e security groups; registrar no threat model, #9); para o RDS, exigir TLS (parâmetro a confirmar); para o ElastiCache, TLS pede URL `rediss://`; para o Bedrock, TLS 1.2 (documentação de proteção de dados do Bedrock, 2026-11-22).
+- **Em trânsito:** do navegador ao ALB é **HTTP** no ambiente de demonstração (sem domínio e sem certificado; aceito só na demonstração pontual, com HTTPS antes de uso contínuo, junto com a #55: D-33, decidida por delegação em 2026-11-25); entre tarefas, HTTP dentro da VPC (aceito: escala e security groups; registrar no threat model, #9); para o RDS, exigir TLS (parâmetro a confirmar); para o ElastiCache, TLS pede URL `rediss://`; para o Bedrock, TLS 1.2 (documentação de proteção de dados do Bedrock, 2026-11-22).
 - **Rede privada:** tarefas, RDS e ElastiCache em sub-redes privadas, **sem IP público**; só o ALB e o NAT estão nas públicas. Quem alcança o ALB: o IP do operador (variável, não versionado). Sem autenticação no MVP (RC-07, [D-10](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)): o ALB aberto à internet exporia o chat; por isso a restrição é obrigatória, e a autenticação (#55) é pré-requisito de qualquer uso **contínuo**.
 
 Matriz de security groups (origem a destino, porta). A porta do Langfuse e as portas internas de Redis e Postgres seguem a #44.
@@ -178,7 +178,7 @@ Matriz de security groups (origem a destino, porta). A porta do Langfuse e as po
 
 Todas as tarefas do ECS também precisam de saída 443 por NAT para ECR, Secrets Manager e CloudWatch Logs (papel de execução); isso não aparece nas linhas acima para não repetir.
 
-Com credenciais separadas por contexto no banco, o `agent-api` alcança só as tabelas do Mem0; sem elas, o SG sozinho não impede o Tutor de ler as questões (D-21, PD-14).
+Com bancos e usuários separados (D-21: `study`, `memory` e `langfuse`, cada serviço só com a sua credencial), o `agent-api` alcança só o banco do Mem0; o SG sozinho não impediria o Tutor de ler as questões (PD-14).
 
 ## 6. Região: `sa-east-1` ou `us-east-1`
 
@@ -207,7 +207,7 @@ Comparação por critério:
 | Latência | **Não medida.** São Paulo fica mais perto de alunos no Brasil; a latência dominante é a do LLM (system design, seção 4) | Mais longe do aluno; sem medição |
 | Serviços do mapa | Os do candidato têm preço publicado para `sa-east-1`, exceto AWS Budgets, não consultado (indício de oferta; versão do PostgreSQL, do pgvector e do Valkey na região **não verificadas**) | Idem |
 | Claude no Bedrock | **Só por perfil de inferência global**: na [tabela de regiões](https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html), `sa-east-1` aparece com "global" e **sem** invocação na região nem perfil geográfico para Sonnet 5.5, Haiku 5.5 e Haiku 4.5 | Tem perfil geográfico e global (Sonnet 5.5, Haiku 5.5) |
-| LGPD | Os dados da conta ficam em São Paulo, mas a **inferência pode ser processada em qualquer região comercial** (perfil global), e a documentação diz que dados retidos ficam nas regiões de destino (modelos que exigem retenção; para Sonnet 5.5 e Haiku 5.5 **não verificado**). Não é consultoria jurídica: [D-31](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) | Mesma exposição; o perfil geográfico `us` mantém dentro dos EUA, ainda fora do Brasil |
+| LGPD | Os dados da conta ficam em São Paulo, mas a **inferência pode ser processada em qualquer região comercial** (perfil global), e a documentação diz que dados retidos ficam nas regiões de destino (modelos que exigem retenção; para Sonnet 5.5 e Haiku 5.5 **não verificado**). Não é consultoria jurídica. **Decidido por delegação ([D-31](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), decisão de produto):** perfil global só com dados de teste, na demonstração pontual; alunos reais exigem antes o RNF-30 e uma revisão da transferência internacional e, até lá, usam só o LLM local | Mesma exposição; o perfil geográfico `us` mantém dentro dos EUA, ainda fora do Brasil |
 
 **O que a escolha custa:** DC-02 sai ~44% mais cara na infraestrutura (que continua dentro do teto, seção 8) e **não entrega** residência de inferência no Brasil: o texto das conversas e os fatos do Mem0 (dados pessoais, Q-11) vão ao Bedrock por um perfil global em ambas as regiões. A vantagem de `sa-east-1` fica na localização dos dados da aplicação e na proximidade do aluno.
 
@@ -215,7 +215,7 @@ Comparação por critério:
 
 | Critério | **Bedrock (recomendado, DC-03)** | Ollama em EC2 com GPU | API do Claude direta |
 |---|---|---|---|
-| Código do agente | Adaptador **novo** na porta `LLMProvider`; no RC-01 a biblioteca é `langchain-anthropic`, e o caminho do Bedrock pede outro cliente (provável `langchain-aws`, **não verificado**): [D-34](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) | Mesmo adaptador do ambiente local (Ollama) | Adaptador `langchain-anthropic`, o do RC-01 |
+| Código do agente | Adaptador **novo** na porta `LLMProvider`; no RC-01 a biblioteca é `langchain-anthropic`, e o caminho do Bedrock usa `langchain-aws` (`ChatBedrockConverse`; classe **não verificada** na versão a ser usada), com ADR quando for implementado: [D-34](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) | Mesmo adaptador do ambiente local (Ollama) | Adaptador `langchain-anthropic`, o do RC-01 |
 | IAM e segredos | Papel da tarefa, **sem chave** (ajuda o RNF-03) | Nenhum segredo de LLM; instância exige papel e rede | Chave de API em Secrets Manager |
 | Observabilidade | CloudTrail registra a invocação (documentação de inferência entre regiões); traces no Langfuse como hoje | Logs do Ollama; traces iguais | Console da Anthropic; traces iguais |
 | Custo | Por token: Sonnet 5.5 US$ 2 e US$ 10 por milhão (entrada e saída), Haiku 5.5 US$ 0,10 e US$ 0,50, **iguais aos da API direta** (página de preços da Anthropic, 2026-11-22). Sessão de estudo do system design (105 mil de entrada e 14 mil de saída): ~US$ 0,35 no Sonnet e ~US$ 0,02 no Haiku | **Por hora ligada:** `g4dn.xlarge` US$ 0,894/h em `sa-east-1` (US$ 3,58 em 4 h), com ou sem uso; cota de GPU na conta **não verificada** | Igual ao Bedrock, cobrado fora da conta AWS |
@@ -223,7 +223,7 @@ Comparação por critério:
 | Dados (Q-11) | Perfil global (seção 6) | Os dados ficam na conta e na região | Saem da conta AWS para o provedor |
 | Risco principal | Comportamento de tools do Claude difere do `qwen3:8b`: os guardrails (A1, A2) e o eval (#36, #37) precisam rodar nos dois | Tamanho e quantização do modelo, driver e disponibilidade de GPU | Mais uma credencial e outro fornecedor na fatura |
 
-**Recomendação (DC-03):** Bedrock na nuvem e Ollama no desenvolvimento, trocando por configuração na porta `LLMProvider` (system design, seção 13). Qual modelo (Haiku 5.5, Sonnet 5.5, Haiku 4.5) é a [D-30](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): decidir pelo eval, não por preço. Os modelos 4.7 e posteriores usam um tokenizador que gera ~30% mais tokens para o mesmo texto (página de preços da Anthropic): a premissa de tokens (PS-02) pode subestimar o custo em até ~30%. As metas de latência da DS-02 foram definidas para o LLM local e **não valem automaticamente** para o Bedrock. O Haiku 5.5 cobra 5x (US$ 0,50 e US$ 2,50 por milhão) por requisição com mais de 100 mil tokens de prompt; com a janela de memória curta (RNF-24) e ~1.500 tokens por chamada (PS-02) isso não se aplica ao cálculo, mas vale conferir no eval.
+**Recomendação (DC-03):** Bedrock na nuvem e Ollama no desenvolvimento, trocando por configuração na porta `LLMProvider` (system design, seção 13). Qual modelo (Haiku 5.5, Sonnet 5.5, Haiku 4.5) é a [D-30](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto): candidato padrão Haiku 5.5, com escolha final depois de o eval passar o cenário de pressão (D-41) nele; se reprovar, Sonnet 5.5. Os modelos 4.7 e posteriores usam um tokenizador que gera ~30% mais tokens para o mesmo texto (página de preços da Anthropic): a premissa de tokens (PS-02) pode subestimar o custo em até ~30%. As metas de latência da DS-02 foram definidas para o LLM local e **não valem automaticamente** para o Bedrock. O Haiku 5.5 cobra 5x (US$ 0,50 e US$ 2,50 por milhão) por requisição com mais de 100 mil tokens de prompt; com a janela de memória curta (RNF-24) e ~1.500 tokens por chamada (PS-02) isso não se aplica ao cálculo, mas vale conferir no eval.
 
 ## 8. Custo estimado por ambiente
 
@@ -271,7 +271,7 @@ Premissas de dimensionamento (PC-01 a PC-07, seção 11) e preços da seção 6;
 
 - **Docker Compose** continua sendo o ambiente de desenvolvimento e de testes (RNF-20); o Terraform **não** o substitui. Nomes e portas dos serviços na AWS são os do compose (#65 verifica).
 - **Terraform** (DC-04): últimas versões conferidas no GitHub em 2026-11-22: Terraform 1.17.2 e provider AWS 6.73.0 (ambas de 2026-11-11). O **fixar de versões** e a estrutura de módulos são da #65.
-- **Estado do Terraform:** na aplicação pontual, estado local (fora do Git); o risco de perder o estado e deixar recursos cobrando está em [D-35](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+- **Estado do Terraform:** estado **local**, fora do Git (`.gitignore`), só durante a aplicação pontual, com `destroy` no mesmo dia; sem backend remoto (S3 com lock descartado: custo e complexidade para uso de horas) ([D-35](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)). O risco de perder o estado e deixar recursos cobrando fica mitigado pelo `destroy` no mesmo dia.
 - **Não aplicada por padrão:** `plan` e `validate` sem credenciais; `apply` só com ação explícita do responsável. O que só um `apply` real revelaria (permissões IAM, cotas da conta, dependências entre recursos) é tarefa da #65 e da #67.
 
 ## 10. Rastreabilidade e o que não será adotado
@@ -280,7 +280,7 @@ Premissas de dimensionamento (PC-01 a PC-07, seção 11) e preços da seção 6;
 |---|---|
 | RNF-03 (sem segredo no código) | Seções 3 (segredos) e 5.3 |
 | RNF-07 (exposição mínima) | Seções 2 e 5.3 (só o ALB, só o `frontend`) |
-| RNF-20 e RNF-21 (compose, configuração por ambiente) | Seção 9; variáveis do Bedrock e do TLS do Redis entram no `.env.example` (D-34) |
+| RNF-20 e RNF-21 (compose, configuração por ambiente) | Seção 9; variáveis do Bedrock (`AWS_REGION`, `BEDROCK_MODEL_ID` ou o perfil de inferência) e a URL `rediss://` do Redis entram no `.env.example` (D-34) |
 | RNF-26 (sem alta disponibilidade) | Seção 8 (Single-AZ) |
 | RC-01 (stack decidida) | Troca de cliente do LLM exige ADR (D-34); Valkey e Langfuse v3 idem |
 | RC-07 (sem autenticação) | Seção 5.3 e D-33 |

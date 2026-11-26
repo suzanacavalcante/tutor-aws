@@ -17,11 +17,11 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`; lista dos ADRs na seção [ADRs](#adrs)) |
 | [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`; lista das RFCs na seção [RFCs](#rfcs)) |
-| [seguranca/](seguranca/README.md) | Threat model e documentos de segurança |
+| [seguranca/](seguranca/README.md) | Threat model e documentos de segurança; [threat-model.md](seguranca/threat-model.md) é o threat model v1 (OWASP Top 10, ameaças de LLM, riscos aceitos) |
 
 ## ADRs
 
-Status em 2026-11-23: todos **aceitos pelo responsável**, exceto o 0009, que fica **proposto** até a issue #73 revisá-lo.
+Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009 fica **proposto** até a issue #73 revisá-lo.
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -36,12 +36,35 @@ Status em 2026-11-23: todos **aceitos pelo responsável**, exceto o 0009, que fi
 | [0009](adr/0009-nota-do-simulado-como-estimativa-linear.md) | Nota do simulado como estimativa linear (revisão pela #73) | proposto |
 | [0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md) | Banco de questões curado e original, com `source_ref` | aceito |
 | [0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md) | AWS, Terraform, infraestrutura não aplicada por padrão e Docker Compose | aceito |
+| [0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
+| [0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3 adotadas, S2 só em modo de registro, envio do simulado montado pelo código (D-27, D-40) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
+| [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
+
+### Defasagens conhecidas de documentos aceitos
+
+ADRs aceitos não se editam (ver Convenções). Os trechos abaixo ficaram defasados por decisões posteriores; vale o documento da última coluna.
+
+| Documento e trecho | O que diz | O que vale |
+|---|---|---|
+| [ADR-0001](adr/0001-correcao-e-gabarito-fora-do-llm.md), linhas 6, 23 e 61 | As guardas A1 a A3 e o filtro S2 continuam proposta | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md): A1 a A3 aceitas, S2 só em modo de registro |
+| [ADR-0002](adr/0002-mcp-como-camada-de-tools.md), linhas 10 e 14 | "Nove tools" | São 10 tools (RF-14; `update_user`, D-02) |
+| [ADR-0003](adr/0003-redis-para-memoria-curta.md), linhas 6, 10, 14, 16 e 53 | O conteúdo do Redis é perdível sem dano; a guarda de escrita continua proposta; linha 10: guarda de escrita proposta (D-26, D-27); linha 16: "a Q-03 não foi editada em requisitos.md"; linha 53: retenção e exclusão em aberto (Q-07, Q-11) | O rascunho do simulado é exceção ([ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)); guardas no [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md); Q-03 registrada em requisitos.md em 2026-11-25; Q-07 e Q-11 respondidas pelo RNF-30 (D-43) |
+| [ADR-0004](adr/0004-mem0-e-pgvector-para-memoria-longa.md), linha 51 | Dados pessoais sem política de retenção ou exclusão; adaptador Bedrock em aberto | RNF-30 (D-43); D-34 decidida, com ADR na implementação do adaptador |
+| [ADR-0005](adr/0005-servicos-separados-com-contextos-delimitados.md), linha 48 | A RL-04 está em aberto | RL-04 retirada ([ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md)) |
+| [ADR-0006](adr/0006-langgraph-com-grafo-de-3-nos.md), linhas 6 e 16 | O nó de guarda continua proposta | Nó de guarda adotado para `submit_answer` (ADR-0013) |
+| [ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), linhas 9, 15, 51, 68 e 69 | Guardas de ação propostas (D-27); camadas do frontend como proposta (D-38) e verificação por serviço em aberto (D-24); onde ficam LangGraph, FastMCP e Next.js em aberto (D-38); Pydantic no domínio não decidido (D-23) | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) (guardas); D-38 confirmada por quem responde pelo projeto em 2026-11-25 ([estilo arquitetural, seção 4.2](arquitetura/estilo-arquitetural.md#42-demais-serviços)); D-24 e D-23 decididas por delegação e aprovadas em 2026-11-25 (`domain` só com a biblioteca padrão) |
+| [ADR-0010](adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md), linha 54 | A lista fechada de tópicos segue na D-12 | Decidida na D-12 (2026-11-23) |
+| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linhas 24, 56, 102, 107 e 133 e seção "Perguntas em aberto" (linhas 157 a 160) | D-25 a D-27, D-34, D-40 e D-41 em aberto; guardas "se aceitas" | D-26, D-27 e D-40 decididas ([ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md)); D-25, D-34 e D-41 decididas por delegação e aprovadas em 2026-11-25; guardas A1 a A3 aceitas |
+| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), linha 119 | D-13 em aberto | D-13 decidida (2026-11-23) |
+| [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), seção "Decisão final" | "Em discussão. Não aceita." | O status da RFC (aceita por delegação e aprovada por quem responde pelo projeto em 2026-11-25) e o ADR-0013 |
+
+Sobre a data da prova, o ADR-0004 não está defasado: o Mem0 pode guardar a data como fato e o Estudo prevalece (FN-10).
 
 ## RFCs
 
 | RFC | Tema | Status |
 |---|---|---|
-| [0001](rfc/0001-llm-como-componente-nao-confiavel.md) | LLM como componente não confiável: fronteira de confiança e guardas de ação (para aceite individual) | em discussão |
+| [0001](rfc/0001-llm-como-componente-nao-confiavel.md) | LLM como componente não confiável: fronteira de confiança e guardas de ação | aceita por delegação em 2026-11-25 (aprovada por quem responde pelo projeto em 2026-11-25); registro no ADR-0013 |
 
 ## Convenções
 
