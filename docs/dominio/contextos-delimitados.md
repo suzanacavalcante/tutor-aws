@@ -60,15 +60,15 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Fora da responsabilidade | Conversar, lembrar fatos da conversa, chamar o LLM, falar em tools, exibir telas. O Estudo desconhece a existência de conversa, tool e LLM (FN-07). |
 | Serviço e porta | `study-api`, porta 8001 (RC-06). |
 | Dono e equipe | Responsável do projeto, equipe de uma pessoa (issue #5; PD-16). O responsável também revisa o conteúdo das questões do seed (requisitos, partes interessadas). |
-| Linguagem ubíqua própria (61 termos do [glossário](glossario.md)) | **Exame**, **Prova**, **Domínio do exame**, **Peso do domínio**, **Aluno**, **Nível**, **Data da prova**, **Dias até a prova**, **Perfil do aluno**; **Banco de questões**, **Questão**, **Alternativa**, **Múltipla escolha**, **Tópico**, **Dificuldade**, **Serviço AWS**, **Fonte**, **Gabarito**, **Explicação**, **Motivo das alternativas erradas**, **Campos proibidos**, **Questão pública**, **Resultado da resposta**; **Resposta**, **Correção**, **Tentativa**, **Caixa de Leitner**, **Estado de revisão**, **Próxima revisão**, **Revisão vencida**, **Fila de revisão**, **Revisão espaçada**, **Seleção de questões**; **Simulado**, **Composição do simulado**, **Simulado público**, **Submissão**, **Simulado finalizado**, **Percentual de acerto**, **Resultado por domínio**, **Nota estimada**, **Aviso de estimativa**, **Nota de aprovação**, **Escala da nota**, **Resultado do simulado**; **Progresso**, **Acerto**, **Percentual de acerto por tópico e por domínio**, **Ponto fraco**, **Prontidão**, **Acerto geral**, **Taxa de aprovação nos simulados**, **Histórico de simulados**; **Simulado completo**, **Simulado de domínio**, **Simulado em andamento**, **Simulado abandonado**, **Prazo do simulado**, **Faixa por domínio**, **Simulado aprovado**; **Study API** |
+| Linguagem ubíqua própria (63 termos do [glossário](glossario.md)) | **Exame**, **Prova**, **Domínio do exame**, **Peso do domínio**, **Aluno**, **Nível**, **Data da prova**, **Dias até a prova**, **Perfil do aluno**; **Banco de questões**, **Questão**, **Alternativa**, **Múltipla escolha**, **Tópico**, **Dificuldade**, **Serviço AWS**, **Fonte**, **Gabarito**, **Explicação**, **Motivo das alternativas erradas**, **Campos proibidos**, **Questão pública**, **Resultado da resposta**; **Resposta**, **Correção**, **Tentativa**, **Caixa de Leitner**, **Estado de revisão**, **Próxima revisão**, **Revisão vencida**, **Fila de revisão**, **Revisão espaçada**, **Seleção de questões**; **Simulado**, **Composição do simulado**, **Simulado público**, **Submissão**, **Simulado finalizado**, **Percentual de acerto**, **Resultado por domínio**, **Nota estimada**, **Aviso de estimativa**, **Nota de aprovação**, **Escala da nota**, **Resultado do simulado**; **Progresso**, **Acerto**, **Percentual de acerto por tópico e por domínio**, **Ponto fraco**, **Prontidão**, **Acerto geral**, **Taxa de aprovação nos simulados**, **Histórico de simulados**; **Simulado completo**, **Simulado de domínio**, **Simulado em andamento**, **Simulado abandonado**, **Prazo do simulado**, **Faixa por domínio**, **Simulado aprovado**; **Questão repetida**, **Reporte de questão**; **Study API** |
 | Agregados (5) | AG-01 Aluno, AG-02 Questão, AG-03 Tentativa, AG-04 Estado de revisão, AG-05 Simulado |
 | Eventos (10) | EV-01, EV-04, EV-05, EV-06, EV-07, EV-08, EV-09, EV-10, EV-11, EV-13 |
 | Comandos (9) | CM-01, CM-04, CM-05, CM-06, CM-07, CM-08, CM-09, CM-10, CM-12 (CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12 chegam pelas tools da Integração; CM-01, CM-07 e CM-08 são do Sistema) |
 | Políticas e modelos de leitura | PO-02, PO-03, PO-04 (a derivação do progresso; o refazer da consulta pelo painel é da Apresentação, RF-20), PO-06, PO-07, PO-08, PO-09; RM-01 a RM-05 e RM-07 |
 | Sistemas externos | EX-03 (guia oficial do exame e documentação da AWS, consulta humana na curadoria do seed e em `exam_spec`) |
-| Requisitos principais | RF-01 a RF-13, RF-28 a RF-31 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-10; RC-02, RC-03, RC-05 |
-| Invariantes (63) | INV-01 a INV-43, INV-51 a INV-57, INV-59 a INV-64 e INV-66 a INV-72 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
-| Dados que possui | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` e o registro de questão servida (D-26) no PostgreSQL (RC-01), em banco e usuário próprios (`study`, `study_app`: D-21). Dados pessoais: nome, nível, data da prova, tentativas, histórico de simulados e tempo por questão (RNF-30). |
+| Requisitos principais | RF-01 a RF-13, RF-28 a RF-36 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-12; RC-02, RC-03, RC-05 |
+| Invariantes (66) | INV-01 a INV-43, INV-51 a INV-57, INV-59 a INV-64 e INV-66 a INV-75 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
+| Dados que possui | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` e o registro de questão servida (D-26), mais o reporte de questão (RF-35, proposto na #80, conforme D-61), no PostgreSQL (RC-01), em banco e usuário próprios (`study`, `study_app`: D-21). Dados pessoais: nome, nível, data da prova, tentativas, histórico de simulados e tempo por questão (RNF-30). |
 | Depende de | Nenhum contexto. Usa o PostgreSQL como infraestrutura de suporte. |
 | É usado por | Integração (RL-03). A Conversa só o alcança por ela, inclusive para o progresso (D-20, ADR-0012). |
 | Estilo interno | Clean/Hexagonal em `domain`, `application`, `infrastructure` e `api` (RC-05, RNF-22; [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md), aceito). |
@@ -130,7 +130,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 
 ### 3.5 Termos e rótulos sem contexto único
 
-Cinco termos do glossário não pertencem a um contexto (o **Rascunho do simulado** passou à Conversa com a D-48): **Regra de ouro** (princípio de todo o sistema), **Cenário** e **Turno** (vocabulário do eval, que verifica a stack inteira, RF-21), **Flashcard** (extensão Could, sem contexto até ser detalhada na issue #53) e **Contexto delimitado** (termo de arquitetura). Os três termos novos desta issue (**Mapa de contexto**, **Camada anticorrupção (ACL)** e **Modelo publicado**) também são de arquitetura. Os requisitos RF-21, RF-22 a RF-27 e os RNF transversais da tabela a seguir ficam fora de um contexto único.
+Seis termos do glossário não pertencem a um contexto (o **Rascunho do simulado** passou à Conversa com a D-48): **Regra de ouro** (princípio de todo o sistema), **Rascunho de questão** (vive na ferramenta de quem mantém o banco, fora dos quatro serviços, ADR-0015, proposto), **Cenário** e **Turno** (vocabulário do eval, que verifica a stack inteira, RF-21), **Flashcard** (extensão Could, sem contexto até ser detalhada na issue #53) e **Contexto delimitado** (termo de arquitetura). Os três termos novos desta issue (**Mapa de contexto**, **Camada anticorrupção (ACL)** e **Modelo publicado**) também são de arquitetura. Os requisitos RF-21, RF-22 a RF-27 e os RNF transversais da tabela a seguir ficam fora de um contexto único.
 
 ### 3.6 Requisitos por contexto
 
@@ -138,7 +138,7 @@ Cinco termos do glossário não pertencem a um contexto (o **Rascunho do simulad
 
 | Contexto | RF |
 |---|---|
-| Estudo | RF-01 a RF-13; RF-28 a RF-31 (contexto proposto; o RF-31 também afeta a Integração e a Conversa) |
+| Estudo | RF-01 a RF-13; RF-28 a RF-36 (contexto proposto; o RF-31 também afeta a Integração e a Conversa; o RF-35, conforme D-61, também) |
 | Integração | RF-14 |
 | Conversa | RF-15 a RF-18 |
 | Apresentação | RF-19, RF-20 |
@@ -301,6 +301,17 @@ Total: 4 endpoints. Não são publicados: o grafo, o prompt, as chaves do Redis 
 
 Total: 2 rotas de proxy mais a página. Nada mais é alcançável pelo navegador (FN-06).
 
+### Banco que cresce com qualidade (#80, proposta)
+
+Proposta do docs-architect para a revisão do Tech Lead; nada aqui muda as contagens acima enquanto a D-61 estiver em aberto.
+
+| O quê | Onde vive | Contrato |
+|---|---|---|
+| Contagem de questões repetidas (RF-32) | Estudo: calculada na submissão e gravada com o resultado (INV-73) | Campo do `MockExamResult` (nome proposto: `repeated_scored_count`), que passa sem tradução pela Integração |
+| Números de uso por questão e cobertura de uso por domínio (RF-33, RF-34) | Estudo: derivados das tentativas, calculados na consulta (como o progresso, PD-04) | **Relatório do banco:** comando da `study-api` executado por quem mantém o banco no contêiner, só leitura, sem HTTP; não é endpoint nem tool (RC-07, RNF-07) |
+| Reporte de questão (RF-35) | Estudo: registro à parte, que não altera a questão (INV-75) | Conforme D-61. Se for tool: `report_question` (`user_id` do sistema, `question_id`, categoria fechada) chama um endpoint novo do Estudo (nome a definir) e devolve só a confirmação; seria o 13º endpoint e a 11ª tool, e a A1 do ADR-0013 precisaria de revisão |
+| Gerador de rascunhos, LLM revisor e verificador de fontes (ADR-0015, RF-36) | Fora dos quatro contextos: ferramenta de quem mantém o banco, fora do compose | Nenhum com os serviços: a única saída que chega ao Estudo é o `seed/questions.json` aprovado por PR (RN-12, INV-74) |
+
 Resumo: 4 modelos publicados (CT-01 a CT-04), com 12 endpoints do Estudo, 10 tools da Integração, 4 endpoints da Conversa e 2 rotas de proxy da Apresentação.
 
 ## 6. O que nunca atravessa a fronteira
@@ -459,6 +470,7 @@ Esta seção foi escrita antes das decisões de 2026-11-23 de quem responde pelo
 | D-20 | Conversa, Integração, Estudo | Define se existe RL-04. Pela tool `get_progress`: a ACL é o único caminho, o `/progress` depende de `tools_loaded` (RNF-10) e ganha um salto. HTTP direto: a Conversa passa a depender de CT-01 e a duplicar timeouts e tradução de erros. | **Conversa:** (a) cliente MCP chamando `get_progress` fora do laço do LLM; (b) cliente HTTP próprio. **Integração:** na (a), sem mudança (a tool está prevista, RF-14). **Estudo:** na (b), ganha um segundo consumidor. **Decidido (D-20):** a opção (a), sem RL-04 (ADR-0012, aceito por delegação em 2026-11-25). |
 | D-21 | Estudo, Conversa | O Mem0 usa "mesmo Postgres" (#30). Credenciais e banco compartilhados enfraquecem o isolamento do gabarito (FN-06, força 1 da seção 9.1): o processo do Tutor poderia ler a tabela `questions`. | **Estudo:** banco ou esquema próprio, com papel de acesso só da study-api. **Conversa:** banco ou esquema próprio para os vetores do Mem0, com papel próprio. **Compartilhar:** tudo no mesmo banco e papel, com isolamento só por convenção. **Decidido (D-21):** bancos e usuários separados na mesma instância. |
 | D-22 | Conversa, Apresentação | O `GET /history/{thread_id}` existe (CT-03), mas não há rota de proxy prevista para ele; o RM-06 lista o frontend como consumidor. | **Conversa:** mantém o endpoint para eval e diagnóstico. **Apresentação:** (a) não recarrega o histórico da conversa; (b) ganha uma rota `api/history` (requisito novo). **Decidido (D-22):** (a); o endpoint serve ao eval e ao diagnóstico. |
+| D-61 | Estudo, Integração, Conversa, Apresentação | O reporte de questão (RF-35, #80) é uma escrita nova no Estudo; o canal decide qual contrato muda. | **Integração e Conversa:** (a) tool `report_question` (CT-02 e a A1 do ADR-0013). **Apresentação:** (b) rota de proxy nova (muda o RNF-07). **Fora do produto:** (c) issue no GitHub; (d) sem registro. **Estudo:** guarda o reporte em (a) e (b). Em aberto. |
 
 Sem impacto de fronteira (intra-Estudo ou transversais): D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-11, D-12, D-14 e D-18. Depois das decisões de 2026-11-23, a D-03 ganha impacto de fronteira: o rascunho do simulado no Redis é da Conversa, e a Study API não lê o Redis (FN-06): a D-48 decidiu que a agent-api grava e envia o rascunho (ADR-0014).
 
@@ -487,4 +499,4 @@ Mudanças mínimas, só o que a confirmação exigiu:
 | Cada serviço do compose mapeado a um contexto | [seção 8](#8-mapeamento-dos-serviços-do-docker-compose) |
 | Context map coerente com o C4 da #6 | Pronto para citação na [seção 10](#10-pendências-e-observações), item 3; a verificação final é da #6 |
 
-Contagens vigentes (depois das decisões de 2026-11-23 e de 2026-11-25): 4 contextos; 5 relacionamentos (3 entre contextos e 2 externos); 4 modelos publicados; 10 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 13 eventos, 12 comandos e 72 invariantes, cada um em exatamente um contexto (Estudo: 10 eventos, 9 comandos e 63 invariantes; Conversa: 3, 3 e 9); 30 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 14 transversais, conforme a tabela da seção 3.6). As perguntas e as premissas são contadas em [duvidas-em-aberto.md](duvidas-em-aberto.md).
+Contagens vigentes (depois das decisões de 2026-11-23 e de 2026-11-25): 4 contextos; 5 relacionamentos (3 entre contextos e 2 externos); 4 modelos publicados; 10 regras de fronteira; 10 termos com sentido diferente; 7 serviços do compose (4 contextos e 3 de suporte); 7 agregados, 13 eventos, 12 comandos e 75 invariantes, cada um em exatamente um contexto (Estudo: 10 eventos, 9 comandos e 66 invariantes; Conversa: 3, 3 e 9); 30 requisitos não funcionais com contexto principal (5 do Estudo, 9 da Conversa, 1 da Integração, 1 da Apresentação e 14 transversais, conforme a tabela da seção 3.6). As perguntas e as premissas são contadas em [duvidas-em-aberto.md](duvidas-em-aberto.md).
