@@ -179,6 +179,7 @@ sequenceDiagram
     Note over AG: [E2] user_id injetado pelo código
     AG->>MC: start_mock_exam
     MC->>ST: POST /users/id/mock-exams
+    Note over ST: 409 no completo só por banco insuficiente, bank_too_small ou domain_short (RF-31, INV-71). Questões de simulados de domínio em andamento não bloqueiam o completo, entram por último na escolha (INV-59, #80)
     ST->>PG: cria o simulado com questões distintas (INV-26) e grava quais são as 15 não pontuadas do completo (INV-68)
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] ficam no banco
     Note over ST: [S1] MockExamPublic sem campos proibidos, sem nota e sem o marcador de não pontuada (INV-69)
@@ -197,16 +198,63 @@ sequenceDiagram
     AG->>MC: submit_mock_exam (sem retry, P-03)
     MC->>ST: POST /users/id/mock-exams/id/submit
     Note over ST: 404 se o simulado não é do aluno (D-10). 409 se já finalizado (INV-27), no envio manual depois do prazo (D-07) ou no automático depois do prazo mais 2 min (D-49), 422 se questão fora do simulado (INV-28)
-    ST->>PG: transação tudo ou nada: Attempts e ReviewStates de todas as questões, nota só das 50 pontuadas (INV-70)
+    ST->>PG: transação tudo ou nada: Attempts e ReviewStates de todas as questões, nota só das 50 pontuadas (INV-70) e contagem de questões repetidas (INV-73)
     Note over ST,PG: [CAMPOS PROIBIDOS EXISTEM AQUI] o resultado devolve por questão os campos proibidos juntos, logo depois da submissão, e revela as 15 não pontuadas (D-13, decidida)
-    ST-->>MC: MockExamResult com aviso de estimativa (FN-08)
+    ST-->>MC: MockExamResult com aviso de estimativa (FN-08) e a contagem de repetidas, com o rótulo a partir do limiar (RF-32, D-59)
     MC-->>AG: resultado
-    AG-->>Aluno: nota estimada, sempre com o aviso
+    AG-->>Aluno: nota estimada, sempre com o aviso, e quantas das 50 já tinham sido respondidas
 ```
 
 O LLM só pede o envio: as respostas vêm do rascunho, escrito pelo código a partir das mensagens do aluno ([D-27](../dominio/duvidas-em-aberto.md#1-perguntas-em-aberto) item 3, ADR-0013). **Envio automático** (D-49, [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md)): uma tarefa periódica da `agent-api`, a cada 30 s, lê o rascunho dos simulados completos com prazo vencido e chama `submit_mock_exam` pelo cliente MCP, fora do laço do LLM, com `finish_mode` automático. A Study API não lê o Redis (FN-06); a tolerância de 2 minutos vale só para o envio automático da `agent-api` (`finish_mode` automático); depois do prazo, o envio manual é recusado com 409 (D-07), e o automático, depois do prazo mais 2 minutos; sem envio automático até lá, o simulado vira **abandonado** (D-50), verificado no próximo acesso. Com o Redis fora, o rascunho se perde, o Tutor avisa e `submit_mock_exam` é recusado.
 
 **O que as decisões de 2026-11-23 mudam neste fluxo (D-03, D-07, D-08, D-09, D-10):** questões em branco contam como erradas e o Tutor avisa "faltam N, quer voltar ou entregar assim?"; o simulado **completo** tem prazo de 90 minutos contado pelo servidor e, ao vencer, é enviado sozinho (como acima: D-48, D-49); o resultado traz percentual e faixa por domínio, nota estimada só do simulado completo e, por questão, o feedback e a revelação das 15 não pontuadas (D-13); o marcador das não pontuadas é sorteado e gravado na criação, fica oculto até a submissão como os campos proibidos, e a nota e o resultado por domínio usam só as 50 pontuadas (RN-10, #73); o `user_id` vai na rota do `submit`. `update_user` e `start_mock_exam` ficam sempre expostas com `user_id` (D-27). Os 90 minutos e a espera pelo LLM local são independentes: o prazo vale mesmo se a fila do Ollama atrasar a resposta (D-28 não é alterada pelo rascunho, que não usa o LLM).
+
+**O que a #80 muda neste fluxo (decisão de quem responde pelo projeto, 2026-11-25):** o simulado completo nunca é recusado por questões presas em simulados de domínio em andamento (exceção da INV-59; o motivo `questions_locked` saiu do RF-31); essas questões ficam por último na escolha (proposta), e o custo aceito é o aluno reencontrar no completo uma questão cuja resposta viu no simulado de domínio. O resultado traz quantas das 50 pontuadas o aluno já tinha respondido, calculado pela `study-api` na mesma transação da submissão, e o rótulo "estimativa menos confiável: questões repetidas" a partir do limiar (RF-32, INV-73, D-59 em aberto); o LLM só repete o que veio da tool.
+
+### 3.5 Rascunho de questão até o banco
+
+Fluxo fora dos serviços, proposto no [ADR-0015](../adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) (proposto). Nenhum serviço do compose participa até o merge: o Tutor não cria nem altera questões, e um rascunho só chega ao aluno depois de virar questão do seed por PR aprovado por pessoa (RN-12, INV-74).
+
+```mermaid
+flowchart LR
+    classDef pessoa fill:#FFF176,stroke:#F9A825,color:#000
+    classDef ferramenta fill:#ECEFF1,stroke:#455A64,color:#000
+    classDef externo fill:#F8BBD0,stroke:#AD1457,color:#000
+    classDef bc fill:#BBDEFB,stroke:#0D47A1,color:#000
+
+    Mant(["Quem mantém o banco"]):::pessoa
+    DOC["Documentação oficial da AWS"]:::externo
+    Gerador["LLM gerador, D-64"]:::externo
+    Revisor["LLM revisor, D-64"]:::externo
+    Ferr["Ferramenta de rascunhos<br/>fora do compose"]:::ferramenta
+    Rasc[("question-drafts/<br/>com o marcador de rascunho")]:::ferramenta
+    PR["PR do lote<br/>checklist do ADR-0010, RN-11<br/>e relatório do revisor"]:::pessoa
+    Seed[("seed/questions.json")]:::bc
+    ST["study-api<br/>carregador do seed"]:::bc
+    Rel["Relatório do banco<br/>uso, cobertura e reportes"]:::bc
+    Ver["Verificador de fontes"]:::ferramenta
+
+    Mant -->|"domínio, tópico e página"| Ferr
+    Ferr -->|"lê a página como dado"| DOC
+    Ferr -->|"pede rascunhos"| Gerador
+    Ferr --> Rasc
+    Rasc -->|"questão e fonte"| Revisor
+    Revisor -->|"suspeitas, sem aprovar"| PR
+    Mant -->|"confere contra a fonte e remove o marcador"| PR
+    PR -->|"testes do seed e merge por pessoa"| Seed
+    Seed -->|"startup, idempotente"| ST
+    ST --> Rel
+    Seed --> Ver
+    Rel -->|"sinais para o próximo lote"| Mant
+    Ver -->|"links quebrados"| Mant
+```
+
+| Etapa | Garantia | Onde |
+|---|---|---|
+| Rascunho | Fora de `seed/`, com marcador; o carregador lê só `seed/questions.json` e o teste do seed recusa o marcador | INV-74, #23 |
+| Revisão | O LLM revisor aponta suspeitas e não aprova; a pessoa confere cada questão pelo RN-11 | ADR-0015, RN-11, D-62 |
+| Entrada no banco | PR do lote com os testes do seed; merge por pessoa | RN-12, D-54 |
+| Depois do merge | Números de uso e cobertura (relatório do banco), reportes dos alunos e verificador de fontes; correção pela D-37 | RF-33 a RF-36, INV-64 |
 
 ## 4. Orçamento de latência
 
@@ -275,6 +323,8 @@ Princípio: **falhar fechado nas escritas, degradar nas leituras e no que é opc
 | Histórico recente da conversa (memória curta) | Conversa | `redis`, por `thread_id`, janela e TTL (24 h, P-04) | **Sim**: a conversa recomeça sem histórico | Não |
 | Rascunho do simulado em andamento (D-03) | Conversa (`agent-api`; D-48, ADR-0014) | `redis`, com TTL próprio: prazo mais 15 minutos no completo, 7 dias no de domínio | **Em parte**: perder o rascunho perde respostas ainda não enviadas, nunca tentativas gravadas | Não |
 | Questão pendente | Conversa | `redis`, por `thread_id` (**premissa PS-05**: no mesmo estado da sessão) | **Sim, sem dano**: perder significa recusar a escrita (falhar fechado) | Não |
+| Reporte de questão (RF-35, conforme D-61) | Estudo (`study-api`) | `postgres`, banco `study` | **Não**: é o sinal do aluno para quem mantém o banco; não altera a questão (INV-75) | Junto do banco `study` (PS-09) |
+| Rascunho de questão (ADR-0015, proposto) | Ninguém do compose: ferramenta de quem mantém o banco | `question-drafts/`, fora de `seed/` e fora do Git (proposta) | **Sim**: o que importa é a questão aprovada no seed | Não |
 | Fatos do aluno (memória longa) | Conversa | `pgvector` no banco `memory` do `postgres` (Mem0), com usuário próprio (D-21) | **Sim**: melhor esforço, menos personalização. Dados pessoais: RNF-30 | Opcional; exclusão por `delete_all(user_id=...)` (RNF-30, D-46) |
 | Traces e métricas do Langfuse | Conversa (sistema externo EX-02) | Banco **separado** do Langfuse, no compose | **Sim**: só perde diagnóstico | Não |
 | `user_id` e `thread_id` do navegador | Apresentação | Estado de interface (PD-15) | Sim | Não |
@@ -328,6 +378,7 @@ Objetivo: responder "por que essa resposta demorou ou errou?". O Langfuse é **o
 | O sistema está de pé? | `GET /health` dos três serviços; na `agent-api` também `tools_loaded` e, só informativo, Redis, Mem0 e Langfuse | RNF-19 |
 | Quanto custa uma conversa? | Tokens por chamada e por trace | Langfuse (RNF-24, Q-06) |
 | A conversa de um aluno? | `session_id = thread_id`, `user_id = user_id` | Langfuse (RNF-18) |
+| O banco está gasto? Qual questão precisa de revisão? | Relatório do banco: cobertura de uso por domínio, números de uso por questão e reportes (RF-33 a RF-35); recusas do completo no log `mock_exam_refused` (RF-31) | Comando da `study-api`, sem HTTP (proposta da #80) |
 
 Regras: logs e traces **não** carregam campos proibidos antes da resposta (FN-01), segredos (RNF-03) nem stack trace (RNF-04). O texto das conversas vai ao Langfuse e ao Redis: exclusão e informação ao aluno estão no RNF-30. Métricas agregadas (Prometheus) **não** se adotam nesta escala (seção 13); os traces e `/health` bastam.
 
@@ -401,6 +452,8 @@ Cenários cobertos: QA-01 e QA-04 (seção 5), QA-07 (seção 5 e DS-03), QA-10 
 | Métricas com Prometheus e dashboards | Logs, traces e `/health` respondem às perguntas da seção 10 |
 | Alta disponibilidade | Won't no MVP (RNF-26) |
 | Projetar a escala de 100x | Fora da decisão DS-01; só descrita (seção 9), ligada à F8-02 (#50) |
+| Endpoint ou painel administrativo do banco | Sem autenticação (RC-07) e com exposição mínima (RNF-07); o relatório do banco é um comando no contêiner (RF-33) |
+| Aprovação de rascunho de questão pelo LLM revisor | A aprovação é sempre de pessoa (RN-12, ADR-0015) |
 
 ## 14. Premissas, coerência com o estilo e dúvidas
 

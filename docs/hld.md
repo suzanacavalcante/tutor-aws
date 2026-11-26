@@ -36,7 +36,7 @@ flowchart TB
 |---|---|---|
 | Provedor de LLM (EX-01) | Gera o texto do Tutor e propõe chamadas de tool | **Componente não confiável**: nunca recebe campos proibidos antes da resposta (RNF-01) e nunca decide correção (RC-04). Ver a nota abaixo. |
 | Langfuse (EX-02) | Recebe os traces por conversa | Opcional: sem ele, o chat segue (RNF-08). Roda no compose do projeto (v2, D-32). |
-| Documentação oficial da AWS (EX-03) | Fonte das questões e do `source_ref` | Consultada por pessoas na curadoria do seed; o sistema **não a chama em tempo de execução**. |
+| Documentação oficial da AWS (EX-03) | Fonte das questões e do `source_ref` | Consultada por pessoas na curadoria do seed; o sistema **não a chama em tempo de execução**. A ferramenta de rascunhos de questão, fora do sistema e só de quem mantém o banco, também a lê ([ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md), proposto). |
 
 **Nota sobre o LLM (divergência com a issue #6, que cita "Anthropic (LLM)").** O diagrama traz um "Provedor de LLM" genérico porque a direção atual do [system design](arquitetura/system-design.md#1-decisões-do-responsável-e-escopo) é LLM local via Ollama (candidato `qwen3:8b`) atrás da porta `LLMProvider`, e Amazon Bedrock como alvo na AWS ([cloud-aws.md, seção 7](arquitetura/cloud-aws.md#7-llm-bedrock-ollama-em-ec2-com-gpu-ou-api-do-claude), [ADR-0011](adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md), aceito). A API direta da Anthropic é a alternativa **não recomendada** na proposta do cloud-aws.md. Por delegação (2026-11-25): RNF-03, RNF-12, RL-05 e EX-01 passaram a dizer "provedor do LLM" ([D-25](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)); o RC-01 ainda fixa `langchain-anthropic`, e o adaptador Bedrock (`langchain-aws`) terá ADR quando for implementado ([D-34](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)).
 
@@ -154,11 +154,17 @@ sequenceDiagram
 
 Omitido por brevidade (ver system design): `recall` e `remember` da memória longa, o envio de traces ao `langfuse`, o `submit_answer` recusado quando o Redis está fora (DS-03) e os simulados (seção 3.4 do system design, com o marcador oculto das questões não pontuadas).
 
+### 4.1 Simulado completo e banco que cresce com qualidade (#80)
+
+- **Simulado completo sempre aplicável:** questões em simulados de domínio em andamento não impedem o completo (exceção da INV-59, decisão de quem responde pelo projeto de 2026-11-25); o 409 fica só para banco insuficiente (RF-31). Fluxo na [seção 3.4 do system design](arquitetura/system-design.md#34-criar-e-submeter-simulado).
+- **Aviso de questões repetidas:** o resultado do completo diz quantas das 50 pontuadas o aluno já tinha respondido, contagem feita pela `study-api` na submissão, com o rótulo de estimativa menos confiável a partir do limiar (RF-32, D-59).
+- **Rascunho de questão até o banco:** um LLM escreve rascunhos fora do produto; uma pessoa confere e aprova por PR; o Tutor não cria nem altera questões (RN-12, [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md), proposto). Fluxo na [seção 3.5 do system design](arquitetura/system-design.md#35-rascunho-de-questão-até-o-banco).
+
 ## 5. Visão de dados
 
 | Dado | Dono | Onde mora | Perdível sem dano? |
 |---|---|---|---|
-| `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` | `study-api` (BC-01) | `postgres`, banco da aplicação, em volume | **Não** (tentativas e simulados são insubstituíveis; as questões se recriam do seed) |
+| `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` e, conforme D-61, o reporte de questão (RF-35) | `study-api` (BC-01) | `postgres`, banco da aplicação, em volume | **Não** (tentativas e simulados são insubstituíveis; as questões se recriam do seed) |
 | Histórico recente da conversa (memória curta) e a questão entregue e ainda não respondida | `agent-api` (BC-02) | `redis`, por `thread_id`, janela e TTL | Sim: a conversa recomeça |
 | Rascunho do simulado em andamento (D-03) | `agent-api` (BC-02; D-48, ADR-0014) | `redis`, com TTL próprio: prazo mais 15 minutos no completo, 7 dias no de domínio | Em parte: perder o rascunho perde respostas ainda não enviadas, nunca tentativas gravadas |
 | Fatos do aluno (memória longa, Mem0) | `agent-api` (BC-02) | `pgvector` no banco `memory` do `postgres`, com usuário próprio ([D-21](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto)) | Sim: menos personalização |
@@ -216,10 +222,11 @@ O desenvolvimento roda no Docker Compose (RNF-20). Para a AWS há uma **proposta
 | HR-08 | A memória longa pode divergir do Estudo (por exemplo, a data da prova) | **Decidido (D-15, 2026-11-23):** o Estudo prevalece; o Tutor consulta `get_user_profile` e trata a memória só como pista (FN-10, RF-16) | D-15; risco tratado |
 | HR-09 | Os documentos de arquitetura ainda são propostas, e as dúvidas D-xx mudam o desenho (guardas, D-21) | Aprovação da Fase 0.5 por quem responde pelo projeto (issue #10) | D-18 |
 | HR-10 | O rascunho do simulado vive no Redis e o simulado completo é enviado sozinho ao fim dos 90 minutos: dono do rascunho, TTL, queda do Redis ou do serviço e como o rascunho chega ao Estudo (que não lê o Redis) | Decidido por delegação: a `agent-api` grava o rascunho e o envia pelo cliente MCP; com Redis ou `agent-api` fora no prazo, o simulado vira abandonado | D-48, D-49, D-50; [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) (exceção ao ADR-0003) |
+| HR-11 | O banco é finito: o aluno reencontra questões nos simulados completos e a nota estimada sobe sem aprendizado; um banco que cresce rápido demais pode trazer gabarito errado | Aviso de questões repetidas (RF-32); rascunhos de questão por LLM só com aprovação humana por PR e critério escrito (RN-11, RN-12); sinais de banco gasto, números de uso, reporte e revisão das fontes (RF-33 a RF-36) | [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) (proposto); D-59 a D-64; ameaças AM-33 a AM-36 do [threat model](seguranca/threat-model.md#4-tabela-de-ameaças) |
 
 ## 9. Decisões relacionadas (links para ADRs)
 
-Status: aceitos; o ADR-0009 foi revisado pela issue #73 e aceito por quem responde pelo projeto em 2026-11-25; o 0012, o 0013 e o 0014 foram **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**. O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20, o 0013 da D-27 e da D-40, o 0014 da D-48 e da D-49, e os demais da #7. Trechos defasados de ADRs aceitos: [docs/README.md](README.md#defasagens-conhecidas-de-documentos-aceitos).
+Status: aceitos; o ADR-0009 foi revisado pela issue #73 e aceito por quem responde pelo projeto em 2026-11-25; o 0012, o 0013 e o 0014 foram **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**. O 0008 é da issue #5, o 0011 da #64, o 0012 da D-20, o 0013 da D-27 e da D-40, o 0014 da D-48 e da D-49, e os demais da #7. O 0015, da #80, está **proposto**. Trechos defasados de ADRs aceitos: [docs/README.md](README.md#defasagens-conhecidas-de-documentos-aceitos).
 
 | ADR | Decisão | Status | Onde este HLD a usa |
 |---|---|---|---|
@@ -237,5 +244,6 @@ Status: aceitos; o ADR-0009 foi revisado pela issue #73 e aceito por quem respon
 | [ADR-0012](adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md) | O `GET /progress` da agent-api usa a tool `get_progress` pelo cliente MCP, sem HTTP direto à study-api | aceito por delegação e aprovado | Nível 2 (sem seta direta ao Estudo) |
 | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3, S2 só em modo de registro, envio do simulado montado pelo código | aceito por delegação e aprovado | Seção 3.1, fluxo principal, HR-01 |
 | [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api | aceito por delegação e aprovado | Seção 5, HR-10 |
+| [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | Rascunhos de questões gerados por LLM, com revisão humana obrigatória | proposto | Seção 4.1, HR-11 |
 
 **RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; aceita por delegação em 2026-11-25 e aprovada por quem responde pelo projeto em 2026-11-25). Documenta o raciocínio do ADR-0001, escrita depois dele, e propôs as guardas de ação do HR-01, aceitas no ADR-0013.
