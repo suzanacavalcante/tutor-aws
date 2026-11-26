@@ -65,7 +65,7 @@ Fase 0.5 (arquitetura e domínio, antes de qualquer código), com as issues #1 a
 
 ## O que vem a seguir
 
-O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As 63 issues do projeto estão no [GitHub](https://github.com/suzanacavalcante/tutor-aws/issues), organizadas em milestones.
+O plano completo, por fase, está no [ROADMAP.md](ROADMAP.md). As issues do projeto estão no [GitHub](https://github.com/suzanacavalcante/tutor-aws/issues), organizadas em milestones.
 
 | Fase | Foco |
 |---|---|
