@@ -233,7 +233,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 
 ## 2. Trade-offs T-01 a T-08 (P-10)
 
-A P-10 de [requisitos.md](requisitos.md#91-premissas-assumidas) diz que os trade-offs da seção 6 ficam "a confirmar nas ADRs". Conferência contra os ADRs aceitos:
+A P-10 de [requisitos.md](requisitos.md#91-premissas-assumidas) dizia que os trade-offs da seção 6 ficavam "a confirmar nas ADRs". Conferência contra os ADRs aceitos:
 
 | Trade-off | Desfecho | Onde |
 |---|---|---|
@@ -246,7 +246,7 @@ A P-10 de [requisitos.md](requisitos.md#91-premissas-assumidas) diz que os trade
 | T-07 Idioma x recall | Confirmado fora de ADR | Q-05 (por delegação, 2026-11-25) e [débito técnico](debito-tecnico.md); o ADR-0004 ainda diz "não resolvida" (defasagem registrada em [README.md](README.md#defasagens-conhecidas-de-documentos-aceitos)) |
 | T-08 Desempenho x simplicidade na Study API | Mantido como premissa, sem ADR | Vem da issue #22 (agregação em SQL, sem N+1) e do RNF-13; não pede decisão arquitetural |
 
-A correção do texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) é de quem responde pelo projeto: [D-65](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto).
+O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi corrigido para este desfecho pela [D-65](dominio/duvidas-em-aberto.md#1-perguntas-em-aberto), decidida por quem responde pelo projeto em 2026-11-26.
 
 ## 3. Status por fase
 
@@ -255,7 +255,7 @@ A correção do texto de `requisitos.md` (P-10 e a frase depois da tabela da se�
 | Fase | Escopo | Status | Data | Observações |
 |---|---|---|---|---|
 | 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
-| 0.5 | Arquitetura e Domínio | concluída | 2026-11-26 | DAS v1 (#10); aguarda a aprovação da [seção 7](#7-aprovação-por-fase) |
+| 0.5 | Arquitetura e Domínio | aprovada | 2026-11-26 | DAS v1 (#10); aprovada por quem responde pelo projeto ([seção 7](#7-aprovação-por-fase)) |
 | 1 | study-api | não iniciada | | |
 | 2 | mcp-server | não iniciada | | |
 | 3 | agent-api | não iniciada | | |
@@ -268,7 +268,7 @@ A correção do texto de `requisitos.md` (P-10 e a frase depois da tabela da se�
 
 ## 4. Regra de atualização
 
-Proposta desta issue, que passa a valer com a aprovação da Fase 0.5 (seção 7). Detalha o item "DAS atualizado" da [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases):
+Proposta da #10, em vigor desde a aprovação da Fase 0.5 em 2026-11-26 (seção 7). Detalha o item "DAS atualizado" da [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases):
 
 1. Uma fase só é "Done" com o DAS atualizado no PR da última issue da fase; a #51 faz o DAS final.
 2. Nesse PR: a coluna "Teste" de cada requisito da fase recebe o caminho do teste ou "manual: <instrução>" (RNF-28); o status passa a `verificado` só com a saída do teste mostrada no PR.
@@ -282,11 +282,11 @@ Proposta desta issue, que passa a valer com a aprovação da Fase 0.5 (seção 7
 | Documentos da Fase 0.5 existem e estão no [índice](README.md#índice): requisitos (#2), domínio (#3, #4), estilo (#5), HLD (#6), ADRs (#7, #73, #80), RFC (#8), threat model (#9), system design (#63), cloud AWS (#64), DAS (#10) | Script: links relativos e âncoras de todos os `.md` versionados | Sem link quebrado, fora os dois exemplos do [template de ADR](adr/0000-template.md), que apontam para arquivos fictícios de propósito |
 | Todo RF, RNF, RN e RC de `requisitos.md` tem linha na matriz; todo ID citado no DAS existe | Script | Sem falta e sem ID inexistente |
 | Trechos defasados de documentos aceitos | Leitura dos ADRs contra as decisões posteriores | Listados em [README.md](README.md#defasagens-conhecidas-de-documentos-aceitos); esta issue acrescentou o ADR-0004, linha 49 (T-07) |
-| (1) O RNF-22 diz que a #24 verifica "as quatro regras"; o [estilo arquitetural](arquitetura/estilo-arquitetural.md#6-regra-de-dependência) diz "regras 1 a 3" na study-api (a regra 4 é dos outros serviços) | Leitura | Divergência aberta; correção levada na D-65 |
-| (2) A P-03 chama `questions/next` de "só leitura", mas desde a D-26 ele cria ou renova o registro de questão servida | Leitura | Divergência aberta; D-65 |
-| (3) O glossário ainda lista `ANTHROPIC_MODEL` e `ANTHROPIC_API_KEY`, e a D-25 tira o nome do provedor dos requisitos | Leitura | Divergência aberta; D-65 |
+| (1) O RNF-22 diz que a #24 verifica "as quatro regras"; o [estilo arquitetural](arquitetura/estilo-arquitetural.md#6-regra-de-dependência) diz "regras 1 a 3" na study-api (a regra 4 é dos outros serviços) | Leitura | Corrigida no RNF-22 (D-65, 2026-11-26) |
+| (2) A P-03 chama `questions/next` de "só leitura", mas desde a D-26 ele cria ou renova o registro de questão servida | Leitura | Corrigida na P-03; o retry continua seguro (D-65, 2026-11-26) |
+| (3) O glossário ainda lista `ANTHROPIC_MODEL` e `ANTHROPIC_API_KEY`, e a D-25 tira o nome do provedor dos requisitos | Leitura | Corrigida no glossário: variáveis do provedor do LLM, nomes na #45 (D-65, 2026-11-26) |
 | (4) O RF-09 dizia "limitado ao tamanho do banco" | Leitura | Resolvida no PR #78 (RF-09 e RN-05: o total vem do `exam_spec`) |
-| P-10 | Seção 2 | Desfecho registrado; texto de `requisitos.md` na D-65 |
+| P-10 | Seção 2 | Desfecho registrado; texto de `requisitos.md` corrigido (D-65, 2026-11-26) |
 | Histórias 1 a 3 e glossário lidos por quem responde pelo projeto (D-18) | Declaração de quem aprova | Na seção 7 |
 
 ## 6. Riscos aceitos e pendências
@@ -294,7 +294,6 @@ Proposta desta issue, que passa a valer com a aprovação da Fase 0.5 (seção 7
 - **Riscos aceitos:** todos no [débito técnico](debito-tecnico.md): RA-01 a RA-11 do [threat model](seguranca/threat-model.md#10-riscos-aceitos), Langfuse v2 em fim de vida (ADR-0007), domínio sem oficina nem aluno real (PD-01, D-18), `user_id` perdido (D-55) e embedder voltado ao inglês (Q-05).
 - **Pendência que passa ao débito técnico:** as decisões da Fase 0.5 marcadas como "encaminhamento pendente" ainda não estão no corpo das issues de destino (linha nova no [débito técnico](debito-tecnico.md)).
 - **Premissas que seguem:** T-06 e T-08 (seção 2); P-01 a P-11 de [requisitos.md](requisitos.md#91-premissas-assumidas).
-- **Decisão pendente:** D-65 (correções de texto).
 
 ## 7. Aprovação por fase
 
@@ -302,4 +301,4 @@ A aprovação é registrada só por quem responde pelo projeto; quem escreve o D
 
 | Fase | Versão do DAS | Aprovador | Papel | Data | Decisão | Observações |
 |---|---|---|---|---|---|---|
-| 0.5 | v1 | (pendente) | quem responde pelo projeto | (pendente) | (pendente: aprovada / aprovada com ressalvas / reprovada) | Confirmar: (a) li as histórias 1 a 3 e o glossário (D-18); (b) aceito a regra de atualização da seção 4 e a linha única do RF-19; (c) decidi a D-65 |
+| 0.5 | v1 | quem responde pelo projeto | quem responde pelo projeto | 2026-11-26 | aprovada | Resposta "Aprovo" à pergunta "aprova a Fase 0.5 e as correções de texto da D-65?"; cobre (a) leitura das histórias 1 a 3 e do glossário (D-18); (b) a regra de atualização da seção 4 e a linha única do RF-19; (c) a D-65, decidida e aplicada |

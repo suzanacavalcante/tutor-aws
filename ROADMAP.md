@@ -47,7 +47,7 @@ Documentação em português, na pasta `docs/`.
 - [x] **Cloud AWS:** provedor e IaC (ADR-0011), mapa de serviços e custo estimado (#64, [cloud-aws.md](docs/arquitetura/cloud-aws.md)).
 - [x] **Requisito** das questões não pontuadas no simulado completo (65 = 50 + 15): RN-10, RF-31 (recusa explicada quando o banco não basta), D-57, D-58 e ADR-0009 aceito (#73).
 - [x] **Banco de questões que cresce com qualidade:** aviso de repetidas, relatório do banco, reporte de questão, revisão das fontes e rascunhos por LLM com revisão humana: RF-32 a RF-36, RN-11, RN-12, D-59 a D-64 e ADR-0015 aceito (#80).
-- [x] **DAS** inicial com a matriz de rastreabilidade (#10); a aprovação da fase fica registrada na [seção 7 do DAS](docs/das.md#7-aprovação-por-fase).
+- [x] **DAS** inicial com a matriz de rastreabilidade (#10); a fase foi aprovada por quem responde pelo projeto em 2026-11-26 ([seção 7 do DAS](docs/das.md#7-aprovação-por-fase)).
 
 As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md).
 
