@@ -8,3 +8,8 @@ node_modules/
 .next/
 *.db
 .DS_Store
+
+# graphify: arquivos locais da máquina (o grafo em graphify-out/ é versionado)
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/.graphify_*.json.tmp
