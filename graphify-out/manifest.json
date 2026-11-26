@@ -1,0 +1,230 @@
+{
+  "README.md": {
+    "mtime": 1795664825.591426,
+    "seen": 1795665192.309582,
+    "ast_hash": "8758cd2e77ac057803cf4f857db53cc7",
+    "semantic_hash": "8758cd2e77ac057803cf4f857db53cc7"
+  },
+  "ROADMAP.md": {
+    "mtime": 1795664825.5924263,
+    "seen": 1795665192.309582,
+    "ast_hash": "512fbcc6c62bb1a015bc82a3fb8c9a94",
+    "semantic_hash": "512fbcc6c62bb1a015bc82a3fb8c9a94"
+  },
+  "docs/README.md": {
+    "mtime": 1795664825.5924263,
+    "seen": 1795665192.309582,
+    "ast_hash": "8867f61153cd01929b7fb3907142a631",
+    "semantic_hash": "8867f61153cd01929b7fb3907142a631"
+  },
+  "docs/adr/0000-template.md": {
+    "mtime": 1795664825.5924263,
+    "seen": 1795665192.309582,
+    "ast_hash": "07e126bddf7de34e7e2cf2f750007a89",
+    "semantic_hash": "07e126bddf7de34e7e2cf2f750007a89"
+  },
+  "docs/adr/0001-correcao-e-gabarito-fora-do-llm.md": {
+    "mtime": 1795664825.5934277,
+    "seen": 1795665192.309582,
+    "ast_hash": "5d9b298dd0593690053aa0b0616b1c7b",
+    "semantic_hash": "5d9b298dd0593690053aa0b0616b1c7b"
+  },
+  "docs/adr/0002-mcp-como-camada-de-tools.md": {
+    "mtime": 1795664825.5934277,
+    "seen": 1795665192.309582,
+    "ast_hash": "c97caa033f905107d55f60d5524447db",
+    "semantic_hash": "c97caa033f905107d55f60d5524447db"
+  },
+  "docs/adr/0003-redis-para-memoria-curta.md": {
+    "mtime": 1795664825.5934277,
+    "seen": 1795665192.309582,
+    "ast_hash": "e0dd84802c28b7c5c1cd57a78d17963d",
+    "semantic_hash": "e0dd84802c28b7c5c1cd57a78d17963d"
+  },
+  "docs/adr/0004-mem0-e-pgvector-para-memoria-longa.md": {
+    "mtime": 1795664825.594427,
+    "seen": 1795665192.309582,
+    "ast_hash": "2c9735c92c4e6bac0673cfe2d3a97f8f",
+    "semantic_hash": "2c9735c92c4e6bac0673cfe2d3a97f8f"
+  },
+  "docs/adr/0005-servicos-separados-com-contextos-delimitados.md": {
+    "mtime": 1795664825.594427,
+    "seen": 1795665192.309582,
+    "ast_hash": "51b599ca3515d7388bb5efeb5de47699",
+    "semantic_hash": "51b599ca3515d7388bb5efeb5de47699"
+  },
+  "docs/adr/0006-langgraph-com-grafo-de-3-nos.md": {
+    "mtime": 1795664825.594427,
+    "seen": 1795665192.309582,
+    "ast_hash": "74be975d4eba529e5d55dd8fe711544f",
+    "semantic_hash": "74be975d4eba529e5d55dd8fe711544f"
+  },
+  "docs/adr/0007-observabilidade-com-langfuse.md": {
+    "mtime": 1795664825.595428,
+    "seen": 1795665192.309582,
+    "ast_hash": "053a7035e687f486f4063dbcb938a35e",
+    "semantic_hash": "053a7035e687f486f4063dbcb938a35e"
+  },
+  "docs/adr/0008-estilo-interno-clean-hexagonal.md": {
+    "mtime": 1795664825.595428,
+    "seen": 1795665192.309582,
+    "ast_hash": "9f0be75418e2eacc2971a09d8fc05b6b",
+    "semantic_hash": "9f0be75418e2eacc2971a09d8fc05b6b"
+  },
+  "docs/adr/0009-nota-do-simulado-como-estimativa-linear.md": {
+    "mtime": 1795664825.595428,
+    "seen": 1795665192.309582,
+    "ast_hash": "b36edd8181ea1aba3a99aac6419b179e",
+    "semantic_hash": "b36edd8181ea1aba3a99aac6419b179e"
+  },
+  "docs/adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md": {
+    "mtime": 1795664825.595428,
+    "seen": 1795665192.309582,
+    "ast_hash": "14505bb527c9cd9097c152c78504d971",
+    "semantic_hash": "14505bb527c9cd9097c152c78504d971"
+  },
+  "docs/adr/0011-aws-cloud-alvo-terraform-nao-aplicada-por-padrao.md": {
+    "mtime": 1795664825.5964265,
+    "seen": 1795665192.309582,
+    "ast_hash": "1c9e3d315f296cffa48b7c7d856bd027",
+    "semantic_hash": "1c9e3d315f296cffa48b7c7d856bd027"
+  },
+  "docs/adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md": {
+    "mtime": 1795664825.5964265,
+    "seen": 1795665192.309582,
+    "ast_hash": "4d86cdccb244b8cbad38392a3d1f173a",
+    "semantic_hash": "4d86cdccb244b8cbad38392a3d1f173a"
+  },
+  "docs/adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md": {
+    "mtime": 1795664825.5964265,
+    "seen": 1795665192.309582,
+    "ast_hash": "70c38e500632c42a26021276bff65fad",
+    "semantic_hash": "70c38e500632c42a26021276bff65fad"
+  },
+  "docs/adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md": {
+    "mtime": 1795664825.5974252,
+    "seen": 1795665192.309582,
+    "ast_hash": "4719387d1fd8df35646ea541066c3922",
+    "semantic_hash": "4719387d1fd8df35646ea541066c3922"
+  },
+  "docs/adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md": {
+    "mtime": 1795664825.5974252,
+    "seen": 1795665192.309582,
+    "ast_hash": "aec191612a5d0e9fc2e22e191abc67e3",
+    "semantic_hash": "aec191612a5d0e9fc2e22e191abc67e3"
+  },
+  "docs/arquitetura/cloud-aws.md": {
+    "mtime": 1795664825.598427,
+    "seen": 1795665192.309582,
+    "ast_hash": "379e403e6ece332e4f41cc548f6ecef6",
+    "semantic_hash": "379e403e6ece332e4f41cc548f6ecef6"
+  },
+  "docs/arquitetura/estilo-arquitetural.md": {
+    "mtime": 1795664825.598427,
+    "seen": 1795665192.309582,
+    "ast_hash": "8b806a39235e3934f050cc72ac307d87",
+    "semantic_hash": "8b806a39235e3934f050cc72ac307d87"
+  },
+  "docs/arquitetura/system-design.md": {
+    "mtime": 1795664825.598427,
+    "seen": 1795665192.309582,
+    "ast_hash": "991345a426e15bd7370bb0c09fa6579c",
+    "semantic_hash": "991345a426e15bd7370bb0c09fa6579c"
+  },
+  "docs/das.md": {
+    "mtime": 1795664825.599427,
+    "seen": 1795665192.309582,
+    "ast_hash": "0db6d1e1745dc25c4b04fb6f20ba3b90",
+    "semantic_hash": "0db6d1e1745dc25c4b04fb6f20ba3b90"
+  },
+  "docs/debito-tecnico.md": {
+    "mtime": 1795664825.599427,
+    "seen": 1795665192.309582,
+    "ast_hash": "dfce45a10c2c639e99f6bf142779c265",
+    "semantic_hash": "dfce45a10c2c639e99f6bf142779c265"
+  },
+  "docs/dominio/README.md": {
+    "mtime": 1795664825.599427,
+    "seen": 1795665192.309582,
+    "ast_hash": "cb95796cdcc5cd23734d6b8195a34caa",
+    "semantic_hash": "cb95796cdcc5cd23734d6b8195a34caa"
+  },
+  "docs/dominio/agregados-e-invariantes.md": {
+    "mtime": 1795664825.6004274,
+    "seen": 1795665192.309582,
+    "ast_hash": "b09cc9d0bc63f24349a0a0efa2fbb699",
+    "semantic_hash": "b09cc9d0bc63f24349a0a0efa2fbb699"
+  },
+  "docs/dominio/contextos-delimitados.md": {
+    "mtime": 1795664825.6004274,
+    "seen": 1795665192.309582,
+    "ast_hash": "97b5708aca57bbdca146ec9fa51feabc",
+    "semantic_hash": "97b5708aca57bbdca146ec9fa51feabc"
+  },
+  "docs/dominio/duvidas-em-aberto.md": {
+    "mtime": 1795664825.6014268,
+    "seen": 1795665192.309582,
+    "ast_hash": "0e54e91b74f3b5f2dc661178f87ddcd8",
+    "semantic_hash": "0e54e91b74f3b5f2dc661178f87ddcd8"
+  },
+  "docs/dominio/event-storming.md": {
+    "mtime": 1795664825.6014268,
+    "seen": 1795665192.309582,
+    "ast_hash": "4d712bd3186f1498ce3f316fcba93303",
+    "semantic_hash": "4d712bd3186f1498ce3f316fcba93303"
+  },
+  "docs/dominio/glossario.md": {
+    "mtime": 1795664825.6024268,
+    "seen": 1795665192.309582,
+    "ast_hash": "cab36aab924156c73e6a4cf5cf7cb44b",
+    "semantic_hash": "cab36aab924156c73e6a4cf5cf7cb44b"
+  },
+  "docs/dominio/storytelling.md": {
+    "mtime": 1795664825.6024268,
+    "seen": 1795665192.309582,
+    "ast_hash": "457647f686f67ea3aa99dcb66a4356d2",
+    "semantic_hash": "457647f686f67ea3aa99dcb66a4356d2"
+  },
+  "docs/hld.md": {
+    "mtime": 1795664825.6024268,
+    "seen": 1795665192.309582,
+    "ast_hash": "dcb8473428d17c4c3c72f4b71fc39013",
+    "semantic_hash": "dcb8473428d17c4c3c72f4b71fc39013"
+  },
+  "docs/lld/0000-template.md": {
+    "mtime": 1795664825.6034267,
+    "seen": 1795665192.309582,
+    "ast_hash": "2c85ad6905e7db5c85692baa65cc187d",
+    "semantic_hash": "2c85ad6905e7db5c85692baa65cc187d"
+  },
+  "docs/requisitos.md": {
+    "mtime": 1795664825.6034267,
+    "seen": 1795665192.309582,
+    "ast_hash": "f75a5c422df23d5a7709368f307496a2",
+    "semantic_hash": "f75a5c422df23d5a7709368f307496a2"
+  },
+  "docs/rfc/0000-template.md": {
+    "mtime": 1795664825.6034267,
+    "seen": 1795665192.309582,
+    "ast_hash": "9d4a6b41d317bd1c0161d66858fd9419",
+    "semantic_hash": "9d4a6b41d317bd1c0161d66858fd9419"
+  },
+  "docs/rfc/0001-llm-como-componente-nao-confiavel.md": {
+    "mtime": 1795664825.6044266,
+    "seen": 1795665192.309582,
+    "ast_hash": "109dafe4affa3fbf08d6766b0413dc0a",
+    "semantic_hash": "109dafe4affa3fbf08d6766b0413dc0a"
+  },
+  "docs/seguranca/README.md": {
+    "mtime": 1795664825.6044266,
+    "seen": 1795665192.309582,
+    "ast_hash": "40c7af37e2668cf478b2fdaec752fedd",
+    "semantic_hash": "40c7af37e2668cf478b2fdaec752fedd"
+  },
+  "docs/seguranca/threat-model.md": {
+    "mtime": 1795664825.6044266,
+    "seen": 1795665192.309582,
+    "ast_hash": "09a172432434424132e1a607d19a1283",
+    "semantic_hash": "09a172432434424132e1a607d19a1283"
+  }
+}
