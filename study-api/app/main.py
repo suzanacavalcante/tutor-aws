@@ -1,0 +1,65 @@
+"""Ponto de entrada e raiz de composição da study-api (ADR-0008, issue #12)."""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from sqlalchemy import Engine
+
+from app.api.middleware import CorrelationIdMiddleware
+from app.api.routers.health import router as health_router
+from app.config import Settings, get_settings
+from app.infrastructure.db import (
+    SQLAlchemyHealthChecker,
+    create_db_engine,
+    create_session_factory,
+    init_db,
+)
+from app.logging import configure_logging
+
+logger = logging.getLogger("study_api.startup")
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    engine: Engine | None = None,
+) -> FastAPI:
+    """Cria e compõe a aplicação FastAPI da study-api."""
+    app_settings = settings or get_settings()
+    configure_logging(app_settings.log_level)
+
+    db_engine = engine or create_db_engine(app_settings.database_url)
+    owns_engine = engine is None
+    session_factory = create_session_factory(db_engine)
+    health_checker = SQLAlchemyHealthChecker(db_engine)
+
+    @asynccontextmanager
+    async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        init_db(fastapi_app.state.engine)
+        # Gancho do carregador idempotente do seed (F1-08, issue #18).
+        logger.info("study-api started")
+        try:
+            yield
+        finally:
+            if owns_engine:
+                fastapi_app.state.engine.dispose()
+
+    fastapi_app = FastAPI(
+        title="Tutor AWS - Study API",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    fastapi_app.state.settings = app_settings
+    fastapi_app.state.engine = db_engine
+    fastapi_app.state.session_factory = session_factory
+    fastapi_app.state.health_checker = health_checker
+
+    fastapi_app.add_middleware(CorrelationIdMiddleware)
+    fastapi_app.include_router(health_router)
+
+    return fastapi_app
+
+
+app = create_app()

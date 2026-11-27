@@ -3,15 +3,60 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, configuração por ambiente, DB, `/health` e logs estruturados (issue #12; RNF-15, RNF-19, RNF-22, D-21, D-23, PS-10). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre só o que a #11 entregou: o módulo `exam_spec`. As demais seções serão preenchidas pelas issues que as implementam e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre o que as issues #11 (`exam_spec`) e #12 (esqueleto, configuração, banco e `/health`) entregaram. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
-*A preencher nas issues seguintes (#12 em diante).*
+```mermaid
+flowchart TB
+    subgraph StudyAPI["study-api (:8001)"]
+        Main["main.py<br/>raiz de composição e lifespan"]
+        Config["config.py<br/>Settings (pydantic-settings)"]
+        Log["logging.py<br/>JSON + correlation_id"]
+
+        subgraph API["api/"]
+            MW["middleware.py<br/>X-Request-ID"]
+            Health["routers/health.py<br/>GET /health"]
+            Schemas["schemas.py<br/>HealthResponse"]
+            Deps["dependencies.py<br/>raiz de composição"]
+        end
+
+        subgraph App["application/"]
+            Ports["ports.py<br/>DatabaseHealthChecker"]
+            UC["use_cases/<br/>(a preencher)"]
+        end
+
+        subgraph Domain["domain/ (só stdlib)"]
+            Spec["exam_spec.py<br/>valores do CLF-C02"]
+        end
+
+        subgraph Infra["infrastructure/"]
+            DB["db.py<br/>SQLAlchemy 2 + SQLAlchemyHealthChecker"]
+        end
+    end
+
+    Main --> Config
+    Main --> Log
+    Main --> MW
+    Main --> Health
+    Main --> DB
+    Health --> Deps
+    Health --> Schemas
+    Health --> Ports
+    Deps -.compõe.-> DB
+    DB -.implementa.-> Ports
+    MW --> Log
+```
+
+**Configuração por ambiente (`app/config.py`, RNF-21):** `DATABASE_URL` (em produção/Compose aponta para o banco `study` com usuário `study_app`, D-21; default local `sqlite:///:memory:` sem senha hardcoded), `QUESTION_LANG` (`en`), `TUTOR_LANG` (`pt-BR`) e `LOG_LEVEL` (`INFO`).
+
+**Observabilidade local (`app/logging.py` e `app/api/middleware.py`, PS-10):** toda requisição propaga ou gera o header `X-Request-ID`, registra o valor no `ContextVar` de log estruturado em JSON e devolve o mesmo header na resposta.
+
+**Persistência (`app/infrastructure/db.py`):** SQLAlchemy 2 com o mesmo código para SQLite em memória nos testes (`StaticPool`, `check_same_thread=False`) e PostgreSQL em produção (`pool_pre_ping=True`). O `lifespan` de `main.py` chama `init_db(engine)` e reserva o gancho do carregador idempotente do seed (F1-08, #18).
 
 ## 3. Modelo de dados
 
@@ -19,7 +64,11 @@ Regras de estudo e fonte única da verdade (questões, correção, progresso), n
 
 ## 4. Contratos
 
-*A preencher nas issues de endpoints (#19 a #22).*
+| Contrato | Entrada | Saída | Erros |
+|---|---|---|---|
+| `GET /health` | Header opcional `X-Request-ID` | `200 OK`: `{"status": "ok", "database": "ok"}` (`HealthResponse`) | `503 Service Unavailable`: `{"status": "error", "database": "error"}` quando a checagem do banco falha |
+
+*Os demais endpoints entram nas issues #19 a #22.*
 
 ## 5. Fluxos principais
 
