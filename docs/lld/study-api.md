@@ -1,0 +1,103 @@
+# LLD: study-api
+
+- **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
+- **Data:** 2026-11-27
+- **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11). Os demais entram nas issues seguintes.
+
+## 1. Responsabilidade do serviço
+
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre só o que a #11 entregou: o módulo `exam_spec`. As demais seções serão preenchidas pelas issues que as implementam e fechadas na #25.
+
+## 2. Componentes (C4 nível 3)
+
+*A preencher nas issues seguintes (#12 em diante).*
+
+## 3. Modelo de dados
+
+*A preencher na #13.*
+
+## 4. Contratos
+
+*A preencher nas issues de endpoints (#19 a #22).*
+
+## 5. Fluxos principais
+
+*A preencher nas issues de endpoints.*
+
+## 6. Módulo `exam_spec` (issue #11)
+
+Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem os valores do exame (RN-01, RNF-21). Fica em `domain`, só com a biblioteca padrão (ADR-0008). A [estrutura de pastas](../arquitetura/estilo-arquitetural.md#51-study-api) já o previa em `app/domain/`; o corpo da issue citava `app/exam_spec.py`, e vale a estrutura aceita.
+
+### 6.1 Fonte e data de verificação
+
+| Item | Valor |
+|---|---|
+| Guia oficial | [CLF-C02 Exam Guide](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html) |
+| Página oficial do exame | [AWS Certified Cloud Practitioner](https://aws.amazon.com/certification/certified-cloud-practitioner/) |
+| Conferido em | **2026-11-27** (reconferência da #11; a anterior foi em 2026-11-23, Q-01) |
+| Versão do guia | 1.3, publicada em 2026-10-29 (histórico de revisões do guia: 1.0 de 2026-06-24, 1.1 de 2026-08-28, 1.2 de 2026-09-24, 1.3 de 2026-10-29) |
+| Exame vigente | **CLF-C02**, sem sucessor publicado no guia; não houve decisão a levar a quem responde pelo projeto |
+
+### 6.2 Valores registrados
+
+| Constante | Valor | Origem |
+|---|---|---|
+| `EXAM_CODE` | `CLF-C02` | Guia |
+| `EXAM_NAME` | AWS Certified Cloud Practitioner | Guia |
+| `TOTAL_QUESTIONS` | 65 | Página do exame |
+| `SCORED_QUESTIONS` | 50 | Guia ("50 questions that affect your score") |
+| `UNSCORED_QUESTIONS` | 15 | Guia ("15 unscored questions", não identificadas na prova) |
+| `DURATION_MINUTES` | 90 | Página do exame; é o prazo do simulado completo (RF-29, D-07) |
+| `SCALE_MIN`, `SCALE_MAX` | 100 e 1000 | Guia ("scaled score of 100–1,000") |
+| `PASSING_SCALED_SCORE` | 700 | Guia ("minimum passing score is 700") |
+
+Os pesos valem para as questões **pontuadas** (RN-10). A conta da composição do simulado (maior resto, D-57) e dos mínimos por domínio do banco (D-58, INV-72) é da #17 e da #23 e parte destes valores, sem números soltos.
+
+### 6.3 Domínios (`DOMAINS`)
+
+| `id` | Nome (pt) | Nome (en) | Peso |
+|---|---|---|---|
+| `cloud_concepts` | Conceitos de Nuvem | Cloud Concepts | 24 |
+| `security_compliance` | Segurança e Conformidade | Security and Compliance | 30 |
+| `cloud_technology_services` | Tecnologia e Serviços de Nuvem | Cloud Technology and Services | 34 |
+| `billing_pricing_support` | Cobrança, Preços e Suporte | Billing, Pricing, and Support | 12 |
+
+### 6.4 Tópicos (`TOPICS`, lista fechada, D-12)
+
+Um tópico por task statement do guia: 19 no total (4, 4, 8 e 3 por domínio). O `id` é estável e em `snake_case` (é o valor que o aluno, o LLM e a API usam em filtros); o `task_statement` guarda o código do guia (por exemplo, `3.3`) para rastreio.
+
+| Domínio | `task_statement` e `id` do tópico |
+|---|---|
+| `cloud_concepts` | 1.1 `cloud_benefits`, 1.2 `cloud_design_principles`, 1.3 `cloud_migration`, 1.4 `cloud_economics` |
+| `security_compliance` | 2.1 `shared_responsibility`, 2.2 `security_governance_compliance`, 2.3 `access_management`, 2.4 `security_components` |
+| `cloud_technology_services` | 3.1 `deploy_operate_methods`, 3.2 `global_infrastructure`, 3.3 `compute_services`, 3.4 `database_services`, 3.5 `network_services`, 3.6 `storage_services`, 3.7 `ai_ml_analytics_services`, 3.8 `other_services` |
+| `billing_pricing_support` | 4.1 `pricing_models`, 4.2 `billing_budget_cost_tools`, 4.3 `technical_resources_support` |
+
+Tópico fora desta lista é entrada inválida (422); tópico válido sem questões devolve lista vazia (RF-04, D-12).
+
+### 6.5 Uso pelos demais módulos
+
+- `DomainId` e `TopicId` são `Literal` e a base de validação dos schemas de entrada (#14) e do `GET /topics` (#19). Os testes garantem que os `Literal` e as tuplas `DOMAINS` e `TOPICS` não divergem (INV-51).
+- `DOMAIN_IDS`, `TOPIC_IDS`, `DOMAINS_BY_ID`, `TOPICS_BY_ID` (somente leitura) e `topics_of(domain_id)` servem às consultas.
+- A duração (`DURATION_MINUTES`) é a usada no prazo do simulado completo; `SCORED_QUESTIONS`, `UNSCORED_QUESTIONS` e os pesos são a base da composição das 65 (D-57).
+
+### 6.6 Como atualizar se a AWS mudar o exame
+
+1. Reconferir o [guia](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/cloud-practitioner-02.html), a [página do exame](https://aws.amazon.com/certification/certified-cloud-practitioner/) e o histórico de revisões.
+2. Se o **código** do exame mudou (sucessor do CLF-C02), parar e levar a decisão a quem responde pelo projeto (RN-01).
+3. Se só pesos, tópicos ou números mudaram: editar `exam_spec.py` (inclusive os `Literal`), atualizar `VERIFIED_ON`, `GUIDE_VERSION` e este documento. Os testes de `test_exam_spec.py` apontam divergências. Questões do seed com `topic` removido passam a reprovar no teste do seed (#23).
+
+### 6.7 Testes
+
+`study-api/tests/unit/test_exam_spec.py`: soma dos pesos igual a 100; ids de domínio e de tópico únicos; todo tópico pertence a um domínio; 19 tópicos em 4, 4, 8 e 3; `Literal` igual às tuplas; pontuadas mais não pontuadas igual ao total; nota de aprovação dentro da escala; `exam_spec` só importa a biblioteca padrão; valores do exame não se repetem fora do módulo.
+
+## 7. Tratamento de erros
+
+*A preencher nas issues de endpoints.*
+
+## 8. Decisões relacionadas
+
+- [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md): estilo Clean/Hexagonal; `exam_spec.py` em `domain`.
+- [ADR-0009](../adr/0009-nota-do-simulado-como-estimativa-linear.md) e [ADR-0010](../adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md): nota estimada e banco de questões, que partem dos valores do `exam_spec`.
+- D-07 (prazo de 90 minutos), D-12 (tópicos em lista fechada), D-57 e D-58 em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md).

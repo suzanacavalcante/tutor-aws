@@ -100,7 +100,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 
 | Regra | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste | Status |
 |---|---|---|---|---|---|---|
-| RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | a definir | planejado |
+| RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | `study-api/tests/unit/test_exam_spec.py` | verificado |
 | RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | a definir | planejado |
 | RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | a definir | planejado |
 | RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | a definir | planejado |
