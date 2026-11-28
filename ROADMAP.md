@@ -60,7 +60,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 - [x] **1.2 Esqueleto** (#12). `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
 - [x] **1.3 Modelos e schemas** (#13 e #14). `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` (`mock_exam_items` com `scored`), `ServedQuestion` com SQLAlchemy 2, repositórios e `UnitOfWork` (#13); schemas Pydantic públicos anti-vazamento com `Literal` e tratamento padronizado de erros (#14).
 - [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
-  - `pick_next_questions`
+  - [x] `pick_next_questions` (#15, TDD, 100% cobertura de ramos)
   - `update_leitner` e `next_due`
   - `mock_exam_composition` (maior resto; no completo, 50 pontuadas e 15 não pontuadas, ambas pelos pesos: D-57)
   - `grade` (inclui multi-select)

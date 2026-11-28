@@ -1,0 +1,182 @@
+"""Regras puras de domínio da study-api (RNF-15, ADR-0008, INV-41, INV-42).
+
+Sem I/O, sem relógio global e sem aleatoriedade global (`now` e `seed` entram por parâmetro).
+Usa somente a biblioteca padrão.
+"""
+
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from random import Random
+
+from app.domain.entities import Attempt, Question, ReviewState
+from app.domain.exam_spec import DOMAINS_BY_ID, DomainId, TopicId
+
+
+@dataclass(frozen=True)
+class DomainAccuracy:
+    """Resumo de acertos em tentativas pontuadas num domínio (D-52 item 2)."""
+
+    answered: int
+    correct: int
+
+    @property
+    def accuracy(self) -> float:
+        """Proporção de acertos entre 0.0 e 1.0 (0.0 quando `answered == 0`)."""
+        if self.answered <= 0:
+            return 0.0
+        return self.correct / self.answered
+
+
+def summarize_scored_attempts(
+    attempts: Sequence[Attempt],
+    questions: Sequence[Question],
+) -> dict[DomainId, DomainAccuracy]:
+    """Resume acertos por domínio usando apenas tentativas pontuadas (D-52 item 2).
+
+    Complexidade: O(Q + A) em tempo e O(Q + D) em espaço.
+    """
+    domain_by_qid: dict[str, DomainId] = {q.id: q.domain for q in questions}
+    totals: dict[DomainId, list[int]] = {}
+    for attempt in attempts:
+        if not attempt.scored:
+            continue
+        dom = domain_by_qid.get(attempt.question_id)
+        if dom is None:
+            continue
+        counts = totals.setdefault(dom, [0, 0])
+        counts[0] += 1
+        if attempt.correct:
+            counts[1] += 1
+    return {dom: DomainAccuracy(answered=vals[0], correct=vals[1]) for dom, vals in totals.items()}
+
+
+def _filter_eligible(
+    questions: Sequence[Question],
+    *,
+    domain: DomainId | None,
+    topic: TopicId | None,
+    last_question_id: str | None,
+    in_progress_mock_question_ids: Collection[str],
+) -> list[Question]:
+    excluded_mock = frozenset(in_progress_mock_question_ids)
+    seen_ids: set[str] = set()
+    eligible: list[Question] = []
+    for q in questions:
+        if not q.is_active:
+            continue
+        if q.id == last_question_id or q.id in excluded_mock or q.id in seen_ids:
+            continue
+        if domain is not None and q.domain != domain:
+            continue
+        if topic is not None and q.topic != topic:
+            continue
+        seen_ids.add(q.id)
+        eligible.append(q)
+    return eligible
+
+
+def _pick_weighted_by_exam_spec(
+    remaining: list[Question],
+    needed: int,
+    rng: Random,
+) -> list[Question]:
+    buckets: dict[DomainId, list[Question]] = {}
+    for q in remaining:
+        buckets.setdefault(q.domain, []).append(q)
+    for bucket in buckets.values():
+        rng.shuffle(bucket)
+
+    picked: list[Question] = []
+    while len(picked) < needed and buckets:
+        available_domains = sorted(buckets.keys())
+        weights = [DOMAINS_BY_ID[dom].weight for dom in available_domains]
+        chosen_domain = rng.choices(available_domains, weights=weights, k=1)[0]
+        picked.append(buckets[chosen_domain].pop())
+        if not buckets[chosen_domain]:
+            del buckets[chosen_domain]
+    return picked
+
+
+def _pick_by_weakest_domain(
+    remaining: list[Question],
+    attempts_summary: Mapping[DomainId, DomainAccuracy],
+    needed: int,
+    rng: Random,
+) -> list[Question]:
+    buckets: dict[DomainId, list[Question]] = {}
+    for q in remaining:
+        buckets.setdefault(q.domain, []).append(q)
+    for bucket in buckets.values():
+        rng.shuffle(bucket)
+
+    seen_domains = sorted(
+        (dom for dom in buckets if dom in attempts_summary and attempts_summary[dom].answered > 0),
+        key=lambda dom: (attempts_summary[dom].accuracy, dom),
+    )
+    unseen_domains = [dom for dom in sorted(buckets) if dom not in seen_domains]
+    rng.shuffle(unseen_domains)
+
+    picked: list[Question] = []
+    for dom in [*seen_domains, *unseen_domains]:
+        for q in buckets[dom]:
+            picked.append(q)
+            if len(picked) == needed:
+                return picked
+    return picked
+
+
+def pick_next_questions(
+    questions: Sequence[Question],
+    attempts_summary: Mapping[DomainId, DomainAccuracy],
+    review_states: Sequence[ReviewState],
+    n: int,
+    now: datetime,
+    seed: int,
+    domain: DomainId | None = None,
+    topic: TopicId | None = None,
+    last_question_id: str | None = None,
+    in_progress_mock_question_ids: Collection[str] = (),
+) -> list[Question]:
+    """Seleciona até `n` questões priorizando revisões vencidas, domínios fracos e restante.
+
+    Complexidade: O(Q log Q + R) em tempo e O(Q + R) em espaço (Q = questões, R = revisões).
+    """
+    if n <= 0:
+        return []
+
+    eligible = _filter_eligible(
+        questions,
+        domain=domain,
+        topic=topic,
+        last_question_id=last_question_id,
+        in_progress_mock_question_ids=in_progress_mock_question_ids,
+    )
+    if not eligible:
+        return []
+
+    rng = Random(seed)  # nosec B311  # PRNG determinístico para seleção pedagógica, não criptográfico
+    review_by_qid: dict[str, ReviewState] = {rs.question_id: rs for rs in review_states}
+
+    due_pairs: list[tuple[ReviewState, Question]] = []
+    non_due: list[Question] = []
+    for q in eligible:
+        rs = review_by_qid.get(q.id)
+        if rs is not None and rs.due_at <= now:
+            due_pairs.append((rs, q))
+        else:
+            non_due.append(q)
+
+    due_pairs.sort(key=lambda pair: (pair[0].due_at, pair[0].box, pair[1].id))
+    selected: list[Question] = [q for _, q in due_pairs[:n]]
+
+    needed = n - len(selected)
+    if needed == 0 or not non_due:
+        return selected
+
+    has_history = any(acc.answered > 0 for acc in attempts_summary.values())
+    if has_history:
+        selected.extend(_pick_by_weakest_domain(non_due, attempts_summary, needed, rng))
+    else:
+        selected.extend(_pick_weighted_by_exam_spec(non_due, needed, rng))
+    return selected

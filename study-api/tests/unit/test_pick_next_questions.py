@@ -86,6 +86,17 @@ def test_sem_revisoes_prioriza_dominio_com_menor_acerto_e_depois_restante() -> N
     )
     assert [q.id for q in picked] == ["q_weak", "q_strong", "q_unseen"]
 
+    # Também cobre n maior que o disponível quando o aluno tem histórico
+    picked_all = pick_next_questions(
+        questions=questions,
+        attempts_summary=summary,
+        review_states=[],
+        n=10,
+        now=NOW,
+        seed=7,
+    )
+    assert [q.id for q in picked_all] == ["q_weak", "q_strong", "q_unseen"]
+
 
 def test_usuario_novo_distribui_pelos_pesos_do_exam_spec() -> None:
     questions = [
