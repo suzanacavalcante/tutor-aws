@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13; INV-16, INV-20, INV-22, INV-53, INV-63, INV-64, INV-66, INV-68). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14; RNF-01, RF-13, RF-31, INV-01, INV-02, INV-10, INV-32, INV-51, INV-55, INV-69). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`) e #13 (modelo de domínio, ORM e persistência). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`), #13 (modelo de domínio, ORM e persistência) e #14 (schemas Pydantic públicos e tratamento de erros). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -86,11 +86,22 @@ erDiagram
 
 ## 4. Contratos
 
-| Contrato | Entrada | Saída | Erros |
-|---|---|---|---|
-| `GET /health` | Header opcional `X-Request-ID` | `200 OK`: `{"status": "ok", "database": "ok"}` (`HealthResponse`) | `503 Service Unavailable`: `{"status": "error", "database": "error"}` quando a checagem do banco falha |
+Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em `tests/architecture/test_dependencies.py`). Os contratos completos vivem em `app/api/schemas.py` (`F1-04`, #14):
 
-*Os demais endpoints entram nas issues #19 a #22.*
+| Contrato / Schema | Papel | Garantia anti-vazamento (`INV-10`, `INV-69`) |
+|---|---|---|
+| `GET /health` → `HealthResponse` | Saúde do serviço e do banco (`200` / `503`) | n/a |
+| `UserCreate`, `UserUpdate`, `UserOut` | Cadastro e alteração de nome (≤50 chars, trim), nível (`iniciante`/`intermediario`) e `exam_date` (hoje ou futura em `America/Sao_Paulo`, `D-02`, `D-47`) | n/a |
+| `TopicsOut` (`DomainTopicsOut`, `TopicOut`) | Catálogo fechado de domínios e 19 tópicos (`exam_spec`, `D-12`) | n/a |
+| `NextQuestionsRequest` → `list[QuestionPublic]` | Entrega de questões por filtro de domínio/tópico (`exam_spec`) | `extra="forbid"`, sem `correct_keys`, `explanation`, `why_wrong` nem `scored` |
+| `AnswerRequest` → `AnswerResult` | Submissão de resposta avulsa | Campos proibidos liberados **somente aqui** (`INV-11`) |
+| `ReviewQueueOut` (`ReviewQueueItem`) | Fila de revisão vencida | Carrega `QuestionPublic`; sem campos proibidos |
+| `MockExamCreate` → `MockExamPublic` | Criação de simulado completo (`kind="full"`) ou de domínio (`kind="domain"`) | `extra="forbid"`, sem campos proibidos nem marcador de questão não pontuada (`INV-69`) |
+| `MockExamSubmit` → `MockExamResult` | Submissão e releitura de simulado | `estimate_warning` obrigatório (`INV-32`); `DomainResultOut` sem nota por domínio (`INV-55`); `MockExamQuestionFeedback.scored` revela as 15 não pontuadas no completo (`INV-69`) |
+| `ProgressOut` | Progresso agregado, `due_reviews_preview` (≤5, sem texto da questão), `active_mock_exam`, `mock_history` (≤10) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
+| `ErrorResponse` e `MockExamRefusedError` | Erros padronizados `404`/`409`/`422`; corpo do `409` do completo recusado com `reason` (`bank_too_small` ou `domain_short`, `RF-31`, `INV-71`) e `shortages` | Sem stack trace nem detalhes internos |
+
+*As rotas de negócio entram nas issues #19 a #22.*
 
 ## 5. Fluxos principais
 
@@ -165,7 +176,11 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 ## 7. Tratamento de erros
 
-*A preencher nas issues de endpoints.*
+`app/api/errors.py` registra exception handlers no `FastAPI` que traduzem erros de domínio para respostas JSON padronizadas (`ErrorResponse`), sem expor detalhes internos (`RF-13`):
+
+- `NotFoundError` → `404 Not Found`
+- `ConflictError` → `409 Conflict`
+- `ValidationError` (domínio) / `RequestValidationError` (Pydantic) → `422 Unprocessable Content`
 
 ## 8. Decisões relacionadas
 

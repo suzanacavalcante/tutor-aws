@@ -63,7 +63,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 
 | Requisito | Prioridade | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste (cenário) | Status |
 |---|---|---|---|---|---|---|---|
-| RNF-01 | Must | F1-04 (#14), F1-14 (#24), F2-03 (#28), F4-01 (#36) | ADR-0001, ADR-0005, ADR-0008, RFC-0001 | -- | study-api, mcp-server, eval | a definir (QA-05) | planejado |
+| RNF-01 | Must | F1-04 (#14), F1-14 (#24), F2-03 (#28), F4-01 (#36) | ADR-0001, ADR-0005, ADR-0008, RFC-0001 | -- | study-api, mcp-server, eval | parcial: `study-api/tests/unit/test_schemas.py` (#14); demais a definir (QA-05) | planejado |
 | RNF-02 | Must | F3-05 (#33), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, ADR-0015, RFC-0001 | -- | agent-api, eval | a definir (QA-12) | planejado |
 | RNF-03 | Must | F6-03 (#45), F6-04 (#46), F3-03 (#31) | ADR-0007, ADR-0011 | D-25 | agent-api, Compose e configuração, segurança (análise estática e auditoria) | a definir (QA-14) | planejado |
 | RNF-04 | Must | F1-04 (#14), F3-06 (#34), F5-02 (#40), F5-04 (#42), F6-04 (#46) | RFC-0001 | -- | study-api, agent-api, frontend, segurança (análise estática e auditoria) | a definir (QA-01, QA-08, QA-17) | planejado |

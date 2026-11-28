@@ -58,7 +58,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 - [x] **1.1 Verificação do exame** (#11, conferido em 2026-11-27: CLF-C02 segue vigente, guia v1.3). Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
 - [x] **1.2 Esqueleto** (#12). `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
-- [x] **1.3 Modelos e schemas (modelos de domínio e persistência, #13).** `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` (`mock_exam_items` com `scored`), `ServedQuestion` com SQLAlchemy 2, repositórios e `UnitOfWork` (schemas Pydantic na #14).
+- [x] **1.3 Modelos e schemas** (#13 e #14). `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` (`mock_exam_items` com `scored`), `ServedQuestion` com SQLAlchemy 2, repositórios e `UnitOfWork` (#13); schemas Pydantic públicos anti-vazamento com `Literal` e tratamento padronizado de erros (#14).
 - [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
   - `pick_next_questions`
   - `update_leitner` e `next_due`

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from app.api.errors import register_exception_handlers
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.routers.health import router as health_router
 from app.config import Settings, get_settings
@@ -57,6 +58,7 @@ def create_app(
     fastapi_app.state.health_checker = health_checker
 
     fastapi_app.add_middleware(CorrelationIdMiddleware)
+    register_exception_handlers(fastapi_app)
     fastapi_app.include_router(health_router)
 
     return fastapi_app
