@@ -1,9 +1,22 @@
-"""Portas (Protocols) da camada de aplicação (ADR-0008).
+"""Portas (Protocols) da camada de aplicação (ADR-0008, issue #13).
 
-As portas de repositórios, UnitOfWork e Clock entram nas issues seguintes (#13+).
+Depende apenas de `domain` e da biblioteca padrão.
 """
 
+from datetime import datetime
+from types import TracebackType
 from typing import Protocol
+
+from app.domain.entities import (
+    Attempt,
+    MockExam,
+    MockExamFinishMode,
+    Question,
+    ReviewState,
+    ServedQuestion,
+    User,
+)
+from app.domain.exam_spec import DomainId, TopicId
 
 
 class DatabaseHealthChecker(Protocol):
@@ -12,3 +25,108 @@ class DatabaseHealthChecker(Protocol):
     def is_healthy(self) -> bool:
         """Retorna True se o banco respondeu à checagem; False caso contrário."""
         ...
+
+
+class Clock(Protocol):
+    """Fonte de tempo injetável (RNF-15)."""
+
+    def now(self) -> datetime:
+        """Retorna o instante atual em UTC."""
+        ...
+
+
+class UserRepository(Protocol):
+    """Persistência de AG-01 Aluno."""
+
+    def create(self, user: User) -> User: ...
+    def get_by_id(self, user_id: str) -> User | None: ...
+    def update(self, user: User) -> User: ...
+
+
+class QuestionRepository(Protocol):
+    """Persistência de AG-02 Questão (somente carregador do seed e consulta)."""
+
+    def upsert(self, question: Question) -> Question: ...
+    def get_by_id(self, question_id: str) -> Question | None: ...
+    def list_active(
+        self,
+        *,
+        domain: DomainId | None = None,
+        topic: TopicId | None = None,
+    ) -> list[Question]: ...
+    def deactivate(self, question_id: str) -> None: ...
+
+
+class AttemptRepository(Protocol):
+    """Persistência append-only de AG-03 Tentativa (INV-16: sem update nem delete)."""
+
+    def add(self, attempt: Attempt) -> Attempt: ...
+    def add_many(self, attempts: list[Attempt]) -> list[Attempt]: ...
+    def list_by_user(self, user_id: str) -> list[Attempt]: ...
+    def list_by_mock_exam(self, mock_exam_id: str) -> list[Attempt]: ...
+
+
+class ReviewStateRepository(Protocol):
+    """Persistência de AG-04 Estado de revisão (único por aluno e questão)."""
+
+    def get(self, user_id: str, question_id: str) -> ReviewState | None: ...
+    def upsert(self, state: ReviewState) -> ReviewState: ...
+    def list_due(self, user_id: str, now: datetime) -> list[ReviewState]: ...
+    def list_by_user(self, user_id: str) -> list[ReviewState]: ...
+
+
+class MockExamRepository(Protocol):
+    """Persistência de AG-05 Simulado.
+
+    Não expõe alteração dos itens nem do marcador `scored` após a criação (INV-68).
+    """
+
+    def create(self, mock_exam: MockExam) -> MockExam: ...
+    def get_by_id(self, mock_exam_id: str) -> MockExam | None: ...
+    def list_by_user(self, user_id: str) -> list[MockExam]: ...
+    def list_in_progress_by_user(self, user_id: str) -> list[MockExam]: ...
+    def finish(
+        self,
+        mock_exam_id: str,
+        *,
+        finish_mode: MockExamFinishMode,
+        finished_at: datetime,
+        score_pct: float,
+        estimated_scaled_score: int | None,
+        repeated_scored_count: int | None,
+    ) -> MockExam: ...
+    def mark_abandoned(self, mock_exam_id: str, *, finished_at: datetime) -> MockExam: ...
+
+
+class ServedQuestionRepository(Protocol):
+    """Persistência do registro de questão servida no estudo avulso (D-26, INV-63)."""
+
+    def serve(self, user_id: str, question_id: str, served_at: datetime) -> ServedQuestion: ...
+    def get(self, user_id: str, question_id: str) -> ServedQuestion | None: ...
+    def mark_answered(
+        self,
+        user_id: str,
+        question_id: str,
+        answered_at: datetime,
+    ) -> ServedQuestion: ...
+
+
+class UnitOfWork(Protocol):
+    """Fronteira transacional atômica entre agregados (RNF-06, NM-01, NM-02)."""
+
+    users: UserRepository
+    questions: QuestionRepository
+    attempts: AttemptRepository
+    review_states: ReviewStateRepository
+    mock_exams: MockExamRepository
+    served_questions: ServedQuestionRepository
+
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+    def __enter__(self) -> "UnitOfWork": ...
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None: ...

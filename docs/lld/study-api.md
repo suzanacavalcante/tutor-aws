@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, configuração por ambiente, DB, `/health` e logs estruturados (issue #12; RNF-15, RNF-19, RNF-22, D-21, D-23, PS-10). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13; INV-16, INV-20, INV-22, INV-53, INV-63, INV-64, INV-66, INV-68). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre o que as issues #11 (`exam_spec`) e #12 (esqueleto, configuração, banco e `/health`) entregaram. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`) e #13 (modelo de domínio, ORM e persistência). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -60,7 +60,29 @@ flowchart TB
 
 ## 3. Modelo de dados
 
-*A preencher na #13.*
+Entidades puras (`dataclasses`, só stdlib) em `app/domain/entities.py`, erros de domínio em `app/domain/errors.py`, portas de repositório e `UnitOfWork` em `app/application/ports.py`, modelos ORM em `app/infrastructure/models.py`, adaptadores em `app/infrastructure/repositories.py` e transação atômica em `app/infrastructure/unit_of_work.py`.
+
+```mermaid
+erDiagram
+    USERS ||--o{ ATTEMPTS : realiza
+    USERS ||--o{ REVIEW_STATES : possui
+    USERS ||--o{ MOCK_EXAMS : inicia
+    USERS ||--o{ SERVED_QUESTIONS : recebe
+    QUESTIONS ||--o{ ATTEMPTS : responde
+    QUESTIONS ||--o{ REVIEW_STATES : agenda
+    QUESTIONS ||--o{ MOCK_EXAM_ITEMS : compoe
+    QUESTIONS ||--o{ SERVED_QUESTIONS : entrega
+    MOCK_EXAMS ||--|{ MOCK_EXAM_ITEMS : contem
+    MOCK_EXAMS ||--o{ ATTEMPTS : agrupa
+```
+
+### 3.1 Decisões de modelagem da F1-03 (#13)
+
+1. **Marcador de questão não pontuada (`RN-10`, `INV-68`):** adotada a opção recomendada pelo Tech Lead — tabela **`mock_exam_items`** (`mock_exam_id`, `position`, `question_id`, `scored`) no lugar de `question_ids` + `unscored_question_ids` em JSON. Garante FKs reais, unicidade `(mock_exam_id, position)` e `(mock_exam_id, question_id)` no banco (`INV-26`) e imutabilidade pelo repositório (`SQLAlchemyMockExamRepository` grava os itens apenas em `create` e não expõe alteração).
+2. **Separação das tentativas não pontuadas no progresso (`#22`, `RN-10`, `D-52`):** coluna booleana **`attempts.scored`** (gravada na submissão a partir de `mock_exam_items.scored`; sempre `True` no estudo avulso e no simulado de domínio). Evita `JOIN` extra com `mock_exam_items` nas agregações SQL de `GET /users/{id}/progress` (`RNF-13`), mantendo `Attempt` imutável e auto-contido.
+3. **Registro de questão servida (`D-26`, `INV-63`, `INV-66`):** entidade **`ServedQuestion`** e tabela **`served_questions`** (`user_id`, `question_id`, `served_at`, `answered_at`), com chave única `(user_id, question_id)`. `next_questions` cria ou renova (`answered_at = NULL`); `submit_answer` exige registro aberto e marca `answered_at`, calculando `response_time_seconds = answered_at - served_at` somente no estudo avulso.
+4. **Questão inativa (`D-37`, `INV-64`):** coluna `questions.is_active` (default `True`); `list_active` filtra `is_active = True`, preservando todas as `attempts` históricas que apontam para ela.
+5. **Constraints e portabilidade SQLite/Postgres:** `PRAGMA foreign_keys=ON` ativado no evento `connect` para SQLite; `UTCDateTime` (`TypeDecorator`) garante datetimes timezone-aware em UTC nos dois bancos; `CHECK` de `box BETWEEN 1 AND 5` (`INV-20`), `UNIQUE(user_id, question_id)` em `review_states` (`INV-22`) e `served_questions`, e `AttemptRepository` append-only sem `update` nem `delete` (`INV-16`).
 
 ## 4. Contratos
 
