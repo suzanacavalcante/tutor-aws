@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12.16-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -13,11 +13,11 @@ COPY pyproject.toml ./
 COPY app ./app
 COPY seed ./seed
 
-RUN pip install --no-cache-dir . \
-    && chown -R appuser:appuser /app
+# Código fica com dono root: o appuser só lê e executa.
+RUN pip install --no-cache-dir .
 
 USER appuser
 
 EXPOSE 8001
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
