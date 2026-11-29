@@ -338,3 +338,122 @@ def test_d_52_questao_nao_pontuada_nao_altera_prioridade_por_dominio() -> None:
         seed=1,
     )
     assert [q.id for q in picked] == ["q_cc", "q_sc"]
+
+
+def test_determinismo_independente_da_ordem_de_entrada() -> None:
+    questions = [
+        _q(f"q{i:02d}", domain="cloud_concepts" if i % 2 == 0 else "security_compliance")
+        for i in range(12)
+    ]
+    permuted = list(reversed(questions))
+    summary = {"cloud_concepts": DomainAccuracy(answered=5, correct=2)}
+
+    # Com histórico
+    res_a = pick_next_questions(
+        questions=questions,
+        attempts_summary=summary,
+        review_states=[],
+        n=6,
+        now=NOW,
+        seed=99,
+    )
+    res_b = pick_next_questions(
+        questions=permuted,
+        attempts_summary=summary,
+        review_states=[],
+        n=6,
+        now=NOW,
+        seed=99,
+    )
+    assert [q.id for q in res_a] == [q.id for q in res_b]
+
+    # Sem histórico (aluno novo, ponderado pelos pesos do exam_spec)
+    new_a = pick_next_questions(
+        questions=questions,
+        attempts_summary={},
+        review_states=[],
+        n=6,
+        now=NOW,
+        seed=99,
+    )
+    new_b = pick_next_questions(
+        questions=permuted,
+        attempts_summary={},
+        review_states=[],
+        n=6,
+        now=NOW,
+        seed=99,
+    )
+    assert [q.id for q in new_a] == [q.id for q in new_b]
+
+
+def test_summarize_scored_attempts_inclui_tentativa_em_questao_inativa() -> None:
+    q_active = _q("q_active", domain="cloud_concepts", is_active=True)
+    q_inactive = _q("q_inactive", domain="cloud_concepts", is_active=False)
+
+    attempts = [
+        Attempt(
+            id="a1",
+            user_id="u1",
+            question_id="q_active",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=2),
+            scored=True,
+        ),
+        Attempt(
+            id="a2",
+            user_id="u1",
+            question_id="q_inactive",
+            selected=("B",),
+            correct=False,
+            answered_at=NOW - timedelta(days=1),
+            scored=True,
+        ),
+    ]
+
+    summary = summarize_scored_attempts(attempts, [q_active, q_inactive])
+    assert summary["cloud_concepts"] == DomainAccuracy(answered=2, correct=1)
+    assert summary["cloud_concepts"].accuracy == 0.5
+
+
+def test_revisao_com_due_at_igual_a_now_e_considerada_vencida() -> None:
+    q_due_exact = _q("q_due_exact", domain="billing_pricing_support", topic="pricing_models")
+    q_weak_other = _q("q_weak_other", domain="cloud_concepts")
+    summary = {
+        "cloud_concepts": DomainAccuracy(answered=10, correct=1),  # 10% (domínio mais fraco)
+        "billing_pricing_support": DomainAccuracy(answered=10, correct=10),  # 100%
+    }
+    reviews = [
+        ReviewState(user_id="u1", question_id="q_due_exact", box=1, due_at=NOW),
+    ]
+
+    picked = pick_next_questions(
+        questions=[q_weak_other, q_due_exact],
+        attempts_summary=summary,
+        review_states=reviews,
+        n=1,
+        now=NOW,
+        seed=1,
+    )
+    assert [q.id for q in picked] == ["q_due_exact"]
+
+
+def test_mais_revisoes_vencidas_que_n_corta_exatamente_em_n() -> None:
+    questions = [_q(f"q{i}") for i in range(1, 5)]
+    reviews = [
+        ReviewState(user_id="u1", question_id="q4", box=1, due_at=NOW - timedelta(hours=1)),
+        ReviewState(user_id="u1", question_id="q2", box=1, due_at=NOW - timedelta(hours=4)),
+        ReviewState(user_id="u1", question_id="q3", box=1, due_at=NOW - timedelta(hours=3)),
+        ReviewState(user_id="u1", question_id="q1", box=1, due_at=NOW - timedelta(hours=2)),
+    ]
+
+    picked = pick_next_questions(
+        questions=questions,
+        attempts_summary={},
+        review_states=reviews,
+        n=2,
+        now=NOW,
+        seed=42,
+    )
+    assert [q.id for q in picked] == ["q2", "q3"]
