@@ -79,6 +79,38 @@ def test_topicos_tem_nomes_em_pt_e_en():
         assert t.name_en.strip(), t.id
 
 
+# Cópia literal do guia oficial (CLF-C02, task statements 1.1 a 4.3): qualquer
+# divergência no exam_spec precisa ser conferida contra o guia antes de mudar aqui.
+TASK_STATEMENTS_DO_GUIA = [
+    ("1.1", "Benefits of the AWS Cloud"),
+    ("1.2", "Design principles of the AWS Cloud"),
+    ("1.3", "Benefits of and strategies for migration to the AWS Cloud"),
+    ("1.4", "Concepts of cloud economics"),
+    ("2.1", "AWS shared responsibility model"),
+    ("2.2", "AWS Cloud security, governance, and compliance concepts"),
+    ("2.3", "AWS access management capabilities"),
+    ("2.4", "Components and resources for security"),
+    ("3.1", "Methods of deploying and operating in the AWS Cloud"),
+    ("3.2", "AWS global infrastructure"),
+    ("3.3", "AWS compute services"),
+    ("3.4", "AWS database services"),
+    ("3.5", "AWS network services"),
+    ("3.6", "AWS storage services"),
+    (
+        "3.7",
+        "AWS artificial intelligence and machine learning (AI/ML) services and analytics services",
+    ),
+    ("3.8", "Services from other in-scope AWS service categories"),
+    ("4.1", "AWS pricing models"),
+    ("4.2", "Resources for billing, budget, and cost management"),
+    ("4.3", "AWS technical resources and AWS Support options"),
+]
+
+
+def test_task_statements_e_nomes_en_conferem_com_o_guia():
+    assert [(t.task_statement, t.name_en) for t in spec.TOPICS] == TASK_STATEMENTS_DO_GUIA
+
+
 def test_literal_de_topico_igual_a_topics():
     assert set(get_args(spec.TopicId)) == set(spec.TOPIC_IDS)
     assert len(get_args(spec.TopicId)) == len(spec.TOPICS)
@@ -156,3 +188,16 @@ def test_valores_do_exame_nao_aparecem_fora_do_exam_spec():
         texto = arquivo.read_text(encoding="utf-8")
         for valor in proibidos:
             assert valor not in texto, f"{valor!r} repetido em {arquivo}"
+
+
+def test_ids_de_dominio_e_topico_nao_aparecem_como_string_fora_do_exam_spec():
+    # Ids só entram no código pelo exam_spec (constantes ou Literal); uma string solta
+    # igual a um id é uma cópia que não acompanharia uma mudança do guia (RNF-21).
+    ids = set(spec.DOMAIN_IDS) | set(spec.TOPIC_IDS)
+    for arquivo in APP_DIR.rglob("*.py"):
+        if arquivo.name == "exam_spec.py":
+            continue
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Constant) and isinstance(no.value, str):
+                assert no.value not in ids, f"{no.value!r} repetido em {arquivo}:{no.lineno}"
