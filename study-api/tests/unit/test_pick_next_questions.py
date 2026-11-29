@@ -120,10 +120,11 @@ def test_dominio_sem_tentativa_conta_como_zero_e_vem_antes_de_acerto_positivo() 
 
 def test_empate_em_zero_por_cento_resolvido_pelo_id_do_dominio() -> None:
     questions = [
-        _q("q_bp", domain="billing_pricing_support", topic="pricing_models"),
-        _q("q_sc", domain="security_compliance", topic="shared_responsibility"),
-        _q("q_ct", domain="cloud_technology_services", topic="compute_services"),
-        _q("q_cc", domain="cloud_concepts"),
+        # Ids das questões em ordem contrária à dos domínios, para o desempate não vir dos ids
+        _q("q_3_bp", domain="billing_pricing_support", topic="pricing_models"),
+        _q("q_1_sc", domain="security_compliance", topic="shared_responsibility"),
+        _q("q_2_ct", domain="cloud_technology_services", topic="compute_services"),
+        _q("q_0_cc", domain="cloud_concepts"),
     ]
     summary = {
         "security_compliance": DomainAccuracy(answered=5, correct=0),  # 0% com tentativas
@@ -142,7 +143,36 @@ def test_empate_em_zero_por_cento_resolvido_pelo_id_do_dominio() -> None:
             now=NOW,
             seed=seed,
         )
-        assert [q.id for q in picked] == ["q_bp", "q_ct", "q_sc", "q_cc"]
+        assert [q.id for q in picked] == ["q_3_bp", "q_2_ct", "q_1_sc", "q_0_cc"]
+
+
+def test_resumo_so_com_answered_zero_equivale_a_usuario_sem_historico() -> None:
+    questions = [
+        _q("q_cc", domain="cloud_concepts", topic="cloud_benefits"),
+        _q("q_sc", domain="security_compliance", topic="shared_responsibility"),
+        _q("q_ct", domain="cloud_technology_services", topic="compute_services"),
+        _q("q_bp", domain="billing_pricing_support", topic="pricing_models"),
+    ]
+    zero_summary = {"cloud_concepts": DomainAccuracy(answered=0, correct=0)}
+
+    for seed in range(20):
+        with_zero = pick_next_questions(
+            questions=questions,
+            attempts_summary=zero_summary,
+            review_states=[],
+            n=4,
+            now=NOW,
+            seed=seed,
+        )
+        empty = pick_next_questions(
+            questions=questions,
+            attempts_summary={},
+            review_states=[],
+            n=4,
+            now=NOW,
+            seed=seed,
+        )
+        assert [q.id for q in with_zero] == [q.id for q in empty]
 
 
 def test_usuario_novo_distribui_pelos_pesos_do_exam_spec() -> None:
