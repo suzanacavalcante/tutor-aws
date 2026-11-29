@@ -142,6 +142,14 @@ def test_inv_26_inv_67_inv_68_selecao_simulado_completo_deterministica() -> None
             answered_at=NOW - timedelta(days=1),
         ),
         Attempt(
+            id="a1_older",
+            user_id="u1",
+            question_id="cloud_concepts_0",
+            selected=("B",),
+            correct=False,
+            answered_at=NOW - timedelta(days=5),
+        ),
+        Attempt(
             id="a2",
             user_id="u1",
             question_id="cloud_concepts_1",
@@ -289,9 +297,7 @@ def test_inv_70_nao_pontuadas_nunca_alteram_nota_nem_resultado_por_dominio() -> 
         "q3": "cloud_concepts",
     }
 
-    score_a, doms_a = evaluate_full_mock_exam(
-        items, {"q1": True, "q2": False, "q3": True}, dom_map
-    )
+    score_a, doms_a = evaluate_full_mock_exam(items, {"q1": True, "q2": False, "q3": True}, dom_map)
     score_b, doms_b = evaluate_full_mock_exam(
         items, {"q1": True, "q2": False, "q3": False}, dom_map
     )

@@ -9,16 +9,34 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from random import Random
 from types import MappingProxyType
+from typing import Literal
 
 from app.domain.entities import (
     MAX_LEITNER_BOX,
     MIN_LEITNER_BOX,
     Attempt,
+    MockExamItem,
+    MockExamKind,
     Question,
     ReviewState,
 )
-from app.domain.errors import ValidationError
-from app.domain.exam_spec import DOMAINS_BY_ID, DomainId, TopicId
+from app.domain.errors import ConflictError, ValidationError
+from app.domain.exam_spec import (
+    DOMAIN_IDS,
+    DOMAINS,
+    DOMAINS_BY_ID,
+    PASSING_SCALED_SCORE,
+    SCALE_MAX,
+    SCALE_MIN,
+    SCORED_QUESTIONS,
+    TOPICS_BY_ID,
+    UNSCORED_QUESTIONS,
+    DomainId,
+    TopicId,
+)
+
+DomainBand = Literal["forte", "atencao", "fraco"]
+ReadinessLevel = Literal["inicial", "em_progresso", "quase_pronto"]
 
 #: Caixa de partida para a primeira resposta de um aluno a uma questão (D-04, INV-23).
 CAIXA_INICIAL: int = MIN_LEITNER_BOX
@@ -33,6 +51,33 @@ LEITNER_INTERVAL_DAYS: Mapping[int, int] = MappingProxyType(
         5: 16,
     }
 )
+
+#: Quantidade padrão de questões do simulado de domínio (D-51).
+DOMAIN_MOCK_EXAM_SIZE = 10
+
+#: Cortes ajustáveis da faixa por domínio (D-09, PD-19, INV-55).
+DOMAIN_STRONG_MIN_PCT = 85.0
+DOMAIN_ATTENTION_MIN_PCT = 70.0
+DOMAIN_LOW_SAMPLE_MIN = 10
+
+#: Constantes ajustáveis de ponto fraco (D-06, PD-18, INV-52).
+WEAK_TOPIC_MIN_ANSWERS = 3
+WEAK_DOMAIN_MIN_ANSWERS = 10
+WEAK_ACCURACY_THRESHOLD_PCT = 70.0
+MAX_WEAK_POINTS = 3
+INSUFFICIENT_DATA_MESSAGE = "ainda sem dados suficientes"
+
+#: Limiar ajustável de questões repetidas no simulado completo (RF-32, D-59, INV-73).
+REPEATED_SCORED_THRESHOLD = 10
+REPEATED_WARNING_MESSAGE = "estimativa menos confiável: questões repetidas"
+
+#: Limiares ajustáveis de prontidão (RF-12, Q-09, INV-40).
+READINESS_EM_PROGRESSO_MIN_TOTAL = 10
+READINESS_EM_PROGRESSO_ACCURACY = 50.0
+READINESS_QUASE_PRONTO_MIN_PER_DOMAIN = 10
+READINESS_QUASE_PRONTO_ACCURACY = 75.0
+READINESS_FINAL_SPRINT_DAYS = 7
+READINESS_FINAL_SPRINT_ACCURACY = 80.0
 
 
 @dataclass(frozen=True)
@@ -248,3 +293,325 @@ def next_due(
             f"Caixa de Leitner inválida: {box!r}. Valores válidos: {sorted(intervals)}."
         )
     return now + timedelta(days=intervals[box])
+
+
+# --- Composição e seleção de simulado (RN-05, RN-10, D-11, D-51, D-57, INV-24/26/59/67/68)
+
+
+def mock_exam_composition(total: int, weights: Mapping[str, int]) -> dict[str, int]:
+    """Distribui `total` pelos pesos usando o método do maior resto (INV-24, RN-05).
+
+    Política para pesos que não somam 100: rejeita com `ValidationError` (INV-51).
+    Desempate determinístico por `(-remainder, -weight, domain_id)`.
+    """
+    if total < 0:
+        raise ValidationError("Total de questões do simulado não pode ser negativo.")
+    if not weights:
+        raise ValidationError("Mapa de pesos não pode ser vazio.")
+    if any(w <= 0 for w in weights.values()):
+        raise ValidationError("Todos os pesos devem ser positivos.")
+    if sum(weights.values()) != 100:
+        raise ValidationError("Os pesos dos domínios devem somar exatamente 100 (INV-51).")
+
+    quotas: dict[str, int] = {dom: (total * w) // 100 for dom, w in weights.items()}
+    remainders: dict[str, int] = {dom: (total * w) % 100 for dom, w in weights.items()}
+    leftover = total - sum(quotas.values())
+
+    order = sorted(weights.keys(), key=lambda dom: (-remainders[dom], -weights[dom], dom))
+    for dom in order[:leftover]:
+        quotas[dom] += 1
+    return quotas
+
+
+def full_mock_exam_targets() -> tuple[
+    dict[DomainId, int], dict[DomainId, int], dict[DomainId, int]
+]:
+    """Retorna `(pontuadas, nao_pontuadas, total)` por domínio a partir do `exam_spec` (D-57/58)."""
+    weights: dict[str, int] = {d.id: d.weight for d in DOMAINS}
+    scored_raw = mock_exam_composition(SCORED_QUESTIONS, weights)
+    unscored_raw = mock_exam_composition(UNSCORED_QUESTIONS, weights)
+    scored: dict[DomainId, int] = {d.id: scored_raw[d.id] for d in DOMAINS}
+    unscored: dict[DomainId, int] = {d.id: unscored_raw[d.id] for d in DOMAINS}
+    total: dict[DomainId, int] = {d.id: scored[d.id] + unscored[d.id] for d in DOMAINS}
+    return scored, unscored, total
+
+
+def _rank_least_seen(
+    pool: list[Question],
+    last_seen_by_qid: Mapping[str, datetime],
+    rng: Random,
+) -> list[Question]:
+    unseen = [q for q in pool if q.id not in last_seen_by_qid]
+    seen = [q for q in pool if q.id in last_seen_by_qid]
+    rng.shuffle(unseen)
+    seen.sort(key=lambda q: (last_seen_by_qid[q.id], q.id))
+    return [*unseen, *seen]
+
+
+def select_mock_exam_items(
+    questions: Sequence[Question],
+    attempts: Sequence[Attempt],
+    *,
+    kind: MockExamKind,
+    seed: int,
+    domain: DomainId | None = None,
+    excluded_question_ids: Collection[str] = (),
+    deprioritized_question_ids: Collection[str] = (),
+    domain_exam_size: int = DOMAIN_MOCK_EXAM_SIZE,
+) -> tuple[MockExamItem, ...]:
+    """Seleciona e embaralha os itens do simulado preferindo questões menos vistas (D-11, INV-26).
+
+    Exclui inativas (INV-64) e `excluded_question_ids` (INV-59).
+    `deprioritized_question_ids` (questões em simulados de domínio em andamento) entram por
+    último no simulado completo somente quando faltam livres (exceção da INV-59).
+    """
+    rng = Random(seed)  # nosec B311  # PRNG determinístico para sorteio pedagógico
+    excluded = frozenset(excluded_question_ids)
+    deprioritized = frozenset(deprioritized_question_ids)
+
+    last_seen: dict[str, datetime] = {}
+    for attempt in attempts:
+        prev = last_seen.get(attempt.question_id)
+        if prev is None or attempt.answered_at > prev:
+            last_seen[attempt.question_id] = attempt.answered_at
+
+    eligible = [q for q in questions if q.is_active and q.id not in excluded]
+
+    def _ordered_for_domain(dom: DomainId) -> list[Question]:
+        free = [q for q in eligible if q.domain == dom and q.id not in deprioritized]
+        dep = [q for q in eligible if q.domain == dom and q.id in deprioritized]
+        return [*_rank_least_seen(free, last_seen, rng), *_rank_least_seen(dep, last_seen, rng)]
+
+    raw_items: list[tuple[str, bool]] = []
+    if kind == "full":
+        scored_counts, _, total_counts = full_mock_exam_targets()
+        for dom in DOMAIN_IDS:
+            needed = total_counts[dom]
+            ordered = _ordered_for_domain(dom)
+            if len(ordered) < needed:
+                raise ConflictError(
+                    f"Banco insuficiente no domínio {dom}: precisa de {needed}, há {len(ordered)}."
+                )
+            chosen = ordered[:needed]
+            rng.shuffle(chosen)
+            scored_n = scored_counts[dom]
+            for idx, q in enumerate(chosen):
+                raw_items.append((q.id, idx < scored_n))
+    else:
+        if domain is None:
+            raise ValidationError("Simulado de domínio exige o parâmetro `domain`.")
+        ordered = _ordered_for_domain(domain)
+        for q in ordered[:domain_exam_size]:
+            raw_items.append((q.id, True))
+
+    rng.shuffle(raw_items)
+    return tuple(
+        MockExamItem(position=pos, question_id=qid, scored=scored)
+        for pos, (qid, scored) in enumerate(raw_items, start=1)
+    )
+
+
+# --- Correção determinística e nota estimada (RF-06, RF-10, RN-03, RN-04, ADR-0009) ---
+
+
+def grade(question: Question, selected: Sequence[str]) -> bool:
+    """Corrige uma resposta de forma exata, sem nota parcial e sem ordem (INV-13, INV-14)."""
+    cleaned = [k.strip() for k in selected]
+    invalid = [k for k in cleaned if k not in question.options]
+    if invalid:
+        raise ValidationError(f"Alternativa(s) fora das opções da questão: {invalid}.")
+    if not cleaned:
+        return False
+    return frozenset(cleaned) == frozenset(question.correct_keys)
+
+
+@dataclass(frozen=True)
+class ExamScore:
+    """Resultado numérico do simulado completo (estimativa linear, nunca nota oficial AWS)."""
+
+    score_pct: float
+    estimated_scaled_score: int
+    passed: bool
+
+
+def score_exam(correct: int, total: int) -> ExamScore:
+    """Calcula percentual e nota estimada linear 100–1000 sobre as pontuadas (ADR-0009, INV-31)."""
+    if total <= 0:
+        raise ValidationError("Total de questões pontuadas deve ser maior que zero.")
+    if correct < 0 or correct > total:
+        raise ValidationError("Número de acertos deve estar entre 0 e total.")
+
+    ratio = correct / total
+    score_pct = round(ratio * 100.0, 2)
+    estimated = round(SCALE_MIN + ratio * (SCALE_MAX - SCALE_MIN))
+    return ExamScore(
+        score_pct=score_pct,
+        estimated_scaled_score=estimated,
+        passed=estimated >= PASSING_SCALED_SCORE,
+    )
+
+
+@dataclass(frozen=True)
+class DomainBandResult:
+    """Percentual e faixa por domínio, sem nota de 100 a 1000 (D-09, PD-19, INV-55)."""
+
+    accuracy_pct: float
+    band: DomainBand
+    low_sample_warning: bool
+
+
+def evaluate_domain_band(
+    correct: int,
+    total: int,
+    *,
+    low_sample_threshold: int = DOMAIN_LOW_SAMPLE_MIN,
+) -> DomainBandResult:
+    """Classifica o acerto de um domínio em `forte`, `atencao` ou `fraco` (PD-19, INV-55)."""
+    if total == 0:
+        return DomainBandResult(accuracy_pct=0.0, band="fraco", low_sample_warning=True)
+
+    pct = round((correct / total) * 100.0, 2)
+    if pct >= DOMAIN_STRONG_MIN_PCT:
+        band: DomainBand = "forte"
+    elif pct >= DOMAIN_ATTENTION_MIN_PCT:
+        band = "atencao"
+    else:
+        band = "fraco"
+    return DomainBandResult(
+        accuracy_pct=pct,
+        band=band,
+        low_sample_warning=total < low_sample_threshold,
+    )
+
+
+def evaluate_full_mock_exam(
+    items: Sequence[MockExamItem],
+    graded_by_qid: Mapping[str, bool],
+    domain_by_qid: Mapping[str, DomainId],
+) -> tuple[ExamScore, dict[DomainId, DomainBandResult]]:
+    """Calcula nota estimada e faixas por domínio usando **apenas** os itens pontuados (INV-70)."""
+    scored_items = [item for item in items if item.scored]
+    total_correct = sum(1 for item in scored_items if graded_by_qid.get(item.question_id, False))
+    exam_score = score_exam(total_correct, len(scored_items))
+
+    domain_counts: dict[DomainId, list[int]] = {}
+    for item in scored_items:
+        dom = domain_by_qid[item.question_id]
+        counts = domain_counts.setdefault(dom, [0, 0])
+        counts[0] += 1
+        if graded_by_qid.get(item.question_id, False):
+            counts[1] += 1
+
+    by_domain = {
+        dom: evaluate_domain_band(counts[1], counts[0]) for dom, counts in domain_counts.items()
+    }
+    return exam_score, by_domain
+
+
+# --- Ponto fraco, repetidas e prontidão (D-06, RF-32, RF-12, INV-40, INV-52, INV-73) --
+
+
+@dataclass(frozen=True)
+class WeakPoint:
+    """Ponto fraco detectado por domínio ou tópico (D-06, INV-52)."""
+
+    kind: Literal["domain", "topic"]
+    id: str
+    name_pt: str
+    answered: int
+    accuracy_pct: float
+
+
+def detect_weak_points(
+    domain_stats: Mapping[DomainId, DomainAccuracy],
+    topic_stats: Mapping[TopicId, DomainAccuracy],
+    *,
+    min_topic_answers: int = WEAK_TOPIC_MIN_ANSWERS,
+    min_domain_answers: int = WEAK_DOMAIN_MIN_ANSWERS,
+    threshold_pct: float = WEAK_ACCURACY_THRESHOLD_PCT,
+    max_items: int = MAX_WEAK_POINTS,
+) -> tuple[list[WeakPoint], str | None]:
+    """Lista até `max_items` pontos fracos (pior ao melhor) ou mensagem de dados insuficientes."""
+    candidates: list[WeakPoint] = []
+    has_eligible_sample = False
+
+    for dom, stats in domain_stats.items():
+        if stats.answered >= min_domain_answers:
+            has_eligible_sample = True
+            pct = round(stats.accuracy * 100.0, 2)
+            if pct < threshold_pct:
+                candidates.append(
+                    WeakPoint(
+                        kind="domain",
+                        id=dom,
+                        name_pt=DOMAINS_BY_ID[dom].name_pt,
+                        answered=stats.answered,
+                        accuracy_pct=pct,
+                    )
+                )
+
+    for top, stats in topic_stats.items():
+        if stats.answered >= min_topic_answers:
+            has_eligible_sample = True
+            pct = round(stats.accuracy * 100.0, 2)
+            if pct < threshold_pct:
+                candidates.append(
+                    WeakPoint(
+                        kind="topic",
+                        id=top,
+                        name_pt=TOPICS_BY_ID[top].name_pt,
+                        answered=stats.answered,
+                        accuracy_pct=pct,
+                    )
+                )
+
+    if not has_eligible_sample:
+        return [], INSUFFICIENT_DATA_MESSAGE
+
+    candidates.sort(key=lambda wp: (wp.accuracy_pct, wp.kind, wp.id))
+    return candidates[:max_items], None
+
+
+def repeated_questions_warning(
+    repeated_scored_count: int,
+    *,
+    threshold: int = REPEATED_SCORED_THRESHOLD,
+) -> str | None:
+    """Retorna o rótulo de estimativa menos confiável a partir do limiar (RF-32, D-59, INV-73)."""
+    if repeated_scored_count < 0:
+        raise ValidationError("Contagem de questões repetidas não pode ser negativa.")
+    if repeated_scored_count >= threshold:
+        return REPEATED_WARNING_MESSAGE
+    return None
+
+
+def readiness(
+    overall_accuracy_pct: float | None,
+    scored_answered_by_domain: Mapping[DomainId, int],
+    days_to_exam: int | None,
+) -> ReadinessLevel:
+    """Classifica prontidão em `inicial`, `em_progresso` ou `quase_pronto` (RF-12, Q-09, INV-40).
+
+    Limiares (decisão da F1-07):
+    - `inicial`: sem histórico, menos de 10 respostas pontuadas no total ou acerto geral < 50%.
+    - `quase_pronto`: acerto geral >= 75% (ou >= 80% se faltarem 0 a 7 dias para a prova) e pelo
+      menos 10 respostas pontuadas em cada um dos 4 domínios do exame.
+    - `em_progresso`: demais casos com >= 10 respostas pontuadas e acerto geral >= 50%.
+    """
+    total_scored = sum(scored_answered_by_domain.values())
+    if overall_accuracy_pct is None or total_scored < READINESS_EM_PROGRESSO_MIN_TOTAL:
+        return "inicial"
+    if overall_accuracy_pct < READINESS_EM_PROGRESSO_ACCURACY:
+        return "inicial"
+
+    all_domains_covered = all(
+        scored_answered_by_domain.get(dom, 0) >= READINESS_QUASE_PRONTO_MIN_PER_DOMAIN
+        for dom in DOMAIN_IDS
+    )
+    if all_domains_covered and overall_accuracy_pct >= READINESS_QUASE_PRONTO_ACCURACY:
+        in_final_sprint = (
+            days_to_exam is not None and 0 <= days_to_exam <= READINESS_FINAL_SPRINT_DAYS
+        )
+        if not in_final_sprint or overall_accuracy_pct >= READINESS_FINAL_SPRINT_ACCURACY:
+            return "quase_pronto"
+    return "em_progresso"

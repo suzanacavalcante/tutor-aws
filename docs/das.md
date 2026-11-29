@@ -102,8 +102,8 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 |---|---|---|---|---|---|---|
 | RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | `study-api/tests/unit/test_exam_spec.py` | verificado |
 | RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | `study-api/tests/unit/test_leitner.py` | verificado |
-| RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | a definir | planejado |
-| RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | a definir | planejado |
+| RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | `study-api/tests/unit/test_exam_rules.py` | verificado |
+| RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | `study-api/tests/unit/test_exam_rules.py` | verificado |
 | RN-05 | F1-07 (#17), F1-11 (#21) | -- | D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`) | a definir | planejado |
 | RN-06 | F1-10 (#20), F1-11 (#21) | -- | D-08 | study-api | a definir | planejado |
 | RN-07 | F1-05 (#15) | -- | -- | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
