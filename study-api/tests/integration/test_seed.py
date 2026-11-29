@@ -76,6 +76,7 @@ def test_inv_09_carregador_idempotente_nao_duplica_nem_apaga_tentativas(
                 selected=("A",),
                 correct=True,
                 answered_at=datetime(2026, 11, 28, 12, 0, tzinfo=UTC),
+                scored=True,
             )
         )
         session.commit()
@@ -107,6 +108,7 @@ def test_inv_64_carregador_preserva_questao_inativa_e_tentativas_antigas(
                 selected=("A",),
                 correct=True,
                 answered_at=datetime(2026, 11, 28, 12, 0, tzinfo=UTC),
+                scored=True,
             )
         )
         session.commit()

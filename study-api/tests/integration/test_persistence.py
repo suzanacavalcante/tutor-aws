@@ -7,8 +7,8 @@ INV-16, INV-20, INV-22, INV-53, INV-63, INV-64, INV-66 e INV-68.
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.entities import (
@@ -22,7 +22,14 @@ from app.domain.entities import (
 from app.domain.errors import ConflictError
 from app.domain.exam_spec import DURATION_MINUTES, DomainId, TopicId
 from app.infrastructure.db import create_session_factory
-from app.infrastructure.models import AttemptORM, ReviewStateORM
+from app.infrastructure.models import (
+    AttemptORM,
+    MockExamItemORM,
+    MockExamORM,
+    ReviewStateORM,
+    ServedQuestionORM,
+    UserORM,
+)
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
     SQLAlchemyMockExamRepository,
@@ -99,6 +106,7 @@ def test_inv_64_questao_inativa_sai_da_selecao_mas_mantem_tentativas(db_session:
             selected=("A",),
             correct=True,
             answered_at=datetime(2026, 11, 27, 12, 0, tzinfo=UTC),
+            scored=True,
         )
     )
     db_session.commit()
@@ -132,12 +140,24 @@ def test_inv_16_attempt_repo_nao_expoe_update_nem_delete_e_acrescenta(db_session
     t2 = datetime(2026, 11, 27, 12, 5, tzinfo=UTC)
     attempts.add(
         Attempt(
-            id="a1", user_id="u1", question_id="q1", selected=("B",), correct=False, answered_at=t1
+            id="a1",
+            user_id="u1",
+            question_id="q1",
+            selected=("B",),
+            correct=False,
+            answered_at=t1,
+            scored=True,
         )
     )
     attempts.add(
         Attempt(
-            id="a2", user_id="u1", question_id="q1", selected=("A",), correct=True, answered_at=t2
+            id="a2",
+            user_id="u1",
+            question_id="q1",
+            selected=("A",),
+            correct=True,
+            answered_at=t2,
+            scored=True,
         )
     )
     db_session.commit()
@@ -360,3 +380,208 @@ def test_unit_of_work_faz_rollback_em_erro(db_engine: Engine) -> None:
 
     with uow:
         assert uow.users.get_by_id("u-rollback") is None
+
+
+# --- Constraints do banco que a revisão do PR #90 pediu para cobrir -------------------
+
+T0 = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
+
+
+def _seed_user_and_questions(db_session: Session, *qids: str) -> None:
+    SQLAlchemyUserRepository(db_session).create(User(id="u1", name="Ana", level="iniciante"))
+    for qid in qids:
+        SQLAlchemyQuestionRepository(db_session).upsert(_make_question(qid))
+    db_session.commit()
+
+
+def _assert_flush_violates(db_session: Session, row: object) -> None:
+    db_session.add(row)
+    # No Postgres, VARCHAR(n) recusa o excesso com DataError antes do CHECK; no SQLite, o CHECK
+    # levanta IntegrityError. Os dois provam que o banco recusa a linha.
+    with pytest.raises((IntegrityError, DataError)):
+        db_session.flush()
+    db_session.rollback()
+
+
+def test_unique_served_questions_por_aluno_e_questao(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    SQLAlchemyServedQuestionRepository(db_session).serve("u1", "q1", T0)
+    db_session.commit()
+
+    _assert_flush_violates(
+        db_session, ServedQuestionORM(user_id="u1", question_id="q1", served_at=T0)
+    )
+
+
+def test_unique_posicao_dos_itens_do_simulado(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1", "q2")
+    _assert_flush_violates(
+        db_session,
+        MockExamORM(
+            id="m-dup",
+            user_id="u1",
+            kind="domain",
+            domain="cloud_concepts",
+            status="in_progress",
+            started_at=T0,
+            items=[
+                MockExamItemORM(position=1, question_id="q1", scored=True),
+                MockExamItemORM(position=1, question_id="q2", scored=True),
+            ],
+        ),
+    )
+
+
+def _attempt_row(**overrides: object) -> AttemptORM:
+    fields: dict[str, object] = {
+        "id": "a-fk",
+        "user_id": "u1",
+        "question_id": "q1",
+        "selected": ["A"],
+        "correct": True,
+        "answered_at": T0,
+        "scored": True,
+    }
+    fields.update(overrides)
+    return AttemptORM(**fields)
+
+
+def test_fk_attempts_question_id_isolada(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    _assert_flush_violates(db_session, _attempt_row(question_id="questao-inexistente"))
+
+
+def test_fk_attempts_mock_exam_id_isolada(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    _assert_flush_violates(db_session, _attempt_row(mock_exam_id="simulado-inexistente"))
+
+
+def test_fk_review_states_user_id_isolada(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    _assert_flush_violates(
+        db_session,
+        ReviewStateORM(user_id="aluno-inexistente", question_id="q1", box=1, due_at=T0),
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "level"),
+    [("", "iniciante"), ("a" * 51, "iniciante"), ("Ana", "avancado")],
+)
+def test_check_nome_e_nivel_do_aluno(db_session: Session, name: str, level: str) -> None:
+    _assert_flush_violates(db_session, UserORM(id="u-ck", name=name, level=level))
+
+
+def test_check_tentativa_avulsa_e_sempre_pontuada(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    _assert_flush_violates(db_session, _attempt_row(mock_exam_id=None, scored=False))
+
+    # Sem padrão no banco: `scored` precisa ser informado
+    _assert_flush_violates(db_session, _attempt_row(scored=None))
+
+
+# --- Corridas: UPDATE condicional (INV-61, INV-63) ------------------------------------
+
+
+def test_inv_63_mark_answered_duas_vezes_conflita_na_segunda(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1")
+    served = SQLAlchemyServedQuestionRepository(db_session)
+    served.serve("u1", "q1", T0)
+
+    assert served.mark_answered("u1", "q1", T0 + timedelta(seconds=5)).is_open is False
+    with pytest.raises(ConflictError):
+        served.mark_answered("u1", "q1", T0 + timedelta(seconds=6))
+
+
+def test_inv_63_mark_answered_usa_update_condicional(db_session: Session) -> None:
+    """Simula a corrida: outra transação respondeu depois que esta leu o registro aberto."""
+    _seed_user_and_questions(db_session, "q1")
+    served = SQLAlchemyServedQuestionRepository(db_session)
+    served.serve("u1", "q1", T0)
+    db_session.commit()
+    assert served.get("u1", "q1") is not None  # esta transação viu o registro aberto
+
+    db_session.execute(
+        text("UPDATE served_questions SET answered_at = served_at WHERE user_id = 'u1'")
+    )
+    with pytest.raises(ConflictError):
+        served.mark_answered("u1", "q1", T0 + timedelta(seconds=9))
+
+
+def _create_domain_exam(db_session: Session) -> SQLAlchemyMockExamRepository:
+    _seed_user_and_questions(db_session, "q1")
+    repo = SQLAlchemyMockExamRepository(db_session)
+    repo.create(
+        MockExam(
+            id="m1",
+            user_id="u1",
+            kind="domain",
+            domain="cloud_concepts",
+            items=(MockExamItem(position=1, question_id="q1", scored=True),),
+            started_at=T0,
+        )
+    )
+    db_session.commit()
+    return repo
+
+
+def _finish(repo: SQLAlchemyMockExamRepository) -> MockExam:
+    return repo.finish(
+        "m1",
+        finish_mode="manual",
+        finished_at=T0 + timedelta(minutes=10),
+        score_pct=100.0,
+        estimated_scaled_score=None,
+        repeated_scored_count=None,
+    )
+
+
+def test_inv_61_finish_e_abandono_conflitam_na_segunda_vez(db_session: Session) -> None:
+    repo = _create_domain_exam(db_session)
+    assert _finish(repo).status == "finished"
+    with pytest.raises(ConflictError):
+        _finish(repo)
+    with pytest.raises(ConflictError):
+        repo.mark_abandoned("m1", finished_at=T0 + timedelta(minutes=11))
+    db_session.commit()
+    reloaded = repo.get_by_id("m1")
+    assert reloaded is not None
+    assert reloaded.status == "finished"
+    assert reloaded.score_pct == 100.0
+
+
+def test_inv_61_mark_abandoned_duas_vezes_conflita_na_segunda(db_session: Session) -> None:
+    repo = _create_domain_exam(db_session)
+    abandoned = repo.mark_abandoned("m1", finished_at=T0 + timedelta(days=8))
+    assert (abandoned.status, abandoned.finish_mode) == ("abandoned", "abandoned")
+    with pytest.raises(ConflictError):
+        repo.mark_abandoned("m1", finished_at=T0 + timedelta(days=9))
+    with pytest.raises(ConflictError):
+        _finish(repo)
+
+
+@pytest.mark.parametrize("operation", ["finish", "mark_abandoned"])
+def test_inv_61_transicao_usa_update_condicional(db_session: Session, operation: str) -> None:
+    """Simula a corrida: outra transação encerrou o simulado depois desta leitura."""
+    repo = _create_domain_exam(db_session)
+    # Referência forte: o identity map é fraco, e a linha precisa continuar "em andamento"
+    # na sessão para que a releitura do repositório veja o estado antigo.
+    stale_row = db_session.get(MockExamORM, "m1")
+    assert stale_row is not None
+    assert stale_row.status == "in_progress"
+
+    db_session.execute(
+        text(
+            "UPDATE mock_exams SET status = 'abandoned', finish_mode = 'abandoned',"
+            " finished_at = started_at WHERE id = 'm1'"
+        )
+    )
+    with pytest.raises(ConflictError):
+        if operation == "finish":
+            _finish(repo)
+        else:
+            repo.mark_abandoned("m1", finished_at=T0 + timedelta(days=8))
+    assert stale_row.status == "in_progress"  # o agregado decidiu sobre o estado antigo
+
+    status = db_session.execute(text("SELECT status, score_pct FROM mock_exams")).one()
+    assert tuple(status) == ("abandoned", None)
