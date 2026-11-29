@@ -11,6 +11,7 @@ RUN groupadd --gid 10001 appuser \
 
 COPY pyproject.toml ./
 COPY app ./app
+COPY seed ./seed
 
 RUN pip install --no-cache-dir . \
     && chown -R appuser:appuser /app
