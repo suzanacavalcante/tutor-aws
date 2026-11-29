@@ -10,7 +10,7 @@ from typing import Protocol
 from app.domain.entities import (
     Attempt,
     MockExam,
-    MockExamFinishMode,
+    MockExamSubmitMode,
     Question,
     ReviewState,
     ServedQuestion,
@@ -89,7 +89,7 @@ class MockExamRepository(Protocol):
         self,
         mock_exam_id: str,
         *,
-        finish_mode: MockExamFinishMode,
+        finish_mode: MockExamSubmitMode,
         finished_at: datetime,
         score_pct: float,
         estimated_scaled_score: int | None,

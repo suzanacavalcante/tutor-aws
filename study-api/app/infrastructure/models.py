@@ -167,6 +167,8 @@ class AttemptORM(Base):
         Index("ix_attempts_user_answered", "user_id", "answered_at"),
         Index("ix_attempts_mock_exam", "mock_exam_id"),
         Index("ix_attempts_user_question", "user_id", "question_id"),
+        # Tentativa avulsa é sempre pontuada; só a de simulado pode não ser (RN-10).
+        CheckConstraint("mock_exam_id IS NOT NULL OR scored", name="ck_attempts_scored"),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -188,7 +190,7 @@ class AttemptORM(Base):
         ForeignKey("mock_exams.id", ondelete="RESTRICT"),
         nullable=True,
     )
-    scored: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    scored: Mapped[bool] = mapped_column(Boolean, nullable=False)
     response_time_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
