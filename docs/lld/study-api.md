@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção `pick_next_questions` (issue #15); regras de Leitner (issue #16); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção `pick_next_questions` (issue #15); regras de Leitner (issue #16); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
@@ -148,7 +148,7 @@ Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem o
 | `SCALE_MIN`, `SCALE_MAX` | 100 e 1000 | Guia ("scaled score of 100–1,000") |
 | `PASSING_SCALED_SCORE` | 700 | Guia ("minimum passing score is 700") |
 
-Os pesos valem para as questões **pontuadas** (RN-10). A conta da composição do simulado (maior resto, D-57) e dos mínimos por domínio do banco (D-58, INV-72) é da #17 e da #23 e parte destes valores, sem números soltos.
+Os pesos valem para as questões **pontuadas** (RN-10). A conta da composição do simulado (maior resto, D-57) e dos mínimos por domínio do banco (D-58, INV-72) é da #17 e da #23 e parte destes valores, sem números soltos. Pela D-57, as 15 não pontuadas também seguem os pesos: maior resto sobre 15 dá 4, 4, 5 e 2, o que soma 16, 19, 22 e 8 questões por domínio nas 65.
 
 ### 6.3 Domínios (`DOMAINS`)
 
@@ -186,7 +186,7 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 ### 6.7 Testes
 
-`study-api/tests/unit/test_exam_spec.py`: soma dos pesos igual a 100; ids de domínio e de tópico únicos; todo tópico pertence a um domínio; 19 tópicos em 4, 4, 8 e 3; `Literal` igual às tuplas; pontuadas mais não pontuadas igual ao total; nota de aprovação dentro da escala; `exam_spec` só importa a biblioteca padrão; valores do exame não se repetem fora do módulo.
+`study-api/tests/unit/test_exam_spec.py`: soma dos pesos igual a 100; ids de domínio e de tópico únicos; todo tópico pertence a um domínio; 19 tópicos em 4, 4, 8 e 3; `Literal` igual às tuplas; pontuadas mais não pontuadas igual ao total; nota de aprovação dentro da escala; task statements e nomes em inglês dos 19 tópicos iguais à cópia literal do guia; `exam_spec` só importa a biblioteca padrão; código do exame, URLs e nome do exame não aparecem como texto fora do módulo, e nenhuma string literal (`ast.Constant`) em `app/` fora dele é igual a um id de domínio ou de tópico. Números (65, 50, 15, 90, 700, pesos) não são varridos, porque casariam com qualquer inteiro comum; a repetição deles fica com a revisão de PR e com a fitness function da #24.
 
 ## 7. Tratamento de erros
 
