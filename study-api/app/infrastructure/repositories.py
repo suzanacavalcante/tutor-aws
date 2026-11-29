@@ -1,9 +1,9 @@
 """Adaptadores de repositório em SQLAlchemy 2 com mapeamento ORM <-> domínio (issue #13)."""
 
 from datetime import datetime
-from typing import cast
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, Update, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.entities import (
@@ -13,6 +13,7 @@ from app.domain.entities import (
     MockExamItem,
     MockExamKind,
     MockExamStatus,
+    MockExamSubmitMode,
     Question,
     QuestionDifficulty,
     ReviewState,
@@ -114,6 +115,17 @@ def _to_served_question(row: ServedQuestionORM) -> ServedQuestion:
         served_at=row.served_at,
         answered_at=row.answered_at,
     )
+
+
+def _conditional_update(session: Session, stmt: Update) -> int:
+    """Executa um UPDATE condicional e devolve quantas linhas mudaram.
+
+    `synchronize_session=False` evita que o SQLAlchemy troque o UPDATE por um
+    `UPDATE ... RETURNING` (estratégia "fetch"), cujo `rowcount` não é confiável no
+    SQLite; quem chama recarrega a linha (`populate_existing`) depois do UPDATE.
+    """
+    result = session.execute(stmt.execution_options(synchronize_session=False))
+    return cast(CursorResult[Any], result).rowcount
 
 
 # --- Repositórios ---------------------------------------------------------------------
@@ -396,47 +408,52 @@ class SQLAlchemyMockExamRepository:
         self,
         mock_exam_id: str,
         *,
-        finish_mode: MockExamFinishMode,
+        finish_mode: MockExamSubmitMode,
         finished_at: datetime,
         score_pct: float,
         estimated_scaled_score: int | None,
         repeated_scored_count: int | None,
     ) -> MockExam:
-        stmt = (
-            select(MockExamORM)
-            .options(selectinload(MockExamORM.items))
-            .where(MockExamORM.id == mock_exam_id)
+        finished = self._load(mock_exam_id).finish(
+            finish_mode=finish_mode,
+            finished_at=finished_at,
+            score_pct=score_pct,
+            estimated_scaled_score=estimated_scaled_score,
+            repeated_scored_count=repeated_scored_count,
         )
-        row = self._session.scalar(stmt)
-        if row is None:
-            raise NotFoundError(f"Simulado não encontrado: {mock_exam_id}")
-        if row.status != "in_progress":
-            raise ConflictError(f"Simulado {mock_exam_id} não está em andamento.")
-        row.status = "finished"
-        row.finish_mode = finish_mode
-        row.finished_at = finished_at
-        row.score_pct = score_pct
-        row.estimated_scaled_score = estimated_scaled_score
-        row.repeated_scored_count = repeated_scored_count
-        self._session.flush()
-        return _to_mock_exam(row)
+        self._persist_transition(finished)
+        return finished
 
     def mark_abandoned(self, mock_exam_id: str, *, finished_at: datetime) -> MockExam:
-        stmt = (
-            select(MockExamORM)
-            .options(selectinload(MockExamORM.items))
-            .where(MockExamORM.id == mock_exam_id)
-        )
-        row = self._session.scalar(stmt)
-        if row is None:
+        abandoned = self._load(mock_exam_id).abandon(finished_at=finished_at)
+        self._persist_transition(abandoned)
+        return abandoned
+
+    def _load(self, mock_exam_id: str) -> MockExam:
+        exam = self.get_by_id(mock_exam_id)
+        if exam is None:
             raise NotFoundError(f"Simulado não encontrado: {mock_exam_id}")
-        if row.status != "in_progress":
-            raise ConflictError(f"Simulado {mock_exam_id} não está em andamento.")
-        row.status = "abandoned"
-        row.finish_mode = "abandoned"
-        row.finished_at = finished_at
-        self._session.flush()
-        return _to_mock_exam(row)
+        return exam
+
+    def _persist_transition(self, exam: MockExam) -> None:
+        # A transição é decidida pelo agregado, mas duas requisições concorrentes podem ter
+        # lido o simulado ainda em andamento. O UPDATE condicional garante que só uma
+        # transição vence (INV-61); a outra encontra rowcount 0 e vira conflito.
+        stmt = (
+            update(MockExamORM)
+            .where(MockExamORM.id == exam.id, MockExamORM.status == "in_progress")
+            .values(
+                status=exam.status,
+                finish_mode=exam.finish_mode,
+                finished_at=exam.finished_at,
+                score_pct=exam.score_pct,
+                estimated_scaled_score=exam.estimated_scaled_score,
+                repeated_scored_count=exam.repeated_scored_count,
+            )
+        )
+        if _conditional_update(self._session, stmt) == 0:
+            raise ConflictError(f"Simulado {exam.id} não está em andamento.")
+        self._session.get(MockExamORM, exam.id, populate_existing=True)
 
 
 class SQLAlchemyServedQuestionRepository:
@@ -479,15 +496,29 @@ class SQLAlchemyServedQuestionRepository:
         question_id: str,
         answered_at: datetime,
     ) -> ServedQuestion:
-        stmt = select(ServedQuestionORM).where(
-            ServedQuestionORM.user_id == user_id,
-            ServedQuestionORM.question_id == question_id,
+        # UPDATE condicional em vez de ler e depois gravar: duas respostas concorrentes à
+        # mesma entrega não podem fechar o registro duas vezes (INV-63).
+        stmt = (
+            update(ServedQuestionORM)
+            .where(
+                ServedQuestionORM.user_id == user_id,
+                ServedQuestionORM.question_id == question_id,
+                ServedQuestionORM.answered_at.is_(None),
+            )
+            .values(answered_at=answered_at)
         )
-        row = self._session.scalar(stmt)
-        if row is None or row.answered_at is not None:
+        if _conditional_update(self._session, stmt) == 0:
             raise ConflictError(
                 "Questão não foi servida a este aluno ou já foi respondida (INV-63)."
             )
-        row.answered_at = answered_at
-        self._session.flush()
+        row = self._session.scalar(
+            select(ServedQuestionORM)
+            .where(
+                ServedQuestionORM.user_id == user_id,
+                ServedQuestionORM.question_id == question_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        if row is None:  # pragma: no cover - a linha acabou de ser atualizada
+            raise ConflictError("Registro de questão servida não encontrado (INV-63).")
         return _to_served_question(row)
