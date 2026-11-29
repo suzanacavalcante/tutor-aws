@@ -2,14 +2,18 @@
 
 import json
 import logging
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from app.api.dependencies import get_health_checker
 from app.config import Settings
+from app.infrastructure.db import SQLAlchemyHealthChecker, create_db_engine
 from app.logging import JsonLogFormatter
+from app.main import create_app
 
 
 class _BrokenHealthChecker:
@@ -84,3 +88,48 @@ def test_config_carrega_variaveis_de_ambiente(monkeypatch: pytest.MonkeyPatch) -
     assert cfg.question_lang == "en"
     assert cfg.tutor_lang == "pt-BR"
     assert cfg.log_level == "DEBUG"
+
+
+def test_config_sem_database_url_falha(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_create_app_sem_database_url_encerra_com_mensagem_clara(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.chdir(tmp_path)  # sem .env no diretório corrente
+    with pytest.raises(SystemExit) as exc_info:
+        create_app()
+    assert "DATABASE_URL" in str(exc_info.value)
+
+
+def test_create_app_com_banco_inacessivel_falha_no_startup(tmp_path: Path) -> None:
+    url = f"sqlite:///{(tmp_path / 'nao-existe' / 'x.db').as_posix()}"
+    with pytest.raises(SystemExit) as exc_info:
+        create_app(Settings(database_url=url, _env_file=None))
+    assert "inacessível" in str(exc_info.value)
+
+
+def test_health_checker_real_falha_e_loga_aviso_sem_url(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    url = f"sqlite:///{(tmp_path / 'nao-existe' / 'segredo.db').as_posix()}"
+    engine = create_db_engine(url)
+    logger = logging.getLogger("study_api")
+    previous_propagate = logger.propagate
+    logger.propagate = True
+    try:
+        with caplog.at_level(logging.WARNING, logger="study_api.db"):
+            assert SQLAlchemyHealthChecker(engine).is_healthy() is False
+        records = [r for r in caplog.records if r.name == "study_api.db"]
+        assert records
+        payload = json.loads(JsonLogFormatter().format(records[-1]))
+        assert payload["message"] == "database health check failed"
+        assert payload["error_type"] == "OperationalError"
+        assert "segredo" not in json.dumps(payload)
+    finally:
+        logger.propagate = previous_propagate
+        engine.dispose()
