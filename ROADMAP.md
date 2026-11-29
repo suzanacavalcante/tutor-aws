@@ -57,7 +57,7 @@ As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/
 Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de uso), `infrastructure` (SQLAlchemy, HTTP).
 
 - [x] **1.1 Verificação do exame** (#11, conferido em 2026-11-27: CLF-C02 segue vigente, guia v1.3). Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
-- [ ] **1.2 Esqueleto.** `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
+- [x] **1.2 Esqueleto** (#12). `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
 - [ ] **1.3 Modelos e schemas.** `User`, `Question`, `Attempt`, `ReviewState` e `MockExam` com SQLAlchemy 2, mais o registro de questão servida (D-26; nome definido na #13) e o marcador das 15 questões não pontuadas do simulado completo (RN-10; modelagem na #13). Schemas Pydantic com `Literal`. Os schemas de resposta de questões não têm os campos `correct_keys`, `explanation` e `why_wrong`.
 - [ ] **1.4 `rules.py` (funções puras, TDD: teste primeiro).**
   - `pick_next_questions`

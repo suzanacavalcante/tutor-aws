@@ -1,5 +1,30 @@
-# Configuração mínima de ferramentas da study-api (issue #11).
-# O esqueleto completo (dependências, Dockerfile, FastAPI) é da issue #12 e pode ampliar este arquivo.
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "study-api"
+version = "0.1.0"
+description = "Study API do Tutor AWS (BC-01 Estudo)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.165.0",
+    "uvicorn[standard]==0.54.0",
+    "SQLAlchemy==2.1.9",
+    "psycopg[binary]==3.3.9",
+    "pydantic-settings==2.16.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "httpx==0.29.0",
+    "ruff==0.17.6",
+    "bandit==1.9.4",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -11,3 +36,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.bandit]
+targets = ["app"]
+skips = []
