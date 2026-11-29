@@ -20,7 +20,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = "sqlite:///:memory:"
+    # Obrigatório: sem DATABASE_URL a aplicação não sobe (nada de SQLite em memória por engano).
+    database_url: str
     question_lang: str = "en"
     tutor_lang: str = "pt-BR"
     log_level: LogLevel = "INFO"
