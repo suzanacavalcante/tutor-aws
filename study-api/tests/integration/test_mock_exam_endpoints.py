@@ -301,6 +301,7 @@ def test_inv_59_excecao_do_completo_e_inv_73_questoes_repetidas(
                         selected=("A",),
                         correct=True,
                         answered_at=clock.now() - timedelta(days=1),
+                        scored=True,
                     )
                 )
             session.commit()
@@ -321,6 +322,7 @@ def test_inv_59_excecao_do_completo_e_inv_73_questoes_repetidas(
                     selected=("A",),
                     correct=True,
                     answered_at=clock.now() + timedelta(minutes=5),
+                    scored=True,
                 )
             )
             session.commit()
