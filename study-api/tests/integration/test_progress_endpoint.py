@@ -11,7 +11,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.api.schemas import FORBIDDEN_PUBLIC_FIELDS, FORBIDDEN_UNSCORED_FIELDS
-from app.domain.entities import Attempt, ReviewState
+from app.domain.entities import Attempt, MockExam, MockExamItem, ReviewState
 from app.domain.exam_spec import DOMAIN_IDS, TOPICS
 from app.domain.rules import INSUFFICIENT_DATA_MESSAGE
 from app.infrastructure.db import create_db_engine
@@ -339,8 +339,27 @@ def test_progresso_nao_pontuadas_tempo_medio_e_previa_revisao(tmp_path: Path) ->
             == 200
         )
 
-        # 2) Injeta 1 tentativa NÃO pontuada errada no tópico 1.1 (sem tempo de resposta)
+        # 2) Injeta 1 tentativa NÃO pontuada errada no tópico 1.1 (sem tempo de resposta).
+        # Desde o PR #90 só tentativa de simulado pode ser não pontuada, então ela pertence
+        # a um simulado completo finalizado em que a questão é item com scored=False.
         with app.state.uow_factory() as uow:
+            uow.mock_exams.create(
+                MockExam(
+                    id="m-unscored",
+                    user_id=user_id,
+                    kind="full",
+                    items=(MockExamItem(position=1, question_id=served_qs[0]["id"], scored=False),),
+                    started_at=clock.now() - timedelta(minutes=10),
+                )
+            )
+            uow.mock_exams.finish(
+                "m-unscored",
+                finish_mode="manual",
+                finished_at=clock.now(),
+                score_pct=0.0,
+                estimated_scaled_score=100,
+                repeated_scored_count=0,
+            )
             uow.attempts.add(
                 Attempt(
                     id="att-unscored-1",
@@ -349,7 +368,7 @@ def test_progresso_nao_pontuadas_tempo_medio_e_previa_revisao(tmp_path: Path) ->
                     selected=("Z",),
                     correct=False,
                     answered_at=clock.now(),
-                    mock_exam_id=None,
+                    mock_exam_id="m-unscored",
                     scored=False,
                     response_time_seconds=None,
                 )
