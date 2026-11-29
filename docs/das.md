@@ -83,7 +83,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
 | RNF-20 | Must | F6-01 (#43), F6-02 (#44), F6-03 (#45) | ADR-0005, ADR-0007, ADR-0011 | -- | Compose e configuração | a definir (QA-14) | planejado |
-| RNF-21 | Must | F1-01 (#11), F6-03 (#45) | ADR-0011 | -- | study-api (`exam_spec.py`, `.env.example`), Compose e configuração | a definir (QA-14) | planejado |
+| RNF-21 | Must | F1-01 (#11), F6-03 (#45) | ADR-0011 | -- | study-api (`exam_spec.py`, `.env.example`), Compose e configuração | `study-api/tests/unit/test_exam_spec.py` (parte de `exam_spec`); demais a definir (QA-14) | planejado |
 | RNF-22 | Should | F1-02 (#12), F1-14 (#24), F1-15 (#25), F2-03 (#28), F3-02 (#30), F3-07 (#35), F5-04 (#42), F6-04 (#46) | ADR-0004, ADR-0008, ADR-0010 | D-24, D-39 | study-api, mcp-server, agent-api, frontend, segurança (análise estática e auditoria) | a definir | planejado |
 | RNF-23 | Should | F6-04 (#46) | -- | -- | segurança (análise estática e auditoria) | a definir | planejado |
 | RNF-24 | Should | F3-01 (#29), F3-02 (#30), F3-05 (#33) | ADR-0003, ADR-0004, ADR-0006, ADR-0014, RFC-0001 | D-48, Q-06 | agent-api | a definir (QA-13) | planejado |
@@ -100,7 +100,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 
 | Regra | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste | Status |
 |---|---|---|---|---|---|---|
-| RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | a definir | planejado |
+| RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | `study-api/tests/unit/test_exam_spec.py` | verificado |
 | RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | a definir | planejado |
 | RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | a definir | planejado |
 | RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | a definir | planejado |
