@@ -4,12 +4,19 @@ Usa o mesmo código para SQLite em memória nos testes e PostgreSQL em produçã
 Ativa `PRAGMA foreign_keys=ON` no SQLite para fazer valer as FKs como no Postgres.
 """
 
+import logging
 from typing import Any
 
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+
+logger = logging.getLogger("study_api.db")
+
+# Limites curtos para o /health responder 503 rápido e o startup falhar em tempo limitado.
+CONNECT_TIMEOUT_SECONDS = 3
+HEALTH_STATEMENT_TIMEOUT_MS = 2000
 
 
 class Base(DeclarativeBase):
@@ -37,7 +44,11 @@ def create_db_engine(database_url: str) -> Engine:
         event.listen(engine, "connect", _enable_sqlite_foreign_keys)
         return engine
 
-    return create_engine(database_url, pool_pre_ping=True)
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
 
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -61,7 +72,17 @@ class SQLAlchemyHealthChecker:
     def is_healthy(self) -> bool:
         try:
             with self._engine.connect() as conn:
+                if conn.dialect.name == "postgresql":
+                    # SET LOCAL vale só para a transação da checagem; o valor é constante interna.
+                    conn.execute(
+                        text(f"SET LOCAL statement_timeout = {HEALTH_STATEMENT_TIMEOUT_MS}")
+                    )
                 conn.execute(text("SELECT 1"))
             return True
-        except SQLAlchemyError:
+        except SQLAlchemyError as exc:
+            # Só o tipo do erro: a mensagem do driver pode conter host, usuário ou URL.
+            logger.warning(
+                "database health check failed",
+                extra={"error_type": type(exc).__name__},
+            )
             return False

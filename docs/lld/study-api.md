@@ -52,11 +52,11 @@ flowchart TB
     MW --> Log
 ```
 
-**Configuração por ambiente (`app/config.py`, RNF-21):** `DATABASE_URL` (em produção/Compose aponta para o banco `study` com usuário `study_app`, D-21; default local `sqlite:///:memory:` sem senha hardcoded), `QUESTION_LANG` (`en`), `TUTOR_LANG` (`pt-BR`) e `LOG_LEVEL` (`INFO`).
+**Configuração por ambiente (`app/config.py`, RNF-21):** `DATABASE_URL` (em produção/Compose aponta para o banco `study` com usuário `study_app`, D-21; obrigatório e sem padrão: sem ele a aplicação encerra com log JSON e mensagem curta, sem subir em SQLite por engano; os testes o definem no `conftest.py`), `QUESTION_LANG` (`en`), `TUTOR_LANG` (`pt-BR`) e `LOG_LEVEL` (`INFO`).
 
 **Observabilidade local (`app/logging.py` e `app/api/middleware.py`, PS-10):** toda requisição propaga ou gera o header `X-Request-ID`, registra o valor no `ContextVar` de log estruturado em JSON e devolve o mesmo header na resposta.
 
-**Persistência (`app/infrastructure/db.py`):** SQLAlchemy 2 com o mesmo código para SQLite em memória nos testes (`StaticPool`, `check_same_thread=False`) e PostgreSQL em produção (`pool_pre_ping=True`). O `lifespan` de `main.py` chama `init_db(engine)` e reserva o gancho do carregador idempotente do seed (F1-08, #18).
+**Persistência (`app/infrastructure/db.py`):** SQLAlchemy 2 com o mesmo código para SQLite em memória nos testes (`StaticPool`, `check_same_thread=False`) e PostgreSQL em produção (`pool_pre_ping=True`, `connect_timeout` de 3 s; a checagem do `/health` usa `SET LOCAL statement_timeout` de 2 s e registra aviso JSON só com o tipo do erro, sem URL). **Fail-fast no startup:** `create_app` (iniciada pelo uvicorn com `--factory`) verifica o banco antes de subir e, se ele estiver inacessível, encerra em poucos segundos com log JSON em vez de traceback; o orquestrador (Compose) reinicia o serviço, o que é preferível a aceitar tráfego sem banco. O `lifespan` de `main.py` chama `init_db(engine)` e reserva o gancho do carregador idempotente do seed (F1-08, #18).
 
 ## 3. Modelo de dados
 

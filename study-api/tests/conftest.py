@@ -1,5 +1,6 @@
 """Fixtures compartilhadas dos testes da study-api (issue #12)."""
 
+import os
 from collections.abc import Generator
 
 import pytest
@@ -8,9 +9,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.config import Settings
-from app.infrastructure.db import create_db_engine, create_session_factory, init_db
-from app.main import create_app
+# DATABASE_URL é obrigatório (sem padrão); os testes usam SQLite em memória.
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+
+from app.config import Settings  # noqa: E402
+from app.infrastructure.db import create_db_engine, create_session_factory, init_db  # noqa: E402
+from app.main import create_app  # noqa: E402
 
 
 @pytest.fixture()
