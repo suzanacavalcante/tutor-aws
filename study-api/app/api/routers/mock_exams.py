@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends, Request, status
 from app.api.dependencies import get_clock, get_uow_factory
 from app.api.routers.study import to_question_public
 from app.api.schemas import (
-    ESTIMATE_WARNING_TEXT,
     DomainResultOut,
     MockExamCreate,
     MockExamPublic,
     MockExamQuestionFeedback,
     MockExamResult,
     MockExamSubmit,
+    estimate_warning_for,
 )
 from app.application.ports import Clock, UnitOfWork
 from app.application.use_cases.mock_exams import (
@@ -42,7 +42,7 @@ def _to_mock_exam_result(data: MockExamResultData) -> MockExamResult:
         score_pct=exam.score_pct,
         estimated_scaled_score=exam.estimated_scaled_score,
         passed=data.passed,
-        estimate_warning=ESTIMATE_WARNING_TEXT,
+        estimate_warning=estimate_warning_for(exam.kind),
         repeated_scored_count=exam.repeated_scored_count,
         repeated_warning=data.repeated_warning,
         by_domain=[

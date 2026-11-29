@@ -8,6 +8,7 @@ Regra de ouro (INV-10, INV-69):
   `MockExamResult`, onde cada questão traz `scored: bool` revelando as 15 não pontuadas.
 """
 
+import re
 from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -22,7 +23,8 @@ from app.domain.entities import (
     QuestionDifficulty,
     UserLevel,
 )
-from app.domain.exam_spec import DomainId, TopicId
+from app.domain.exam_spec import TOTAL_QUESTIONS, UNSCORED_QUESTIONS, DomainId, TopicId
+from app.domain.rules import REPEATED_SCORED_THRESHOLD, REPEATED_WARNING_MESSAGE
 
 SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -30,7 +32,18 @@ ESTIMATE_WARNING_TEXT = (
     "Nota estimada (escala 100-1000, cálculo linear sobre as 50 questões pontuadas). "
     "Não é nota oficial da AWS nem previsão de aprovação."
 )
-REPEATED_WARNING_TEXT = "estimativa menos confiável: questões repetidas"
+#: Aviso do simulado de domínio: não há nota estimada nem "aprovado" (D-51, D-56).
+DOMAIN_ESTIMATE_WARNING_TEXT = (
+    "Percentual de acerto do simulado de domínio; não é nota estimada nem previsão de aprovação."
+)
+#: Rótulo e limiar de questões repetidas (RF-32, INV-73, D-59): fonte única no domínio.
+REPEATED_WARNING_TEXT = REPEATED_WARNING_MESSAGE
+REPEATED_WARNING_THRESHOLD = REPEATED_SCORED_THRESHOLD
+
+#: Chave de alternativa: uma letra maiúscula (o banco usa A-D ou A-E). O teto de chaves
+#: selecionadas é o alfabeto; `grade` ainda recusa chave fora das opções da questão.
+OPTION_KEY_PATTERN = re.compile(r"[A-Z]")
+MAX_SELECTED_KEYS = 26
 
 FORBIDDEN_PUBLIC_FIELDS: frozenset[str] = frozenset(
     {
@@ -65,6 +78,38 @@ def _validate_user_name(value: str) -> str:
     if len(cleaned) > MAX_USER_NAME_LENGTH:
         raise ValueError(f"O nome do aluno deve ter no máximo {MAX_USER_NAME_LENGTH} caracteres.")
     return cleaned
+
+
+def _validate_option_keys(value: list[str], *, allow_empty: bool) -> list[str]:
+    if not value and not allow_empty:
+        raise ValueError("Selecione ao menos uma alternativa.")
+    cleaned = [item.strip() for item in value]
+    if any(not OPTION_KEY_PATTERN.fullmatch(item) for item in cleaned):
+        raise ValueError("Cada alternativa deve ser uma única letra maiúscula (A-Z).")
+    if len(set(cleaned)) != len(cleaned):
+        raise ValueError("A mesma alternativa não pode ser selecionada mais de uma vez.")
+    return cleaned
+
+
+def estimate_warning_for(kind: MockExamKind) -> str:
+    """Aviso obrigatório do resultado conforme o tipo de simulado (FN-08, INV-32, D-51)."""
+    return ESTIMATE_WARNING_TEXT if kind == "full" else DOMAIN_ESTIMATE_WARNING_TEXT
+
+
+def _check_repeated_contract(kind: MockExamKind, count: int | None, warning: str | None) -> None:
+    """RF-32, INV-73, D-59: contagem só no completo e rótulo se e só se atingir o limiar."""
+    if kind == "domain":
+        if count is not None or warning is not None:
+            raise ValueError("Simulado de domínio não tem contagem nem rótulo de repetidas.")
+        return
+    if count is None:
+        raise ValueError("Simulado completo exige `repeated_scored_count` (RF-32).")
+    expected = REPEATED_WARNING_TEXT if count >= REPEATED_WARNING_THRESHOLD else None
+    if warning != expected:
+        raise ValueError(
+            "`repeated_warning` deve ser o rótulo de repetidas somente a partir de "
+            f"{REPEATED_WARNING_THRESHOLD} questões repetidas (D-59)."
+        )
 
 
 def _validate_exam_date(value: date | None, info: ValidationInfo) -> date | None:
@@ -139,6 +184,15 @@ class UserUpdate(BaseModel):
     name: str | None = None
     level: UserLevel | None = None
     exam_date: date | None = None
+
+    # Omitir o campo mantém o valor; `null` explícito só vale para `exam_date` (remove a data).
+    # O padrão `None` não passa por validador, então isto só pega o `null` enviado.
+    @field_validator("name", "level", mode="before")
+    @classmethod
+    def reject_explicit_null(cls, value: object, info: ValidationInfo) -> object:
+        if value is None:
+            raise ValueError(f"O campo `{info.field_name}` não aceita null; omita-o para manter.")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -229,15 +283,12 @@ class AnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question_id: str = Field(min_length=1)
-    selected: list[str] = Field(min_length=1)
+    selected: list[str] = Field(min_length=1, max_length=MAX_SELECTED_KEYS)
 
     @field_validator("selected")
     @classmethod
     def check_selected_keys(cls, value: list[str]) -> list[str]:
-        cleaned = [item.strip() for item in value]
-        if any(not item for item in cleaned):
-            raise ValueError("As chaves selecionadas não podem ser vazias.")
-        return cleaned
+        return _validate_option_keys(value, allow_empty=False)
 
 
 class AnswerResult(BaseModel):
@@ -312,8 +363,23 @@ class MockExamSubmit(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    answers: dict[str, list[str]] = Field(default_factory=dict)
+    # Questão omitida ou com lista vazia fica em branco e conta como errada (D-03, RF-10).
+    # Como objeto JSON, `answers` não repete `question_id`; o teto é o tamanho do completo.
+    answers: dict[str, list[str]] = Field(default_factory=dict, max_length=TOTAL_QUESTIONS)
     finish_mode: Literal["manual", "automatic"] = "manual"
+
+    @field_validator("answers")
+    @classmethod
+    def check_answers(cls, value: dict[str, list[str]]) -> dict[str, list[str]]:
+        cleaned: dict[str, list[str]] = {}
+        for question_id, selected in value.items():
+            key = question_id.strip()
+            if not key:
+                raise ValueError("O `question_id` das respostas não pode ser vazio.")
+            if key in cleaned:
+                raise ValueError("O mesmo `question_id` aparece mais de uma vez nas respostas.")
+            cleaned[key] = _validate_option_keys(selected, allow_empty=True)
+        return cleaned
 
 
 class DomainResultOut(BaseModel):
@@ -361,21 +427,43 @@ class MockExamResult(BaseModel):
     score_pct: float = Field(ge=0.0, le=100.0)
     estimated_scaled_score: int | None = Field(default=None, ge=100, le=1000)
     passed: bool | None = None
-    estimate_warning: str = Field(default=ESTIMATE_WARNING_TEXT, min_length=1)
+    estimate_warning: str
     repeated_scored_count: int | None = Field(default=None, ge=0)
     repeated_warning: str | None = None
     by_domain: list[DomainResultOut]
     questions: list[MockExamQuestionFeedback]
 
+    @model_validator(mode="before")
+    @classmethod
+    def default_estimate_warning(cls, data: object) -> object:
+        # Sem aviso informado, usa o do tipo; informado, o validador abaixo exige o texto exato.
+        if isinstance(data, dict) and data.get("estimate_warning") is None:
+            kind = data.get("kind", "full")
+            if kind in ("full", "domain"):
+                return {**data, "estimate_warning": estimate_warning_for(kind)}
+        return data
+
     @model_validator(mode="after")
     def check_kind_rules(self) -> "MockExamResult":
-        if not self.estimate_warning.strip():
-            raise ValueError("O aviso de estimativa é obrigatório (INV-32).")
+        if self.estimate_warning != estimate_warning_for(self.kind):
+            raise ValueError("O aviso de estimativa deve ser o texto do tipo de simulado (INV-32).")
+        unscored = sum(1 for q in self.questions if not q.scored)
         if self.kind == "domain":
             if self.estimated_scaled_score is not None or self.passed is not None:
                 raise ValueError("Simulado de domínio não possui nota estimada nem 'aprovado'.")
-        elif self.estimated_scaled_score is None:
-            raise ValueError("Simulado completo finalizado exige `estimated_scaled_score`.")
+            if unscored:
+                raise ValueError("Simulado de domínio não tem questões não pontuadas (INV-69).")
+        else:
+            if self.estimated_scaled_score is None:
+                raise ValueError("Simulado completo finalizado exige `estimated_scaled_score`.")
+            if self.passed is None:
+                raise ValueError("Simulado completo finalizado exige `passed`.")
+            if unscored != UNSCORED_QUESTIONS:
+                raise ValueError(
+                    f"Simulado completo revela exatamente {UNSCORED_QUESTIONS} não pontuadas "
+                    "(INV-69)."
+                )
+        _check_repeated_contract(self.kind, self.repeated_scored_count, self.repeated_warning)
         return self
 
 
@@ -453,6 +541,21 @@ class MockExamHistoryItem(BaseModel):
     repeated_scored_count: int | None = Field(default=None, ge=0)
     repeated_warning: str | None = None
     by_domain: list[DomainResultOut]
+
+    @model_validator(mode="after")
+    def check_kind_rules(self) -> "MockExamHistoryItem":
+        if self.kind == "domain":
+            if self.estimated_scaled_score is not None or self.passed is not None:
+                raise ValueError("Simulado de domínio não possui nota estimada nem 'aprovado'.")
+            if self.estimate_warning not in (None, DOMAIN_ESTIMATE_WARNING_TEXT):
+                raise ValueError("Simulado de domínio não usa o aviso de nota estimada (D-56).")
+        elif (
+            self.estimated_scaled_score is not None
+            and self.estimate_warning != ESTIMATE_WARNING_TEXT
+        ):
+            raise ValueError("Nota estimada no histórico exige o aviso de estimativa (FN-08).")
+        _check_repeated_contract(self.kind, self.repeated_scored_count, self.repeated_warning)
+        return self
 
 
 class ProgressOut(BaseModel):
