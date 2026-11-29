@@ -115,15 +115,16 @@ def _pick_by_weakest_domain(
     for dom in sorted(buckets):
         rng.shuffle(buckets[dom])
 
-    seen_domains = sorted(
-        (dom for dom in buckets if dom in attempts_summary and attempts_summary[dom].answered > 0),
-        key=lambda dom: (attempts_summary[dom].accuracy, dom),
+    # Ordena por percentual puro de acerto; domínio nunca respondido conta como 0% (fraco),
+    # e o empate é desfeito pelo id do domínio para manter a ordem determinística.
+    no_attempts = DomainAccuracy(answered=0, correct=0)
+    ordered_domains = sorted(
+        buckets,
+        key=lambda dom: (attempts_summary.get(dom, no_attempts).accuracy, dom),
     )
-    unseen_domains = [dom for dom in sorted(buckets) if dom not in seen_domains]
-    rng.shuffle(unseen_domains)
 
     picked: list[Question] = []
-    for dom in [*seen_domains, *unseen_domains]:
+    for dom in ordered_domains:
         for q in buckets[dom]:
             picked.append(q)
             if len(picked) == needed:

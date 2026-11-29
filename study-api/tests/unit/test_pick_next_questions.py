@@ -84,7 +84,8 @@ def test_sem_revisoes_prioriza_dominio_com_menor_acerto_e_depois_restante() -> N
         now=NOW,
         seed=7,
     )
-    assert [q.id for q in picked] == ["q_weak", "q_strong", "q_unseen"]
+    # Domínio nunca respondido conta como 0% e vem antes dos demais
+    assert [q.id for q in picked] == ["q_unseen", "q_weak", "q_strong"]
 
     # Também cobre n maior que o disponível quando o aluno tem histórico
     picked_all = pick_next_questions(
@@ -95,7 +96,53 @@ def test_sem_revisoes_prioriza_dominio_com_menor_acerto_e_depois_restante() -> N
         now=NOW,
         seed=7,
     )
-    assert [q.id for q in picked_all] == ["q_weak", "q_strong", "q_unseen"]
+    assert [q.id for q in picked_all] == ["q_unseen", "q_weak", "q_strong"]
+
+
+def test_dominio_sem_tentativa_conta_como_zero_e_vem_antes_de_acerto_positivo() -> None:
+    questions = [
+        _q("q_low", domain="cloud_concepts"),
+        _q("q_unseen", domain="cloud_technology_services", topic="compute_services"),
+    ]
+    summary = {"cloud_concepts": DomainAccuracy(answered=10, correct=1)}  # 10%
+
+    for seed in range(20):
+        picked = pick_next_questions(
+            questions=questions,
+            attempts_summary=summary,
+            review_states=[],
+            n=1,
+            now=NOW,
+            seed=seed,
+        )
+        assert [q.id for q in picked] == ["q_unseen"]
+
+
+def test_empate_em_zero_por_cento_resolvido_pelo_id_do_dominio() -> None:
+    questions = [
+        _q("q_bp", domain="billing_pricing_support", topic="pricing_models"),
+        _q("q_sc", domain="security_compliance", topic="shared_responsibility"),
+        _q("q_ct", domain="cloud_technology_services", topic="compute_services"),
+        _q("q_cc", domain="cloud_concepts"),
+    ]
+    summary = {
+        "security_compliance": DomainAccuracy(answered=5, correct=0),  # 0% com tentativas
+        "cloud_concepts": DomainAccuracy(answered=4, correct=2),  # 50%
+        "cloud_technology_services": DomainAccuracy(answered=0, correct=0),  # sem tentativa
+    }
+
+    # billing (sem tentativa), cloud_technology (answered=0) e security (0/5) empatam em 0%:
+    # o desempate é pelo id do domínio, igual para qualquer seed
+    for seed in range(20):
+        picked = pick_next_questions(
+            questions=questions,
+            attempts_summary=summary,
+            review_states=[],
+            n=4,
+            now=NOW,
+            seed=seed,
+        )
+        assert [q.id for q in picked] == ["q_bp", "q_ct", "q_sc", "q_cc"]
 
 
 def test_usuario_novo_distribui_pelos_pesos_do_exam_spec() -> None:
