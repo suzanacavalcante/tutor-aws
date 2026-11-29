@@ -30,8 +30,8 @@ Como ler as colunas:
 | RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | parcial: `study-api/tests/unit/test_leitner.py` (#16); demais a definir | planejado |
 | RF-09 | Must | F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-11 (#21), F1-14 (#24), F2-02 (#27), F4-01 (#36) | ADR-0009 | D-07, D-08, D-11, D-51, D-57, D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`), mcp-server, eval | a definir | planejado |
 | RF-10 | Must | F1-04 (#14), F1-07 (#17), F1-10 (#20), F1-11 (#21), F2-02 (#27) | ADR-0009, ADR-0014 | D-03, D-07, D-08, D-09, D-10, D-13, D-49, D-51 | study-api (`rules.py`: `score_exam`), mcp-server | a definir | planejado |
-| RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | a definir | planejado |
-| RF-12 | Must | F1-07 (#17), F1-12 (#22) | -- | D-52 | study-api (`rules.py`: `readiness`) | a definir | planejado |
+| RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | parcial: `study-api/tests/integration/test_progress_endpoint.py` (#22); tool `get_progress` na #27 | planejado |
+| RF-12 | Must | F1-07 (#17), F1-12 (#22) | -- | D-52 | study-api (`rules.py`: `readiness`, `GET /progress`) | `test_exam_rules.py`, `test_progress_endpoint.py` | verificado |
 | RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | a definir | planejado |
 | RF-14 | Must | F2-01 (#26), F2-02 (#27), F2-03 (#28) | ADR-0001, ADR-0002, ADR-0012, ADR-0013, ADR-0014, RFC-0001 | D-20, D-61 | mcp-server | a definir | planejado |
 | RF-15 | Must | F3-05 (#33), F3-06 (#34) | ADR-0006, ADR-0013 | D-01, D-44 | agent-api | a definir | planejado |
@@ -47,7 +47,7 @@ Como ler as colunas:
 | RF-25 | Could | EXT-04 (#55) | -- | -- | extensão | a definir | planejado |
 | RF-26 | Could | EXT-05 (#56) | -- | -- | extensão | a definir | planejado |
 | RF-27 | Could | EXT-06 (#57) | -- | -- | extensão | a definir | planejado |
-| RF-28 | Should (prioridade: premissa) | F1-03 (#13), F1-10 (#20), F1-12 (#22) | -- | D-26, D-53 | study-api | a definir | planejado |
+| RF-28 | Should (prioridade: premissa) | F1-03 (#13), F1-10 (#20), F1-12 (#22) | -- | D-26, D-53 | study-api | `test_study_endpoints.py`, `test_progress_endpoint.py` | verificado |
 | RF-29 | Should (prioridade: premissa) | F1-03 (#13), F1-11 (#21), F3-06 (#34), F5-03 (#41) | ADR-0014 | D-07, D-49, D-50 | study-api, agent-api, frontend | a definir | planejado |
 | RF-30 | Should (prioridade: premissa) | F1-11 (#21), F1-12 (#22), F5-03 (#41) | -- | D-09, D-13, D-49, D-51, D-56 | study-api, frontend | a definir | planejado |
 | RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | a definir | planejado |

@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); `rules.py` completo com TDD e 100% cobertura de ramos (issues #15, #16, #17); banco de questões lote 1 e carregador idempotente (issue #18); endpoints `/users`, `/topics` e `/health` (issue #19); endpoints `/questions/next`, `/answers` e `/review-queue` (issue #20); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); `rules.py` completo com TDD e 100% cobertura de ramos (issues #15, #16, #17); banco de questões lote 1 e carregador idempotente (issue #18); endpoints `/users`, `/topics` e `/health` (issue #19); endpoints `/questions/next`, `/answers` e `/review-queue` (issue #20); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21); endpoint de progresso (`GET /users/{id}/progress`, agregações SQL sem N+1, pontos fracos, prontidão, prévia da fila, histórico e regras das não pontuadas `RN-10`, issue #22). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #21. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #22. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -98,7 +98,7 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | `ReviewQueueOut` (`ReviewQueueItem`) | Fila de revisão vencida | Carrega `QuestionPublic`; sem campos proibidos |
 | `MockExamCreate` → `MockExamPublic` | Criação de simulado completo (`kind="full"`) ou de domínio (`kind="domain"`) | `extra="forbid"`, sem campos proibidos nem marcador de questão não pontuada (`INV-69`) |
 | `MockExamSubmit` → `MockExamResult` | Submissão e releitura de simulado | `estimate_warning` obrigatório (`INV-32`); `DomainResultOut` sem nota por domínio (`INV-55`); `MockExamQuestionFeedback.scored` revela as 15 não pontuadas no completo (`INV-69`) |
-| `ProgressOut` | Progresso agregado, `due_reviews_preview` (≤5, sem texto da questão), `active_mock_exam`, `mock_history` (≤10) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
+| `ProgressOut` | Progresso agregado (`GET /users/{id}/progress`, issue #22): agregações SQL sem N+1 (`ProgressQueryRepository`), acerto geral (só pontuadas), taxa de aprovação (só completos finalizados), `by_domain` (4 domínios, só pontuadas), `by_topic` (19 tópicos, todas + tempo médio avulso), `days_to_exam` (`None` sem data ou se prova passada, com `exam_date_passed=True`), `weak_points`, `readiness`, `due_reviews_preview` (≤5, sem texto), `active_mock_exam`, `mock_history` (≤10, com `RF-32` gravado) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
 | `ErrorResponse` e `MockExamRefusedError` | Erros padronizados `404`/`409`/`422`; corpo do `409` do completo recusado com `reason` (`bank_too_small` ou `domain_short`, `RF-31`, `INV-71`) e `shortages` | Sem stack trace nem detalhes internos |
 
 *As rotas de negócio entram nas issues #19 a #22.*

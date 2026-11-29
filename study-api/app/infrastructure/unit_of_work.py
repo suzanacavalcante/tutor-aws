@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
     SQLAlchemyMockExamRepository,
+    SQLAlchemyProgressQueryRepository,
     SQLAlchemyQuestionRepository,
     SQLAlchemyReviewStateRepository,
     SQLAlchemyServedQuestionRepository,
@@ -29,6 +30,7 @@ class SQLAlchemyUnitOfWork:
         self.review_states = SQLAlchemyReviewStateRepository(self._session)
         self.mock_exams = SQLAlchemyMockExamRepository(self._session)
         self.served_questions = SQLAlchemyServedQuestionRepository(self._session)
+        self.progress = SQLAlchemyProgressQueryRepository(self._session)
         return self
 
     def __exit__(

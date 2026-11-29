@@ -1,11 +1,18 @@
 """Adaptadores de repositório em SQLAlchemy 2 com mapeamento ORM <-> domínio (issue #13)."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.application.ports import (
+    AttemptTotals,
+    DueReviewPreviewRow,
+    FinishedMockExamRow,
+    TopicAggregate,
+)
 from app.domain.entities import (
     Attempt,
     MockExam,
@@ -491,3 +498,208 @@ class SQLAlchemyServedQuestionRepository:
         row.answered_at = answered_at
         self._session.flush()
         return _to_served_question(row)
+
+
+class SQLAlchemyProgressQueryRepository:
+    """Consultas agregadas em SQL para `GET /users/{id}/progress` (sem N+1, issue #22)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_attempt_totals(self, user_id: str) -> AttemptTotals:
+        stmt = select(
+            func.count(AttemptORM.id),
+            func.coalesce(func.sum(case((AttemptORM.scored.is_(True), 1), else_=0)), 0),
+            func.coalesce(
+                func.sum(
+                    case(
+                        ((AttemptORM.scored.is_(True)) & (AttemptORM.correct.is_(True)), 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        ).where(AttemptORM.user_id == user_id)
+        row = self._session.execute(stmt).one()
+        return AttemptTotals(
+            total_answered=int(row[0] or 0),
+            scored_answered=int(row[1] or 0),
+            scored_correct=int(row[2] or 0),
+        )
+
+    def get_scored_domain_stats(self, user_id: str) -> dict[DomainId, tuple[int, int]]:
+        stmt = (
+            select(
+                QuestionORM.domain,
+                func.count(AttemptORM.id),
+                func.coalesce(func.sum(case((AttemptORM.correct.is_(True), 1), else_=0)), 0),
+            )
+            .join(QuestionORM, QuestionORM.id == AttemptORM.question_id)
+            .where(AttemptORM.user_id == user_id, AttemptORM.scored.is_(True))
+            .group_by(QuestionORM.domain)
+        )
+        rows = self._session.execute(stmt).all()
+        return {cast(DomainId, row[0]): (int(row[1]), int(row[2])) for row in rows}
+
+    def get_topic_stats(self, user_id: str) -> dict[TopicId, TopicAggregate]:
+        standalone_time = case(
+            (AttemptORM.mock_exam_id.is_(None), AttemptORM.response_time_seconds),
+            else_=None,
+        )
+        stmt = (
+            select(
+                QuestionORM.topic,
+                func.count(AttemptORM.id),
+                func.coalesce(func.sum(case((AttemptORM.correct.is_(True), 1), else_=0)), 0),
+                func.avg(standalone_time),
+            )
+            .join(QuestionORM, QuestionORM.id == AttemptORM.question_id)
+            .where(AttemptORM.user_id == user_id)
+            .group_by(QuestionORM.topic)
+        )
+        rows = self._session.execute(stmt).all()
+        return {
+            cast(TopicId, row[0]): TopicAggregate(
+                answered=int(row[1]),
+                correct=int(row[2]),
+                avg_response_time_seconds=round(float(row[3]), 2) if row[3] is not None else None,
+            )
+            for row in rows
+        }
+
+    def get_due_reviews_summary(
+        self,
+        user_id: str,
+        now: datetime,
+        *,
+        preview_limit: int = 5,
+    ) -> tuple[int, list[DueReviewPreviewRow]]:
+        base_filter = (
+            ReviewStateORM.user_id == user_id,
+            ReviewStateORM.due_at <= now,
+            QuestionORM.is_active.is_(True),
+        )
+        count_stmt = (
+            select(func.count(ReviewStateORM.id))
+            .join(QuestionORM, QuestionORM.id == ReviewStateORM.question_id)
+            .where(*base_filter)
+        )
+        total_due = int(self._session.scalar(count_stmt) or 0)
+        if total_due == 0:
+            return 0, []
+
+        preview_stmt = (
+            select(
+                ReviewStateORM.question_id,
+                QuestionORM.domain,
+                QuestionORM.topic,
+                ReviewStateORM.due_at,
+            )
+            .join(QuestionORM, QuestionORM.id == ReviewStateORM.question_id)
+            .where(*base_filter)
+            .order_by(ReviewStateORM.due_at.asc(), ReviewStateORM.question_id.asc())
+            .limit(preview_limit)
+        )
+        rows = self._session.execute(preview_stmt).all()
+        preview = [
+            DueReviewPreviewRow(
+                question_id=row[0],
+                domain=cast(DomainId, row[1]),
+                topic=cast(TopicId, row[2]),
+                due_at=row[3],
+            )
+            for row in rows
+        ]
+        return total_due, preview
+
+    def get_full_mock_pass_stats(
+        self,
+        user_id: str,
+        *,
+        passing_score: int,
+    ) -> tuple[int, int]:
+        stmt = select(
+            func.count(MockExamORM.id),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (MockExamORM.estimated_scaled_score >= passing_score, 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        ).where(
+            MockExamORM.user_id == user_id,
+            MockExamORM.kind == "full",
+            MockExamORM.status == "finished",
+        )
+        row = self._session.execute(stmt).one()
+        return int(row[0] or 0), int(row[1] or 0)
+
+    def list_recent_finished_mock_exams(
+        self,
+        user_id: str,
+        *,
+        limit: int = 10,
+    ) -> list[FinishedMockExamRow]:
+        stmt = (
+            select(
+                MockExamORM.id,
+                MockExamORM.kind,
+                MockExamORM.domain,
+                MockExamORM.finished_at,
+                MockExamORM.score_pct,
+                MockExamORM.estimated_scaled_score,
+                MockExamORM.repeated_scored_count,
+            )
+            .where(
+                MockExamORM.user_id == user_id,
+                MockExamORM.status == "finished",
+                MockExamORM.finished_at.is_not(None),
+                MockExamORM.score_pct.is_not(None),
+            )
+            .order_by(MockExamORM.finished_at.desc(), MockExamORM.id.desc())
+            .limit(limit)
+        )
+        rows = self._session.execute(stmt).all()
+        return [
+            FinishedMockExamRow(
+                id=row[0],
+                kind=cast(MockExamKind, row[1]),
+                domain=cast(DomainId, row[2]) if row[2] is not None else None,
+                finished_at=row[3],
+                score_pct=float(row[4]),
+                estimated_scaled_score=int(row[5]) if row[5] is not None else None,
+                repeated_scored_count=int(row[6]) if row[6] is not None else None,
+            )
+            for row in rows
+        ]
+
+    def get_scored_domain_stats_by_mock_exams(
+        self,
+        mock_exam_ids: Sequence[str],
+    ) -> dict[str, dict[DomainId, tuple[int, int]]]:
+        if not mock_exam_ids:
+            return {}
+        stmt = (
+            select(
+                AttemptORM.mock_exam_id,
+                QuestionORM.domain,
+                func.count(AttemptORM.id),
+                func.coalesce(func.sum(case((AttemptORM.correct.is_(True), 1), else_=0)), 0),
+            )
+            .join(QuestionORM, QuestionORM.id == AttemptORM.question_id)
+            .where(
+                AttemptORM.mock_exam_id.in_(list(mock_exam_ids)),
+                AttemptORM.scored.is_(True),
+            )
+            .group_by(AttemptORM.mock_exam_id, QuestionORM.domain)
+        )
+        rows = self._session.execute(stmt).all()
+        result: dict[str, dict[DomainId, tuple[int, int]]] = {}
+        for row in rows:
+            exam_id = str(row[0])
+            dom = cast(DomainId, row[1])
+            result.setdefault(exam_id, {})[dom] = (int(row[2]), int(row[3]))
+        return result
