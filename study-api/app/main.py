@@ -11,6 +11,7 @@ from sqlalchemy import Engine
 from app.api.errors import register_exception_handlers
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.routers.health import router as health_router
+from app.api.routers.study import router as study_router
 from app.api.routers.topics import router as topics_router
 from app.api.routers.users import router as users_router
 from app.application.ports import Clock
@@ -79,6 +80,7 @@ def create_app(
     fastapi_app.include_router(health_router)
     fastapi_app.include_router(users_router)
     fastapi_app.include_router(topics_router)
+    fastapi_app.include_router(study_router)
 
     return fastapi_app
 
