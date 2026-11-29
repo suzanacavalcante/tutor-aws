@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.entities import (
@@ -396,7 +396,9 @@ def _seed_user_and_questions(db_session: Session, *qids: str) -> None:
 
 def _assert_flush_violates(db_session: Session, row: object) -> None:
     db_session.add(row)
-    with pytest.raises(IntegrityError):
+    # No Postgres, VARCHAR(n) recusa o excesso com DataError antes do CHECK; no SQLite, o CHECK
+    # levanta IntegrityError. Os dois provam que o banco recusa a linha.
+    with pytest.raises((IntegrityError, DataError)):
         db_session.flush()
     db_session.rollback()
 
