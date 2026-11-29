@@ -5,6 +5,7 @@ será ampliada na F1-14 (#24).
 """
 
 import ast
+import sys
 from pathlib import Path
 
 from fastapi.routing import APIRoute
@@ -14,36 +15,54 @@ from app.main import create_app
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 
 
+def _package_of(path: Path) -> list[str]:
+    """Pacote do arquivo: app/domain/x.py e app/domain/__init__.py -> ["app", "domain"]."""
+    parts = list(path.relative_to(APP_DIR.parent).with_suffix("").parts)
+    return parts[:-1]
+
+
 def _imports_in_file(path: Path) -> set[str]:
+    """Módulos importados, com imports relativos resolvidos a partir do pacote do arquivo."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
+    package = _package_of(path)
     found: set[str] = set()
+
+    def add(name: str) -> None:
+        found.add(name)
+        found.add(name.split(".")[0])
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                found.add(alias.name)
-                found.add(alias.name.split(".")[0])
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module)
-            found.add(node.module.split(".")[0])
+                add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                if node.module:
+                    add(node.module)
+                continue
+            base = package[: len(package) - (node.level - 1)]
+            if node.module:
+                add(".".join([*base, node.module]))
+            else:
+                # `from .. import api` importa o submódulo `api` do pacote base.
+                for alias in node.names:
+                    add(".".join([*base, alias.name]))
     return found
 
 
-def test_domain_nao_importa_framework_nem_camadas_externas() -> None:
-    proibidos = {
-        "fastapi",
-        "sqlalchemy",
-        "pydantic",
-        "pydantic_settings",
-        "app.application",
-        "app.infrastructure",
-        "app.api",
-    }
+def _permitido_no_domain(imp: str) -> bool:
+    if imp.split(".")[0] in sys.stdlib_module_names:
+        return True
+    # "app" sozinho aparece como raiz de "app.domain.*"; o nome completo é checado à parte.
+    return imp in ("app", "app.domain") or imp.startswith("app.domain.")
+
+
+def test_domain_so_importa_stdlib_e_o_proprio_domain() -> None:
+    """Regra 1 como lista de permissão: biblioteca padrão e `app.domain`."""
     for py_file in (APP_DIR / "domain").rglob("*.py"):
         imports = _imports_in_file(py_file)
-        violacoes = {
-            imp for imp in imports if any(imp == p or imp.startswith(f"{p}.") for p in proibidos)
-        }
-        assert not violacoes, f"{py_file.name} importou módulos proibidos: {violacoes}"
+        violacoes = {imp for imp in imports if not _permitido_no_domain(imp)}
+        assert not violacoes, f"{py_file.name} importou módulos fora da permissão: {violacoes}"
 
 
 def test_application_nao_importa_framework_nem_bordas() -> None:

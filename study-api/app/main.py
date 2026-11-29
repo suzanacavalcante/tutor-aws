@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from pydantic import ValidationError
 from sqlalchemy import Engine
 
 from app.api.errors import register_exception_handlers
@@ -39,14 +40,32 @@ def create_app(
     seed_path: Path | None = DEFAULT_SEED_PATH,
     load_seed_on_startup: bool = True,
 ) -> FastAPI:
-    """Cria e compõe a aplicação FastAPI da study-api."""
-    app_settings = settings or get_settings()
+    """Cria e compõe a aplicação FastAPI da study-api.
+
+    Fail-fast: sem `DATABASE_URL` ou com o banco inacessível, encerra com `SystemExit`
+    e um log JSON curto, sem traceback (o uvicorn usa `--factory`).
+    """
+    if settings is None:
+        try:
+            settings = get_settings()
+        except ValidationError as exc:
+            configure_logging("INFO")
+            campos = sorted(str(err["loc"][0]).upper() for err in exc.errors() if err["loc"])
+            logger.error("invalid configuration", extra={"missing_or_invalid": campos})
+            raise SystemExit(
+                f"study-api: configuração inválida ou ausente: {', '.join(campos)}"
+            ) from None
+    app_settings = settings
     configure_logging(app_settings.log_level)
 
     db_engine = engine or create_db_engine(app_settings.database_url)
     owns_engine = engine is None
     session_factory = create_session_factory(db_engine)
     health_checker = SQLAlchemyHealthChecker(db_engine)
+    if owns_engine and not health_checker.is_healthy():
+        db_engine.dispose()
+        logger.error("database unreachable at startup")
+        raise SystemExit("study-api: banco de dados inacessível no startup")
     app_clock = clock or SystemClock()
 
     @asynccontextmanager
@@ -85,6 +104,3 @@ def create_app(
     fastapi_app.include_router(mock_exams_router)
 
     return fastapi_app
-
-
-app = create_app()
