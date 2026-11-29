@@ -10,19 +10,24 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from app.api.schemas import (
+    DOMAIN_ESTIMATE_WARNING_TEXT,
     ESTIMATE_WARNING_TEXT,
     FORBIDDEN_PUBLIC_FIELDS,
     FORBIDDEN_UNSCORED_FIELDS,
+    REPEATED_WARNING_TEXT,
+    REPEATED_WARNING_THRESHOLD,
     ActiveMockExamOut,
     AnswerRequest,
     AnswerResult,
     DomainResultOut,
     DomainShortage,
     MockExamCreate,
+    MockExamHistoryItem,
     MockExamPublic,
     MockExamQuestionFeedback,
     MockExamRefusedError,
     MockExamResult,
+    MockExamSubmit,
     NextQuestionsRequest,
     ProgressOut,
     QuestionPublic,
@@ -53,6 +58,105 @@ def _collect_schema_keys(schema: dict[str, Any]) -> set[str]:
     if isinstance(items, dict):
         keys.update(_collect_schema_keys(items))
     return keys
+
+
+def _collect_dump_keys(value: Any) -> set[str]:
+    """Coleta as chaves de um dump real (pega `@computed_field` e `serialization_alias`)."""
+    keys: set[str] = set()
+    if isinstance(value, dict):
+        for key, sub in value.items():
+            keys.add(key)
+            keys.update(_collect_dump_keys(sub))
+    elif isinstance(value, list):
+        for sub in value:
+            keys.update(_collect_dump_keys(sub))
+    return keys
+
+
+def _public_keys(model_cls: type[BaseModel], instance: BaseModel | None = None) -> set[str]:
+    """Chaves expostas: JSON Schema de validação e de serialização e, se houver, dump real."""
+    keys = _collect_schema_keys(model_cls.model_json_schema(mode="validation"))
+    keys |= _collect_schema_keys(model_cls.model_json_schema(mode="serialization"))
+    if instance is not None:
+        keys |= _collect_dump_keys(instance.model_dump(mode="json", by_alias=True))
+    return keys
+
+
+_NOW = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
+
+
+def _question_public() -> QuestionPublic:
+    return QuestionPublic(
+        id="q1",
+        domain="cloud_concepts",
+        topic="cloud_benefits",
+        difficulty="easy",
+        text="Question?",
+        options={"A": "One", "B": "Two"},
+        multi_select=False,
+    )
+
+
+def _domain_result() -> DomainResultOut:
+    return DomainResultOut(
+        domain="cloud_concepts",
+        name_pt="Conceitos de Nuvem",
+        correct=10,
+        total=12,
+        accuracy_pct=83.3,
+        band="atencao",
+        low_sample_warning=False,
+    )
+
+
+def _public_samples() -> dict[type[BaseModel], BaseModel]:
+    question = _question_public()
+    review_item = ReviewQueueItem(question=question, box=1, due_at=_NOW)
+    active = ActiveMockExamOut(id="m1", kind="full", started_at=_NOW, deadline_at=_NOW)
+    history = MockExamHistoryItem(
+        id="m0",
+        kind="full",
+        finished_at=_NOW,
+        score_pct=80.0,
+        estimated_scaled_score=820,
+        estimate_warning=ESTIMATE_WARNING_TEXT,
+        passed=True,
+        repeated_scored_count=REPEATED_WARNING_THRESHOLD,
+        repeated_warning=REPEATED_WARNING_TEXT,
+        by_domain=[_domain_result()],
+    )
+    preview = ReviewQueuePreviewItem(
+        question_id="q1", domain="cloud_concepts", topic="cloud_benefits", due_at=_NOW
+    )
+    return {
+        QuestionPublic: question,
+        ReviewQueueItem: review_item,
+        ReviewQueueOut: ReviewQueueOut(total_due=1, items=[review_item]),
+        MockExamPublic: MockExamPublic(
+            id="m1",
+            user_id="u1",
+            kind="full",
+            status="in_progress",
+            started_at=_NOW,
+            deadline_at=_NOW,
+            questions=[question],
+        ),
+        ActiveMockExamOut: active,
+        ProgressOut: ProgressOut(
+            user_id="u1",
+            total_answered=1,
+            readiness="inicial",
+            by_domain=[],
+            by_topic=[],
+            weak_points=[],
+            due_reviews_count=1,
+            due_reviews_preview=[preview],
+            active_mock_exam=active,
+            mock_history=[history],
+            server_time=_NOW,
+        ),
+        ReviewQueuePreviewItem: preview,
+    }
 
 
 # --- INV-01, INV-02, INV-03 (UserCreate e UserUpdate) ---------------------------------
@@ -134,17 +238,18 @@ def test_inv_51_next_questions_e_mock_create_usam_exam_spec() -> None:
 def test_inv_10_e_inv_69_schemas_publicos_nao_declaram_campos_proibidos(
     model_cls: type[BaseModel],
 ) -> None:
-    keys = _collect_schema_keys(model_cls.model_json_schema())
+    keys = _public_keys(model_cls, _public_samples()[model_cls])
     assert keys.isdisjoint(FORBIDDEN_PUBLIC_FIELDS), keys & FORBIDDEN_PUBLIC_FIELDS
     assert keys.isdisjoint(FORBIDDEN_UNSCORED_FIELDS), keys & FORBIDDEN_UNSCORED_FIELDS
 
 
 def test_inv_10_progress_e_preview_sem_campos_proibidos_nem_texto_de_questao() -> None:
-    progress_keys = _collect_schema_keys(ProgressOut.model_json_schema())
+    samples = _public_samples()
+    progress_keys = _public_keys(ProgressOut, samples[ProgressOut])
     assert progress_keys.isdisjoint(FORBIDDEN_PUBLIC_FIELDS)
     assert progress_keys.isdisjoint(FORBIDDEN_UNSCORED_FIELDS)
 
-    preview_keys = _collect_schema_keys(ReviewQueuePreviewItem.model_json_schema())
+    preview_keys = _public_keys(ReviewQueuePreviewItem, samples[ReviewQueuePreviewItem])
     assert "text" not in preview_keys
     assert "options" not in preview_keys
 
@@ -169,6 +274,20 @@ def test_inv_10_question_public_rejeita_campos_extras_proibidos() -> None:
 def test_answer_request_e_answer_result_apos_resposta() -> None:
     req = AnswerRequest(question_id="q1", selected=["A"])
     assert req.selected == ["A"]
+    assert AnswerRequest(question_id="q1", selected=[" B ", "E"]).selected == ["B", "E"]
+
+    bad_selections: list[list[str]] = [
+        [],
+        ["A", "A"],
+        ["a"],
+        ["AB"],
+        ["1"],
+        [" "],
+        [chr(ord("A") + i) for i in range(26)] + ["A"],
+    ]
+    for bad in bad_selections:
+        with pytest.raises(ValidationError):
+            AnswerRequest(question_id="q1", selected=bad)
 
     res = AnswerResult(
         correct=True,
@@ -247,6 +366,7 @@ def test_inv_32_e_inv_69_mock_exam_result_revela_15_nao_pontuadas_e_exige_aviso(
         questions=questions,
     )
     assert result.estimate_warning == ESTIMATE_WARNING_TEXT
+    assert result.repeated_warning is None
     assert sum(1 for q in result.questions if q.scored) == 50
     assert sum(1 for q in result.questions if not q.scored) == 15
 
@@ -305,3 +425,181 @@ def test_rf_31_schema_de_recusa_de_simulado_completo() -> None:
             reason="questions_locked",  # type: ignore[arg-type]
             shortages=[],
         )
+
+
+# --- UserUpdate: null explícito (D-47) ------------------------------------------------
+
+
+def test_user_update_rejeita_null_em_nome_e_nivel_e_aceita_null_na_data() -> None:
+    for field in ("name", "level"):
+        with pytest.raises(ValidationError):
+            UserUpdate.model_validate({field: None})
+
+    removed = UserUpdate.model_validate({"exam_date": None})
+    assert removed.exam_date is None
+    assert "exam_date" in removed.model_fields_set
+
+    omitted = UserUpdate.model_validate({})
+    assert omitted.name is None and omitted.level is None
+    assert omitted.model_fields_set == set()
+
+
+# --- MockExamSubmit (D-03, INV-28) ----------------------------------------------------
+
+
+def test_mock_exam_submit_aceita_em_branco_e_valida_chaves() -> None:
+    assert MockExamSubmit().answers == {}
+    submit = MockExamSubmit(answers={"q1": [" A "], "q2": []})
+    assert submit.answers == {"q1": ["A"], "q2": []}
+
+    full = {f"q{i}": ["A"] for i in range(65)}
+    assert len(MockExamSubmit(answers=full).answers) == 65
+
+    bad_answers: list[dict[str, list[str]]] = [
+        {**full, "q65": ["A"]},
+        {"q1": ["A", "A"]},
+        {"q1": ["a"]},
+        {"  ": ["A"]},
+        {"q1": ["A"], " q1 ": ["B"]},
+    ]
+    for bad in bad_answers:
+        with pytest.raises(ValidationError):
+            MockExamSubmit(answers=bad)
+
+
+# --- RF-32, INV-73, D-59, INV-69, FN-08, D-51, D-56 (resultado e histórico) -----------
+
+
+def _feedback(i: int, *, scored: bool) -> MockExamQuestionFeedback:
+    return MockExamQuestionFeedback(
+        question_id=f"q{i}",
+        domain="cloud_concepts",
+        topic="cloud_benefits",
+        selected=["A"],
+        correct=True,
+        scored=scored,
+        correct_keys=["A"],
+        explanation="Explicação.",
+        why_wrong={"B": "Errada"},
+        source_ref="https://docs.aws.amazon.com/",
+    )
+
+
+def _full_questions(unscored: int = 15) -> list[MockExamQuestionFeedback]:
+    return [_feedback(i, scored=i > unscored) for i in range(1, 66)]
+
+
+def _result(**overrides: Any) -> MockExamResult:
+    data: dict[str, Any] = {
+        "id": "m1",
+        "user_id": "u1",
+        "kind": "full",
+        "status": "finished",
+        "finish_mode": "manual",
+        "started_at": _NOW,
+        "finished_at": _NOW,
+        "score_pct": 80.0,
+        "estimated_scaled_score": 820,
+        "passed": True,
+        "repeated_scored_count": 0,
+        "by_domain": [_domain_result()],
+        "questions": _full_questions(),
+    }
+    data.update(overrides)
+    return MockExamResult.model_validate(data)
+
+
+def _domain_result_overrides() -> dict[str, Any]:
+    return {
+        "kind": "domain",
+        "domain": "cloud_concepts",
+        "estimated_scaled_score": None,
+        "passed": None,
+        "repeated_scored_count": None,
+        "questions": [_feedback(i, scored=True) for i in range(1, 11)],
+    }
+
+
+def test_rf_32_rotulo_de_repetidas_se_e_somente_se_atinge_o_limiar() -> None:
+    below = REPEATED_WARNING_THRESHOLD - 1
+    assert _result(repeated_scored_count=below).repeated_warning is None
+    at = _result(
+        repeated_scored_count=REPEATED_WARNING_THRESHOLD, repeated_warning=REPEATED_WARNING_TEXT
+    )
+    assert at.repeated_warning == REPEATED_WARNING_TEXT
+
+    invalid: list[dict[str, Any]] = [
+        {"repeated_scored_count": None},
+        {"repeated_scored_count": below, "repeated_warning": REPEATED_WARNING_TEXT},
+        {"repeated_scored_count": REPEATED_WARNING_THRESHOLD},
+        {"repeated_scored_count": 12, "repeated_warning": "outro texto"},
+        {**_domain_result_overrides(), "repeated_scored_count": 0},
+        {**_domain_result_overrides(), "repeated_warning": REPEATED_WARNING_TEXT},
+    ]
+    for overrides in invalid:
+        with pytest.raises(ValidationError):
+            _result(**overrides)
+
+
+def test_inv_69_completo_exige_15_nao_pontuadas_e_passed_dominio_nenhuma() -> None:
+    for overrides in (
+        {"questions": _full_questions(unscored=14)},
+        {"questions": _full_questions(unscored=16)},
+        {"passed": None},
+        {**_domain_result_overrides(), "questions": [_feedback(1, scored=False)]},
+    ):
+        with pytest.raises(ValidationError):
+            _result(**overrides)
+
+
+def test_d_51_aviso_de_estimativa_conforme_o_tipo_de_simulado() -> None:
+    domain = _result(**_domain_result_overrides())
+    assert domain.estimate_warning == DOMAIN_ESTIMATE_WARNING_TEXT
+    assert "nota estimada" not in domain.estimate_warning.lower().split(";")[0]
+    assert _result().estimate_warning == ESTIMATE_WARNING_TEXT
+
+    with pytest.raises(ValidationError):
+        _result(**_domain_result_overrides(), estimate_warning=ESTIMATE_WARNING_TEXT)
+    with pytest.raises(ValidationError):
+        _result(estimate_warning=DOMAIN_ESTIMATE_WARNING_TEXT)
+
+
+def test_inv_60_historico_completo_com_nota_exige_aviso_e_contagem() -> None:
+    base: dict[str, Any] = {
+        "id": "m0",
+        "kind": "full",
+        "finished_at": _NOW,
+        "score_pct": 80.0,
+        "estimated_scaled_score": 820,
+        "estimate_warning": ESTIMATE_WARNING_TEXT,
+        "passed": True,
+        "repeated_scored_count": 0,
+        "by_domain": [_domain_result()],
+    }
+    assert MockExamHistoryItem.model_validate(base).estimate_warning == ESTIMATE_WARNING_TEXT
+    domain_item = {
+        **base,
+        "kind": "domain",
+        "domain": "cloud_concepts",
+        "estimated_scaled_score": None,
+        "estimate_warning": None,
+        "passed": None,
+        "repeated_scored_count": None,
+    }
+    assert MockExamHistoryItem.model_validate(domain_item).kind == "domain"
+
+    for overrides in (
+        {"estimate_warning": None},
+        {"estimate_warning": DOMAIN_ESTIMATE_WARNING_TEXT},
+        {"repeated_scored_count": None},
+        {"repeated_scored_count": 10},
+    ):
+        with pytest.raises(ValidationError):
+            MockExamHistoryItem.model_validate({**base, **overrides})
+    for overrides in (
+        {"estimate_warning": ESTIMATE_WARNING_TEXT},
+        {"repeated_scored_count": 0},
+        {"estimated_scaled_score": 820},
+    ):
+        with pytest.raises(ValidationError):
+            MockExamHistoryItem.model_validate({**domain_item, **overrides})
