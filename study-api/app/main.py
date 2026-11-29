@@ -11,7 +11,11 @@ from sqlalchemy import Engine
 from app.api.errors import register_exception_handlers
 from app.api.middleware import CorrelationIdMiddleware
 from app.api.routers.health import router as health_router
+from app.api.routers.topics import router as topics_router
+from app.api.routers.users import router as users_router
+from app.application.ports import Clock
 from app.config import Settings, get_settings
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.db import (
     SQLAlchemyHealthChecker,
     create_db_engine,
@@ -19,6 +23,7 @@ from app.infrastructure.db import (
     init_db,
 )
 from app.infrastructure.seed import DEFAULT_SEED_PATH, load_seed
+from app.infrastructure.unit_of_work import SQLAlchemyUnitOfWork
 from app.logging import configure_logging
 
 logger = logging.getLogger("study_api.startup")
@@ -28,6 +33,7 @@ def create_app(
     settings: Settings | None = None,
     *,
     engine: Engine | None = None,
+    clock: Clock | None = None,
     seed_path: Path | None = DEFAULT_SEED_PATH,
     load_seed_on_startup: bool = True,
 ) -> FastAPI:
@@ -39,6 +45,7 @@ def create_app(
     owns_engine = engine is None
     session_factory = create_session_factory(db_engine)
     health_checker = SQLAlchemyHealthChecker(db_engine)
+    app_clock = clock or SystemClock()
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
@@ -64,10 +71,14 @@ def create_app(
     fastapi_app.state.engine = db_engine
     fastapi_app.state.session_factory = session_factory
     fastapi_app.state.health_checker = health_checker
+    fastapi_app.state.uow_factory = lambda: SQLAlchemyUnitOfWork(session_factory)
+    fastapi_app.state.clock = app_clock
 
     fastapi_app.add_middleware(CorrelationIdMiddleware)
     register_exception_handlers(fastapi_app)
     fastapi_app.include_router(health_router)
+    fastapi_app.include_router(users_router)
+    fastapi_app.include_router(topics_router)
 
     return fastapi_app
 

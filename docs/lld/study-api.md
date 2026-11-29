@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); `rules.py` completo com TDD e 100% cobertura de ramos (issues #15, #16, #17); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21, INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); `rules.py` completo com TDD e 100% cobertura de ramos (issues #15, #16, #17); banco de questões lote 1 e carregador idempotente (issue #18); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #18 (domínio, persistência, schemas, regras puras e seed lote 1). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #19 (domínio, persistência, schemas, regras puras, seed lote 1 e endpoints `/users`, `/topics`, `/health`). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
