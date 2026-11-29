@@ -12,12 +12,8 @@ from typing import Protocol
 from app.domain.entities import (
     Attempt,
     MockExam,
-<<<<<<< HEAD
-    MockExamFinishMode,
     MockExamKind,
-=======
     MockExamSubmitMode,
->>>>>>> issue-21-mock-exam-endpoints
     Question,
     ReviewState,
     ServedQuestion,

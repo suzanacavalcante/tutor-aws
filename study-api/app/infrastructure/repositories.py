@@ -4,11 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, cast
 
-<<<<<<< HEAD
-from sqlalchemy import case, func, select
-=======
-from sqlalchemy import CursorResult, Update, select, update
->>>>>>> issue-21-mock-exam-endpoints
+from sqlalchemy import CursorResult, Update, case, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.application.ports import (
