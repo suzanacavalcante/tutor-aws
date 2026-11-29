@@ -4,11 +4,11 @@ Usa somente a biblioteca padrão (ADR-0008, D-23, INV-41).
 Nomes e termos seguem `docs/dominio/glossario.md` e `docs/dominio/agregados-e-invariantes.md`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Literal
 
-from app.domain.errors import ValidationError
+from app.domain.errors import ConflictError, ValidationError
 from app.domain.exam_spec import DURATION_MINUTES, DomainId, TopicId
 
 UserLevel = Literal["iniciante", "intermediario"]
@@ -16,12 +16,14 @@ QuestionDifficulty = Literal["easy", "medium", "hard"]
 MockExamKind = Literal["full", "domain"]
 MockExamStatus = Literal["in_progress", "finished", "abandoned"]
 MockExamFinishMode = Literal["manual", "automatic", "abandoned"]
+MockExamSubmitMode = Literal["manual", "automatic"]
 
 VALID_USER_LEVELS: frozenset[str] = frozenset({"iniciante", "intermediario"})
 VALID_DIFFICULTIES: frozenset[str] = frozenset({"easy", "medium", "hard"})
 VALID_MOCK_EXAM_KINDS: frozenset[str] = frozenset({"full", "domain"})
 VALID_MOCK_EXAM_STATUSES: frozenset[str] = frozenset({"in_progress", "finished", "abandoned"})
 VALID_FINISH_MODES: frozenset[str] = frozenset({"manual", "automatic", "abandoned"})
+VALID_SUBMIT_MODES: frozenset[str] = frozenset({"manual", "automatic"})
 
 MAX_USER_NAME_LENGTH = 50
 MIN_LEITNER_BOX = 1
@@ -77,6 +79,8 @@ class Attempt:
     """AG-03 Tentativa: histórico imutável de resposta do aluno (INV-16).
 
     `scored` separa tentativas pontuadas das 15 não pontuadas do simulado completo (RN-10).
+    É obrigatório (sem padrão) para que quem grava a tentativa decida explicitamente;
+    tentativa avulsa (sem `mock_exam_id`) é sempre pontuada.
     `response_time_seconds` existe somente no estudo avulso (`answered_at - served_at`, INV-66).
     """
 
@@ -86,11 +90,13 @@ class Attempt:
     selected: tuple[str, ...]
     correct: bool
     answered_at: datetime
+    scored: bool
     mock_exam_id: str | None = None
-    scored: bool = True
     response_time_seconds: float | None = None
 
     def __post_init__(self) -> None:
+        if self.mock_exam_id is None and not self.scored:
+            raise ValidationError("Tentativa avulsa é sempre pontuada (RN-10).")
         if self.mock_exam_id is not None and self.response_time_seconds is not None:
             raise ValidationError("Tentativa de simulado não tem tempo por questão (INV-66).")
         if self.response_time_seconds is not None and self.response_time_seconds < 0:
@@ -175,6 +181,68 @@ class MockExam:
         question_ids = [item.question_id for item in self.items]
         if len(question_ids) != len(set(question_ids)):
             raise ValidationError("Questões de um simulado devem ser distintas (INV-26).")
+
+        self._validate_state()
+
+    def _validate_state(self) -> None:
+        """Coerência entre estado, modo de término e pontuação (AG-05)."""
+        scores = (self.score_pct, self.estimated_scaled_score, self.repeated_scored_count)
+        if self.status == "in_progress":
+            if self.finish_mode is not None or self.finished_at is not None:
+                raise ValidationError("Simulado em andamento não tem término.")
+            if any(value is not None for value in scores):
+                raise ValidationError("Simulado em andamento não tem pontuação.")
+        elif self.status == "abandoned":
+            if self.finish_mode != "abandoned" or self.finished_at is None:
+                raise ValidationError(
+                    "Simulado abandonado exige finish_mode='abandoned' e finished_at."
+                )
+            if any(value is not None for value in scores):
+                raise ValidationError("Simulado abandonado não tem pontuação.")
+        else:
+            if self.finish_mode not in VALID_SUBMIT_MODES or self.finished_at is None:
+                raise ValidationError(
+                    "Simulado finalizado exige finish_mode manual ou automatic e finished_at."
+                )
+            if self.score_pct is None:
+                raise ValidationError("Simulado finalizado exige score_pct.")
+            # D-51, INV-33: nota estimada existe somente (e sempre) no simulado completo
+            if self.kind == "full" and self.estimated_scaled_score is None:
+                raise ValidationError("Simulado completo finalizado exige nota estimada.")
+        if self.kind == "domain" and self.estimated_scaled_score is not None:
+            raise ValidationError("Simulado de domínio não tem nota estimada (D-51).")
+
+    def _require_in_progress(self) -> None:
+        if self.status != "in_progress":
+            raise ConflictError(f"Simulado {self.id} não está em andamento.")
+
+    def finish(
+        self,
+        *,
+        finish_mode: MockExamSubmitMode,
+        finished_at: datetime,
+        score_pct: float,
+        estimated_scaled_score: int | None,
+        repeated_scored_count: int | None,
+    ) -> "MockExam":
+        """Finaliza o simulado em andamento; devolve um novo agregado validado."""
+        self._require_in_progress()
+        if finish_mode not in VALID_SUBMIT_MODES:
+            raise ValidationError(f"Modo de envio inválido: {finish_mode!r}.")
+        return replace(
+            self,
+            status="finished",
+            finish_mode=finish_mode,
+            finished_at=finished_at,
+            score_pct=score_pct,
+            estimated_scaled_score=estimated_scaled_score,
+            repeated_scored_count=repeated_scored_count,
+        )
+
+    def abandon(self, *, finished_at: datetime) -> "MockExam":
+        """Marca o simulado em andamento como abandonado; devolve um novo agregado."""
+        self._require_in_progress()
+        return replace(self, status="abandoned", finish_mode="abandoned", finished_at=finished_at)
 
     @property
     def question_ids(self) -> tuple[str, ...]:

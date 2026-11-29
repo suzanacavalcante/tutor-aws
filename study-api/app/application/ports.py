@@ -12,8 +12,12 @@ from typing import Protocol
 from app.domain.entities import (
     Attempt,
     MockExam,
+<<<<<<< HEAD
     MockExamFinishMode,
     MockExamKind,
+=======
+    MockExamSubmitMode,
+>>>>>>> issue-21-mock-exam-endpoints
     Question,
     ReviewState,
     ServedQuestion,
@@ -92,7 +96,7 @@ class MockExamRepository(Protocol):
         self,
         mock_exam_id: str,
         *,
-        finish_mode: MockExamFinishMode,
+        finish_mode: MockExamSubmitMode,
         finished_at: datetime,
         score_pct: float,
         estimated_scaled_score: int | None,
