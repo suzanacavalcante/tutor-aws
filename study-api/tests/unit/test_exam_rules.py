@@ -140,6 +140,7 @@ def test_inv_26_inv_67_inv_68_selecao_simulado_completo_deterministica() -> None
             selected=("A",),
             correct=True,
             answered_at=NOW - timedelta(days=1),
+            scored=True,
         ),
         Attempt(
             id="a1_older",
@@ -148,6 +149,7 @@ def test_inv_26_inv_67_inv_68_selecao_simulado_completo_deterministica() -> None
             selected=("B",),
             correct=False,
             answered_at=NOW - timedelta(days=5),
+            scored=True,
         ),
         Attempt(
             id="a2",
@@ -156,6 +158,7 @@ def test_inv_26_inv_67_inv_68_selecao_simulado_completo_deterministica() -> None
             selected=("A",),
             correct=True,
             answered_at=NOW - timedelta(days=10),
+            scored=True,
         ),
     ]
 
