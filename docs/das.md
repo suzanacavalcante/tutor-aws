@@ -24,7 +24,7 @@ Como ler as colunas:
 | RF-02 | Must | F1-01 (#11), F1-09 (#19), F2-02 (#27) | -- | D-12 | study-api, mcp-server | a definir | planejado |
 | RF-03 | Must | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0010, ADR-0015 | D-12, D-37, D-54, D-58, Q-04 | study-api (`seed/questions.json` e carregador) | a definir | planejado |
 | RF-04 | Must | F1-04 (#14), F1-10 (#20), F1-14 (#24), F2-02 (#27) | ADR-0001, RFC-0001 | D-12 | study-api, mcp-server | a definir | planejado |
-| RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | a definir | planejado |
+| RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RF-06 | Must | F1-07 (#17), F1-10 (#20) | ADR-0001, RFC-0001 | D-26 | study-api (`rules.py`: `grade`) | a definir | planejado |
 | RF-07 | Must | F1-10 (#20), F2-02 (#27), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, RFC-0001 | D-26 | study-api, mcp-server, eval | a definir | planejado |
 | RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | a definir | planejado |
@@ -106,7 +106,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 | RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | a definir | planejado |
 | RN-05 | F1-07 (#17), F1-11 (#21) | -- | D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`) | a definir | planejado |
 | RN-06 | F1-10 (#20), F1-11 (#21) | -- | D-08 | study-api | a definir | planejado |
-| RN-07 | F1-05 (#15) | -- | -- | study-api (`rules.py`: `pick_next_questions`) | a definir | planejado |
+| RN-07 | F1-05 (#15) | -- | -- | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RN-08 | F1-08 (#18), F3-05 (#33) | ADR-0010, ADR-0015 | -- | study-api, agent-api | a definir | planejado |
 | RN-09 | F1-04 (#14), F1-10 (#20) | ADR-0001 | -- | study-api | a definir | planejado |
 | RN-10 | F1-01 (#11), F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-08 (#18), F1-11 (#21), F1-12 (#22), F1-14 (#24), F1-16 (#76), F4-01 (#36) | ADR-0009 | D-04, D-05, D-11, D-13, D-51, D-52, D-57, D-58 | study-api, eval | a definir | planejado |
