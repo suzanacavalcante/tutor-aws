@@ -66,7 +66,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - [x] `grade` (inclui multi-select; #17)
   - [x] `score_exam`, faixas por domínio, ponto fraco e limiar de repetidas (no completo, só sobre as 50 pontuadas: RN-10, ADR-0009; #17)
   - [x] `readiness` (#17)
-- [ ] **1.5 Seed.** Lote 1 (#18): escrever pelo menos 65 questões originais em `seed/questions.json`, distribuídas pelos pesos dos domínios, com pelo menos 16, 19, 22 e 8 por domínio (D-58). Cada uma com explicação, `why_wrong` e `source_ref`. Depois, o carregador idempotente no startup, que registra a cobertura por domínio (RF-31). Lote 2 (#76): ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
+- [ ] **1.5 Seed.** Lote 1 (#18 — concluído, aguardando revisão factual no PR): 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Lote 2 (#76): ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
 - [ ] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
 - [ ] **1.7 Testes.**
   - Unitários das regras.

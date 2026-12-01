@@ -11,6 +11,7 @@ RUN groupadd --gid 10001 appuser \
 
 COPY pyproject.toml ./
 COPY app ./app
+COPY seed ./seed
 
 # Código fica com dono root: o appuser só lê e executa.
 RUN pip install --no-cache-dir .

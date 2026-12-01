@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from pydantic import ValidationError
@@ -18,6 +19,7 @@ from app.infrastructure.db import (
     create_session_factory,
     init_db,
 )
+from app.infrastructure.seed import DEFAULT_SEED_PATH, load_seed
 from app.logging import configure_logging
 
 logger = logging.getLogger("study_api.startup")
@@ -27,6 +29,8 @@ def create_app(
     settings: Settings | None = None,
     *,
     engine: Engine | None = None,
+    seed_path: Path | None = DEFAULT_SEED_PATH,
+    load_seed_on_startup: bool = True,
 ) -> FastAPI:
     """Cria e compõe a aplicação FastAPI da study-api.
 
@@ -58,7 +62,14 @@ def create_app(
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         init_db(fastapi_app.state.engine)
-        # Gancho do carregador idempotente do seed (F1-08, issue #18).
+        if load_seed_on_startup:
+            if seed_path is None or not seed_path.exists():
+                logger.error("seed file not found", extra={"seed_path": str(seed_path)})
+                raise FileNotFoundError(f"Arquivo de seed não encontrado: {seed_path}")
+            fastapi_app.state.seed_report = load_seed(
+                fastapi_app.state.session_factory,
+                seed_path=seed_path,
+            )
         logger.info("study-api started")
         try:
             yield
