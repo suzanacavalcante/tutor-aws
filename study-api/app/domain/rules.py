@@ -56,6 +56,11 @@ def summarize_scored_attempts(
 ) -> dict[DomainId, DomainAccuracy]:
     """Resume acertos por domínio usando apenas tentativas pontuadas (D-52 item 2).
 
+    **Importante (D-06):** `questions` deve conter o banco completo de questões — inclusive
+    questões inativas (`is_active=False`) — para que todas as tentativas pontuadas históricas
+    entrem no cálculo de acerto por domínio. Tentativas cuja questão não esteja em `questions`
+    são ignoradas defensivamente.
+
     Complexidade: O(Q + A) em tempo e O(Q + D) em espaço.
     """
     domain_by_qid: dict[str, DomainId] = {q.id: q.domain for q in questions}
@@ -95,7 +100,7 @@ def _filter_eligible(
             continue
         seen_ids.add(q.id)
         eligible.append(q)
-    return eligible
+    return sorted(eligible, key=lambda q: q.id)
 
 
 def _pick_weighted_by_exam_spec(
@@ -106,8 +111,8 @@ def _pick_weighted_by_exam_spec(
     buckets: dict[DomainId, list[Question]] = {}
     for q in remaining:
         buckets.setdefault(q.domain, []).append(q)
-    for bucket in buckets.values():
-        rng.shuffle(bucket)
+    for dom in sorted(buckets):
+        rng.shuffle(buckets[dom])
 
     picked: list[Question] = []
     while len(picked) < needed and buckets:
@@ -129,18 +134,19 @@ def _pick_by_weakest_domain(
     buckets: dict[DomainId, list[Question]] = {}
     for q in remaining:
         buckets.setdefault(q.domain, []).append(q)
-    for bucket in buckets.values():
-        rng.shuffle(bucket)
+    for dom in sorted(buckets):
+        rng.shuffle(buckets[dom])
 
-    seen_domains = sorted(
-        (dom for dom in buckets if dom in attempts_summary and attempts_summary[dom].answered > 0),
-        key=lambda dom: (attempts_summary[dom].accuracy, dom),
+    # Ordena por percentual puro de acerto; domínio nunca respondido conta como 0% (fraco),
+    # e o empate é desfeito pelo id do domínio para manter a ordem determinística.
+    no_attempts = DomainAccuracy(answered=0, correct=0)
+    ordered_domains = sorted(
+        buckets,
+        key=lambda dom: (attempts_summary.get(dom, no_attempts).accuracy, dom),
     )
-    unseen_domains = [dom for dom in sorted(buckets) if dom not in seen_domains]
-    rng.shuffle(unseen_domains)
 
     picked: list[Question] = []
-    for dom in [*seen_domains, *unseen_domains]:
+    for dom in ordered_domains:
         for q in buckets[dom]:
             picked.append(q)
             if len(picked) == needed:
