@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`), #13 (modelo de domínio, ORM e persistência), #14 (schemas Pydantic públicos e tratamento de erros), #15 (`pick_next_questions`) e #16 (`update_leitner`, `next_due`). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #17 (toda a camada de domínio, persistência, schemas públicos e 100% das funções puras de `rules.py`). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -114,6 +114,23 @@ Ordem de prioridade: revisões vencidas (`due_at <= now`, por `due_at`, `box` e 
 ### 5.2 Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16)
 
 Cinco caixas fixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`) e intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. A primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Ambas as funções compartilham `_validate_leitner_box`, rejeitando valores fora de 1..5 ou não inteiros (como `bool`, `float` e `str`) com `ValidationError` claro (`INV-20`). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
+
+### 5.3 Composição e seleção do simulado (`mock_exam_composition`, `full_mock_exam_targets`, `select_mock_exam_items`, #17)
+
+- **Composição (maior resto):** distribui `total` pelos pesos com desempate determinístico `(-remainder, -weight, domain_id)`; pesos cuja soma ≠ 100 lançam `ValidationError` (`INV-51`). No completo: 50 pontuadas (`12, 15, 17, 6`) + 15 não pontuadas (`4, 4, 5, 2`) = 65 (`16, 19, 22, 8`, `D-57`, `D-58`). No de domínio: `DOMAIN_MOCK_EXAM_SIZE = 10` (ou todas disponíveis), todas pontuadas (`D-51`).
+- **Seleção determinística (`INV-68`, `D-11`, `INV-59`):** `eligible` é ordenado por `id` antes de qualquer embaralhamento com `Random(seed)`, garantindo que a ordem da lista de entrada não altere o simulado. Prioriza questões nunca vistas, depois as vistas há mais tempo (pela tentativa mais recente); questões em simulados de domínio em andamento (`deprioritized_question_ids`) entram por último só quando faltam livres. As não pontuadas e as posições finais são embaralhadas com `seed`.
+
+### 5.4 Correção, nota estimada e faixas (`grade`, `score_exam`, `evaluate_domain_band`, `evaluate_full_mock_exam`, #17)
+
+- **Correção (`grade`):** conjunto exato de `correct_keys` (com `strip()` em cada chave), sem nota parcial e sem ordem; chave fora de `options` → `ValidationError`; vazia → `False` (`INV-13`, `INV-14`).
+- **Nota estimada (`score_exam`, `ADR-0009`, `INV-31`):** estimativa linear sobre as pontuadas `round(SCALE_MIN + (correct / total) * (SCALE_MAX - SCALE_MIN))` (`100` a `1000`, `passed = estimated >= 700`). Usa o `round()` padrão do Python (metade-para-o-par, ex.: `score_exam(1, 8)` → `212`) e `score_pct` com 2 casas decimais. Nunca é nota oficial da AWS.
+- **Faixas por domínio (`evaluate_domain_band`, `PD-19`, `INV-55`):** `forte` ≥ 85%, `atencao` 70% a < 85%, `fraco` < 70%, comparando o percentual **bruto** `(correct / total) * 100` antes de arredondar para 2 casas decimais na exibição; `low_sample_warning = total < 10`. Questões não pontuadas nunca entram (`INV-70`).
+
+### 5.5 Pontos fracos, repetidas e prontidão (`detect_weak_points`, `repeated_questions_warning`, `readiness`, #17)
+
+- **Ponto fraco (`D-06`, `PD-18`, `INV-52`):** ≥ 3 respostas por tópico (inclui não pontuadas) e ≥ 10 por domínio (só pontuadas), com percentual **bruto** `< 70%` (arredondado a 2 casas apenas para exibição), ordenados do pior ao melhor e limitados a 3; sem amostra suficiente → `"ainda sem dados suficientes"`.
+- **Repetidas (`RF-32`, `D-59`, `INV-73`):** rótulo `"estimativa menos confiável: questões repetidas"` a partir de `REPEATED_SCORED_THRESHOLD = 10` das 50 pontuadas.
+- **Prontidão (`RF-12`, `Q-09`, `INV-40`):** `inicial` (sem histórico, < 10 respostas pontuadas ou acerto geral < 50%); `quase_pronto` (acerto geral ≥ 75% — ou ≥ 80% na reta final, quando `0 <= days_to_exam <= 7` — e ≥ 10 pontuadas em cada um dos 4 domínios); `em_progresso` nos demais casos. **Prova já passada (`days_to_exam < 0` ou `None`):** fora da reta final, vale o limiar padrão de **75%**.
 
 ## 6. Módulo `exam_spec` (issue #11)
 

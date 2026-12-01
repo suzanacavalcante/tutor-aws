@@ -24,6 +24,7 @@ from app.domain.entities import (
     UserLevel,
 )
 from app.domain.exam_spec import TOTAL_QUESTIONS, UNSCORED_QUESTIONS, DomainId, TopicId
+from app.domain.rules import REPEATED_SCORED_THRESHOLD, REPEATED_WARNING_MESSAGE
 
 SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -35,10 +36,9 @@ ESTIMATE_WARNING_TEXT = (
 DOMAIN_ESTIMATE_WARNING_TEXT = (
     "Percentual de acerto do simulado de domínio; não é nota estimada nem previsão de aprovação."
 )
-REPEATED_WARNING_TEXT = "estimativa menos confiável: questões repetidas"
-#: Limiar do rótulo de questões repetidas (RF-32, INV-73, D-59): a partir de 10 das 50 pontuadas.
-#: Espelha `rules.REPEATED_SCORED_THRESHOLD` (#17); o schema garante o contrato na borda.
-REPEATED_WARNING_THRESHOLD = 10
+#: Rótulo e limiar de questões repetidas (RF-32, INV-73, D-59): fonte única no domínio.
+REPEATED_WARNING_TEXT = REPEATED_WARNING_MESSAGE
+REPEATED_WARNING_THRESHOLD = REPEATED_SCORED_THRESHOLD
 
 #: Chave de alternativa: uma letra maiúscula (o banco usa A-D ou A-E). O teto de chaves
 #: selecionadas é o alfabeto; `grade` ainda recusa chave fora das opções da questão.
