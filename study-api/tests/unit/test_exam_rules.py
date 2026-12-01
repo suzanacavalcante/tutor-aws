@@ -383,5 +383,234 @@ def test_inv_40_readiness_faixas_e_bordas() -> None:
     # Sem data ou com folga >= 75% e cobertura completa -> quase_pronto
     assert readiness(75.0, full_coverage, None) == "quase_pronto"
     assert readiness(75.0, full_coverage, 20) == "quase_pronto"
-    # Prova passada mantém o mérito atingido
+    # Prova passada mantém o mérito atingido (fora da reta final: limiar 75%)
+    assert readiness(75.0, full_coverage, -1) == "quase_pronto"
     assert readiness(80.0, full_coverage, -3) == "quase_pronto"
+
+
+def test_inv_40_readiness_limites_exatos() -> None:
+    full_10 = {dom: 10 for dom in DOMAIN_IDS}
+    one_domain_9 = {
+        "cloud_concepts": 10,
+        "security_compliance": 10,
+        "cloud_technology_services": 10,
+        "billing_pricing_support": 9,
+    }
+
+    # Total pontuado: 9 -> inicial; 10 -> em_progresso
+    assert readiness(60.0, {"cloud_concepts": 9}, None) == "inicial"
+    assert readiness(60.0, {"cloud_concepts": 10}, None) == "em_progresso"
+
+    # Percentual mínimo para sair de inicial: 49.99 vs 50.0
+    assert readiness(49.99, full_10, None) == "inicial"
+    assert readiness(50.0, full_10, None) == "em_progresso"
+
+    # Cobertura por domínio: 9 vs 10
+    assert readiness(75.0, one_domain_9, None) == "em_progresso"
+    assert readiness(75.0, full_10, None) == "quase_pronto"
+
+    # Limiar fora da reta final: 74.99 vs 75.0 (days=8 e days=-1)
+    assert readiness(74.99, full_10, 8) == "em_progresso"
+    assert readiness(75.0, full_10, 8) == "quase_pronto"
+    assert readiness(74.99, full_10, -1) == "em_progresso"
+    assert readiness(75.0, full_10, -1) == "quase_pronto"
+
+    # Limiar na reta final (0 <= days <= 7): 79.99 vs 80.0
+    assert readiness(79.99, full_10, 7) == "em_progresso"
+    assert readiness(80.0, full_10, 7) == "quase_pronto"
+    assert readiness(79.99, full_10, 0) == "em_progresso"
+    assert readiness(80.0, full_10, 0) == "quase_pronto"
+
+
+def test_inv_68_selecao_deterministica_independente_da_ordem_de_entrada() -> None:
+    bank = _make_full_bank(extra_per_domain=5)
+    reversed_bank = list(reversed(bank))
+    attempts = [
+        Attempt(
+            id="att-1",
+            user_id="u1",
+            question_id="cloud_concepts_0",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=2),
+            scored=True,
+        )
+    ]
+    dep = frozenset({"cloud_concepts_1", "security_compliance_1"})
+
+    full_a = select_mock_exam_items(
+        bank, attempts, kind="full", seed=42, deprioritized_question_ids=dep
+    )
+    full_b = select_mock_exam_items(
+        reversed_bank, attempts, kind="full", seed=42, deprioritized_question_ids=dep
+    )
+    assert full_a == full_b
+
+    dom_a = select_mock_exam_items(
+        bank,
+        attempts,
+        kind="domain",
+        domain="cloud_concepts",
+        seed=42,
+        deprioritized_question_ids=dep,
+    )
+    dom_b = select_mock_exam_items(
+        reversed_bank,
+        attempts,
+        kind="domain",
+        domain="cloud_concepts",
+        seed=42,
+        deprioritized_question_ids=dep,
+    )
+    assert dom_a == dom_b
+
+
+def test_d_11_selecao_prefere_menos_vistas_e_usa_tentativa_mais_recente() -> None:
+    pool = [_q(f"q_{name}") for name in ("old", "mid", "recent_twice", "newest")]
+    # `q_recent_twice` tem tentativa de 1 dia atrás listada ANTES da de 20 dias atrás:
+    # a última vista deve ser a mais recente (1 dia), não a mais antiga (20 dias).
+    attempts = [
+        Attempt(
+            id="a1",
+            user_id="u1",
+            question_id="q_old",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=10),
+            scored=True,
+        ),
+        Attempt(
+            id="a2",
+            user_id="u1",
+            question_id="q_mid",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=5),
+            scored=True,
+        ),
+        Attempt(
+            id="a3",
+            user_id="u1",
+            question_id="q_recent_twice",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=1),
+            scored=True,
+        ),
+        Attempt(
+            id="a4",
+            user_id="u1",
+            question_id="q_recent_twice",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(days=20),
+            scored=True,
+        ),
+        Attempt(
+            id="a5",
+            user_id="u1",
+            question_id="q_newest",
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(hours=1),
+            scored=True,
+        ),
+    ]
+
+    items = select_mock_exam_items(
+        pool,
+        attempts,
+        kind="domain",
+        domain="cloud_concepts",
+        seed=7,
+        domain_exam_size=2,
+    )
+    assert {item.question_id for item in items} == {"q_old", "q_mid"}
+
+
+def test_inv_59_deprioritized_fica_fora_quando_ha_livres_suficientes() -> None:
+    bank = _make_full_bank(extra_per_domain=4)
+    dep = frozenset({f"{dom}_0" for dom in DOMAIN_IDS} | {f"{dom}_1" for dom in DOMAIN_IDS})
+
+    full_items = select_mock_exam_items(
+        bank, [], kind="full", seed=13, deprioritized_question_ids=dep
+    )
+    assert {item.question_id for item in full_items}.isdisjoint(dep)
+
+    dom_items = select_mock_exam_items(
+        bank,
+        [],
+        kind="domain",
+        domain="cloud_concepts",
+        seed=13,
+        deprioritized_question_ids=dep,
+    )
+    assert len(dom_items) == DOMAIN_MOCK_EXAM_SIZE
+    assert {item.question_id for item in dom_items}.isdisjoint(dep)
+
+
+def test_inv_68_nao_pontuadas_sorteadas_e_posicoes_intercaladas() -> None:
+    bank = _make_full_bank()
+    dom_by_qid = {q.id: q.domain for q in bank}
+    # Todas as 65 questões já vistas em datas distintas -> `ordered` é determinístico;
+    # assim, somente o sorteio `rng.shuffle(chosen)` varia o conjunto de não pontuadas entre seeds.
+    seen_all = [
+        Attempt(
+            id=f"seen-{idx}",
+            user_id="u1",
+            question_id=q.id,
+            selected=("A",),
+            correct=True,
+            answered_at=NOW - timedelta(hours=idx + 1),
+            scored=True,
+        )
+        for idx, q in enumerate(bank)
+    ]
+
+    items_s1 = select_mock_exam_items(bank, seen_all, kind="full", seed=42)
+    items_s2 = select_mock_exam_items(bank, seen_all, kind="full", seed=99)
+
+    # Domínios intercalados (não agrupados em blocos contíguos)
+    domains_seq = [dom_by_qid[item.question_id] for item in items_s1]
+    transitions = sum(1 for a, b in zip(domains_seq, domains_seq[1:], strict=False) if a != b)
+    assert transitions > 20
+
+    # Não pontuadas sorteadas: seeds diferentes produzem conjuntos distintos de não pontuadas
+    unscored_s1 = {item.question_id for item in items_s1 if not item.scored}
+    unscored_s2 = {item.question_id for item in items_s2 if not item.scored}
+    assert unscored_s1 != unscored_s2
+
+
+def test_grade_strip_score_arredondamento_e_comparacao_bruta() -> None:
+    # grade aplica strip() nas chaves selecionadas
+    assert grade(_q("q_strip", correct_keys=("A",)), [" A "]) is True
+
+    # score_exam: exatamente 700 aprova (mata >= -> >), 2 decimais e half-to-even (1/8 -> 212)
+    exact_pass = score_exam(2, 3)
+    assert exact_pass.estimated_scaled_score == 700
+    assert exact_pass.passed is True
+    assert exact_pass.score_pct == 66.67
+
+    half_even = score_exam(1, 8)
+    assert half_even.estimated_scaled_score == 212
+    assert half_even.score_pct == 12.5
+
+    # evaluate_domain_band: 2 decimais e comparação bruta antes de arredondar
+    assert evaluate_domain_band(1, 3).accuracy_pct == 33.33
+    band_below_85 = evaluate_domain_band(16999, 20000)  # 84.995% < 85%
+    assert band_below_85.band == "atencao"
+    assert band_below_85.accuracy_pct == 85.0
+    band_below_70 = evaluate_domain_band(69996, 100000)  # 69.996% < 70%, mas arredonda para 70.0
+    assert band_below_70.band == "fraco"
+    assert band_below_70.accuracy_pct == 70.0
+
+    # detect_weak_points: comparação bruta antes de arredondar (69.996% < 70% é ponto fraco)
+    weak, msg = detect_weak_points(
+        domain_stats={"cloud_concepts": DomainAccuracy(answered=100000, correct=69996)},
+        topic_stats={"cloud_benefits": DomainAccuracy(answered=100000, correct=69996)},
+    )
+    assert msg is None
+    assert {(w.kind, w.id) for w in weak} == {
+        ("domain", "cloud_concepts"),
+        ("topic", "cloud_benefits"),
+    }
