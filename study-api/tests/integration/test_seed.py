@@ -6,8 +6,10 @@ Cobre INV-08, INV-09, INV-64, INV-72, INV-74 e a integridade do lote 1 (65 quest
 import json
 import logging
 import re
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +17,7 @@ from sqlalchemy import Engine
 
 from app.config import Settings
 from app.domain.entities import Attempt, User
+from app.domain.errors import ValidationError
 from app.domain.exam_spec import DOMAIN_IDS, TOPIC_IDS, TOPICS_BY_ID
 from app.domain.rules import full_mock_exam_targets, pick_next_questions, select_mock_exam_items
 from app.infrastructure.db import create_session_factory
@@ -37,6 +40,12 @@ def test_seed_lote_1_tem_65_questoes_19_topicos_e_atende_minimos_d_58(db_engine:
     assert report.loaded >= 65
     assert report.skipped_drafts == ()
     assert report.below_batch1_min == {}
+    assert report.below_target_130 == {
+        "cloud_concepts": 16,
+        "security_compliance": 19,
+        "cloud_technology_services": 22,
+        "billing_pricing_support": 8,
+    }
 
     _, _, min_by_domain = full_mock_exam_targets()
     for dom in DOMAIN_IDS:
@@ -185,6 +194,8 @@ def test_inv_74_rascunho_nunca_e_carregado_e_gera_log_com_id(
 def test_lifespan_carrega_seed_automaticamente_no_startup(
     settings: Settings,
     db_engine: Engine,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
     with TestClient(app) as client:
@@ -192,3 +203,198 @@ def test_lifespan_carrega_seed_automaticamente_no_startup(
         assert resp.status_code == 200
         assert app.state.seed_report.loaded >= 65
         assert app.state.seed_report.below_batch1_min == {}
+
+    # load_seed_on_startup=False pula o carregamento (ramo 65->70)
+    app_no_seed = create_app(settings=settings, engine=db_engine, load_seed_on_startup=False)
+    with TestClient(app_no_seed) as client:
+        assert client.get("/health").status_code == 200
+        assert not hasattr(app_no_seed.state, "seed_report")
+
+    # Seed ausente com load_seed_on_startup=True falha rápido com log de erro (item 6)
+    missing = tmp_path / "nao-existe.json"
+    app_missing = create_app(
+        settings=settings,
+        engine=db_engine,
+        seed_path=missing,
+        load_seed_on_startup=True,
+    )
+    startup_logger = logging.getLogger("study_api")
+    prev_prop = startup_logger.propagate
+    startup_logger.propagate = True
+    try:
+        with caplog.at_level(logging.ERROR, logger="study_api.startup"):
+            with pytest.raises(FileNotFoundError):
+                with TestClient(app_missing):
+                    pass
+    finally:
+        startup_logger.propagate = prev_prop
+    assert any(r.name == "study_api.startup" and r.levelno == logging.ERROR for r in caplog.records)
+
+
+def test_distribuicao_equilibrada_das_letras_do_gabarito(db_engine: Engine) -> None:
+    session_factory = create_session_factory(db_engine)
+    load_seed(session_factory, DEFAULT_SEED_PATH)
+
+    with session_factory() as session:
+        active = SQLAlchemyQuestionRepository(session).list_active()
+
+    single = [q for q in active if not q.multi_select]
+    multi = [q for q in active if q.multi_select]
+
+    single_counts = Counter(q.correct_keys[0] for q in single)
+    assert set(single_counts.keys()) == {"A", "B", "C", "D"}
+    for letter, count in single_counts.items():
+        assert count / len(single) <= 0.40, f"Letra {letter} concentrada: {count}/{len(single)}"
+
+    multi_counts = Counter(k for q in multi for k in q.correct_keys)
+    total_multi_keys = sum(multi_counts.values())
+    for letter, count in multi_counts.items():
+        assert count / total_multi_keys <= 0.40, (
+            f"Letra {letter} concentrada em múltiplas: {count}/{total_multi_keys}"
+        )
+
+
+def test_carregador_atualiza_texto_em_reexecucao_e_loga_warning_abaixo_do_minimo(
+    db_engine: Engine,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session_factory = create_session_factory(db_engine)
+    raw = json.loads(DEFAULT_SEED_PATH.read_text(encoding="utf-8"))
+    small = {"bank_version": "0.1.0", "questions": [dict(raw["questions"][0])]}
+    seed_file = tmp_path / "small.json"
+    seed_file.write_text(json.dumps(small, ensure_ascii=False), encoding="utf-8")
+
+    seed_logger = logging.getLogger("study_api")
+    prev_prop = seed_logger.propagate
+    seed_logger.propagate = True
+    try:
+        with caplog.at_level(logging.WARNING, logger="study_api.seed"):
+            report = load_seed(session_factory, seed_file)
+    finally:
+        seed_logger.propagate = prev_prop
+
+    assert report.below_batch1_min != {}
+    assert any(
+        r.name == "study_api.seed" and r.levelno == logging.WARNING and "seed loaded" in r.message
+        for r in caplog.records
+    )
+
+    # Segundo load atualiza `text` preservando id e gabarito (mata mutante de upsert sem text)
+    small["bank_version"] = "0.1.1"
+    small["questions"][0]["text"] = "Updated wording for the same question?"
+    seed_file.write_text(json.dumps(small, ensure_ascii=False), encoding="utf-8")
+    load_seed(session_factory, seed_file)
+
+    with session_factory() as session:
+        updated = SQLAlchemyQuestionRepository(session).get_by_id(small["questions"][0]["id"])
+        assert updated is not None
+        assert updated.text == "Updated wording for the same question?"
+
+
+def test_carregador_valida_entrada_e_recusa_mudanca_de_gabarito_d37(
+    db_engine: Engine,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session_factory = create_session_factory(db_engine)
+    base_item: dict[str, Any] = json.loads(DEFAULT_SEED_PATH.read_text(encoding="utf-8"))[
+        "questions"
+    ][0]
+
+    def _write(items: list[dict[str, Any]], name: str) -> Path:
+        p = tmp_path / name
+        p.write_text(
+            json.dumps({"bank_version": "1.0.0", "questions": items}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        return p
+
+    # 1) Sem id
+    no_id = dict(base_item)
+    del no_id["id"]
+    with pytest.raises(ValidationError, match="questão <sem-id>: id"):
+        load_seed(session_factory, _write([no_id], "no_id.json"))
+
+    # 2) Campo obrigatório faltando
+    no_text = dict(base_item)
+    del no_text["text"]
+    with pytest.raises(ValidationError, match=f"questão {base_item['id']}: text"):
+        load_seed(session_factory, _write([no_text], "no_text.json"))
+
+    # 3) Domínio inválido
+    bad_dom = {**base_item, "domain": "invalid_domain"}
+    with pytest.raises(ValidationError, match="domain inválido"):
+        load_seed(session_factory, _write([bad_dom], "bad_dom.json"))
+
+    # 4) Tópico inválido
+    bad_top = {**base_item, "topic": "inexistent_topic"}
+    with pytest.raises(ValidationError, match="topic inválido"):
+        load_seed(session_factory, _write([bad_top], "bad_top.json"))
+
+    # 5) Dificuldade inválida
+    bad_diff = {**base_item, "difficulty": "extreme"}
+    with pytest.raises(ValidationError, match="difficulty inválido"):
+        load_seed(session_factory, _write([bad_diff], "bad_diff.json"))
+
+    # 6) options ausente
+    bad_opts = {**base_item, "options": {}}
+    with pytest.raises(ValidationError, match="options obrigatório"):
+        load_seed(session_factory, _write([bad_opts], "bad_opts.json"))
+
+    # 7) correct_keys fora de options
+    bad_corr = {**base_item, "correct_keys": ["Z"]}
+    with pytest.raises(ValidationError, match="correct_keys fora de options"):
+        load_seed(session_factory, _write([bad_corr], "bad_corr.json"))
+
+    # 8) correct_keys vazio
+    empty_corr = {**base_item, "correct_keys": []}
+    with pytest.raises(ValidationError, match="correct_keys obrigatório"):
+        load_seed(session_factory, _write([empty_corr], "empty_corr.json"))
+
+    # 9) multi_select incoerente
+    bad_ms = {**base_item, "multi_select": True}
+    with pytest.raises(ValidationError, match="multi_select incoerente"):
+        load_seed(session_factory, _write([bad_ms], "bad_ms.json"))
+
+    # 10) why_wrong ausente / incoerente
+    no_ww = dict(base_item)
+    del no_ww["why_wrong"]
+    with pytest.raises(ValidationError, match="why_wrong obrigatório"):
+        load_seed(session_factory, _write([no_ww], "no_ww.json"))
+
+    bad_ww = {**base_item, "why_wrong": {"Z": "errada"}}
+    with pytest.raises(ValidationError, match="why_wrong incoerente"):
+        load_seed(session_factory, _write([bad_ww], "bad_ww.json"))
+
+    # 11) id duplicado no arquivo
+    with pytest.raises(ValidationError, match="id duplicado"):
+        load_seed(session_factory, _write([dict(base_item), dict(base_item)], "dup.json"))
+
+    # Nada foi gravado no banco após todas as falhas de validação
+    with session_factory() as session:
+        assert SQLAlchemyQuestionRepository(session).list_active() == []
+
+    # 12) D-37: recusa alteração de correct_keys em questão já carregada
+    load_seed(session_factory, _write([dict(base_item)], "valid.json"))
+    wrong_key = next(k for k in base_item["options"] if k not in base_item["correct_keys"])
+    mutated = {
+        **base_item,
+        "correct_keys": [wrong_key],
+        "why_wrong": {k: "Motivo." for k in base_item["options"] if k != wrong_key},
+    }
+    seed_logger = logging.getLogger("study_api")
+    prev_prop = seed_logger.propagate
+    seed_logger.propagate = True
+    try:
+        with caplog.at_level(logging.ERROR, logger="study_api.seed"):
+            with pytest.raises(ValidationError, match="alteração de correct_keys recusada"):
+                load_seed(session_factory, _write([mutated], "mutated.json"))
+    finally:
+        seed_logger.propagate = prev_prop
+
+    assert any(r.name == "study_api.seed" and r.levelno == logging.ERROR for r in caplog.records)
+    with session_factory() as session:
+        stored = SQLAlchemyQuestionRepository(session).get_by_id(base_item["id"])
+        assert stored is not None
+        assert list(stored.correct_keys) == base_item["correct_keys"]
