@@ -86,6 +86,8 @@ def test_inv_24_composicao_com_pesos_oficiais_totais_pequenos_e_pesos_iguais() -
     assert sum(comp_eq.values()) == 3
     # Desempate determinístico por id de domínio
     assert comp_eq == {"a": 1, "b": 1, "c": 1, "d": 0}
+    # Desempate por maior peso quando os restos empatam (50 vs 50 -> peso 75 leva a vaga)
+    assert mock_exam_composition(2, {"a": 25, "b": 75}) == {"a": 0, "b": 2}
 
 
 def test_inv_24_validacoes_de_composicao() -> None:
@@ -594,6 +596,9 @@ def test_grade_strip_score_arredondamento_e_comparacao_bruta() -> None:
     half_even = score_exam(1, 8)
     assert half_even.estimated_scaled_score == 212
     assert half_even.score_pct == 12.5
+
+    # Valor bruto 228.57 -> round() dá 229 (mata troca de round por int)
+    assert score_exam(1, 7).estimated_scaled_score == 229
 
     # evaluate_domain_band: 2 decimais e comparação bruta antes de arredondar
     assert evaluate_domain_band(1, 3).accuracy_pct == 33.33
