@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`), #13 (modelo de domínio, ORM e persistência), #14 (schemas Pydantic públicos e tratamento de erros) e #15 (`rules.py`: `pick_next_questions`). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 (`exam_spec`), #12 (esqueleto, configuração, banco e `/health`), #13 (modelo de domínio, ORM e persistência), #14 (schemas Pydantic públicos e tratamento de erros), #15 (`pick_next_questions`) e #16 (`update_leitner`, `next_due`). As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -103,13 +103,17 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 
 *As rotas de negócio entram nas issues #19 a #22.*
 
-## 5. Fluxos principais
+## 5. Fluxos principais e regras puras (`app/domain/rules.py`)
 
-*A preencher nas issues de endpoints.*
+*Diagramas de sequência dos endpoints serão adicionados nas issues #19 a #22.*
 
 ### 5.1 Seleção de questões (`pick_next_questions`, #15)
 
 Ordem de prioridade: revisões vencidas (`due_at <= now`, por `due_at`, `box` e id); depois, se o aluno tem alguma tentativa pontuada, os domínios mais fracos; sem histórico, sorteio ponderado pelos pesos do `exam_spec`. A ordenação dos domínios fracos usa o **percentual puro de acerto** (`correct / answered`), sem ponderar pelo volume de tentativas. **Domínio que o aluno nunca respondeu conta como 0% de acerto** (fraco), e não como desconhecido deixado para o fim. Empates (inclusive entre vários domínios em 0%) são desfeitos pelo id do domínio, de forma determinística; a seed só embaralha as questões dentro de cada domínio.
+
+### 5.2 Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16)
+
+Cinco caixas fixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`) e intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. A primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Ambas as funções compartilham `_validate_leitner_box`, rejeitando valores fora de 1..5 ou não inteiros (como `bool`, `float` e `str`) com `ValidationError` claro (`INV-20`). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
 
 ## 6. Módulo `exam_spec` (issue #11)
 

@@ -27,7 +27,7 @@ Como ler as colunas:
 | RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RF-06 | Must | F1-07 (#17), F1-10 (#20) | ADR-0001, RFC-0001 | D-26 | study-api (`rules.py`: `grade`) | a definir | planejado |
 | RF-07 | Must | F1-10 (#20), F2-02 (#27), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, RFC-0001 | D-26 | study-api, mcp-server, eval | a definir | planejado |
-| RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | a definir | planejado |
+| RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | parcial: `study-api/tests/unit/test_leitner.py` (#16); demais a definir | planejado |
 | RF-09 | Must | F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-11 (#21), F1-14 (#24), F2-02 (#27), F4-01 (#36) | ADR-0009 | D-07, D-08, D-11, D-51, D-57, D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`), mcp-server, eval | a definir | planejado |
 | RF-10 | Must | F1-04 (#14), F1-07 (#17), F1-10 (#20), F1-11 (#21), F2-02 (#27) | ADR-0009, ADR-0014 | D-03, D-07, D-08, D-09, D-10, D-13, D-49, D-51 | study-api (`rules.py`: `score_exam`), mcp-server | a definir | planejado |
 | RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | a definir | planejado |
@@ -101,7 +101,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 | Regra | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste | Status |
 |---|---|---|---|---|---|---|
 | RN-01 | F1-01 (#11) | ADR-0009 | -- | study-api (`exam_spec.py`) | `study-api/tests/unit/test_exam_spec.py` | verificado |
-| RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | a definir | planejado |
+| RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | `study-api/tests/unit/test_leitner.py` | verificado |
 | RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | a definir | planejado |
 | RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | a definir | planejado |
 | RN-05 | F1-07 (#17), F1-11 (#21) | -- | D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`) | a definir | planejado |
