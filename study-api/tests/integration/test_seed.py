@@ -327,10 +327,14 @@ def test_carregador_valida_entrada_e_recusa_mudanca_de_gabarito_d37(
     with pytest.raises(ValidationError, match="domain inválido"):
         load_seed(session_factory, _write([bad_dom], "bad_dom.json"))
 
-    # 4) Tópico inválido
+    # 4) Tópico inválido ou pertencente a outro domínio (acerto A)
     bad_top = {**base_item, "topic": "inexistent_topic"}
     with pytest.raises(ValidationError, match="topic inválido"):
         load_seed(session_factory, _write([bad_top], "bad_top.json"))
+
+    wrong_dom_top = {**base_item, "domain": "cloud_concepts", "topic": "access_management"}
+    with pytest.raises(ValidationError, match="topic inválido"):
+        load_seed(session_factory, _write([wrong_dom_top], "wrong_dom_top.json"))
 
     # 5) Dificuldade inválida
     bad_diff = {**base_item, "difficulty": "extreme"}
@@ -366,6 +370,15 @@ def test_carregador_valida_entrada_e_recusa_mudanca_de_gabarito_d37(
     bad_ww = {**base_item, "why_wrong": {"Z": "errada"}}
     with pytest.raises(ValidationError, match="why_wrong incoerente"):
         load_seed(session_factory, _write([bad_ww], "bad_ww.json"))
+
+    # why_wrong incompleto (faltando uma alternativa errada — acerto B)
+    incomplete_ww = dict(base_item["why_wrong"])
+    incomplete_ww.pop(next(iter(incomplete_ww)))
+    with pytest.raises(ValidationError, match="why_wrong incoerente"):
+        load_seed(
+            session_factory,
+            _write([{**base_item, "why_wrong": incomplete_ww}], "incomplete_ww.json"),
+        )
 
     # 11) id duplicado no arquivo
     with pytest.raises(ValidationError, match="id duplicado"):
