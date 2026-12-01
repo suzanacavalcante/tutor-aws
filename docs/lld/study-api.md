@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` (issue #15); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
@@ -105,14 +105,15 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 
 ## 5. Fluxos principais e regras puras (`app/domain/rules.py`)
 
-- **Seleção de questões (`pick_next_questions`, #15):** função pura (`O(Q log Q + R)` em tempo, `O(Q + R)` em espaço) que prioriza (1) revisões vencidas (`due_at <= now`), (2) domínios com menor % de acerto pontuado (`summarize_scored_attempts`, `D-52 item 2`), (3) restante (ou distribuição ponderada pelos pesos do `exam_spec` para aluno novo); exclui inativas (`INV-64`), `last_question_id` e questões de simulado em andamento (`D-08`).
-- **Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16):** 5 caixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`), intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. Primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
-
 *Diagramas de sequência dos endpoints serão adicionados nas issues #19 a #22.*
 
 ### 5.1 Seleção de questões (`pick_next_questions`, #15)
 
 Ordem de prioridade: revisões vencidas (`due_at <= now`, por `due_at`, `box` e id); depois, se o aluno tem alguma tentativa pontuada, os domínios mais fracos; sem histórico, sorteio ponderado pelos pesos do `exam_spec`. A ordenação dos domínios fracos usa o **percentual puro de acerto** (`correct / answered`), sem ponderar pelo volume de tentativas. **Domínio que o aluno nunca respondeu conta como 0% de acerto** (fraco), e não como desconhecido deixado para o fim. Empates (inclusive entre vários domínios em 0%) são desfeitos pelo id do domínio, de forma determinística; a seed só embaralha as questões dentro de cada domínio.
+
+### 5.2 Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16)
+
+Cinco caixas fixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`) e intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. A primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Ambas as funções compartilham `_validate_leitner_box`, rejeitando valores fora de 1..5 ou não inteiros (como `bool`, `float` e `str`) com `ValidationError` claro (`INV-20`). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
 
 ## 6. Módulo `exam_spec` (issue #11)
 

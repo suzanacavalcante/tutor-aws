@@ -213,18 +213,21 @@ def pick_next_questions(
 # --- Revisão espaçada (Leitner — RN-02, RF-08, D-04, INV-18 a INV-21) ----------------
 
 
-def _validate_leitner_box(box: int, max_box: int) -> None:
-    if isinstance(box, bool) or not isinstance(box, int) or not (MIN_LEITNER_BOX <= box <= max_box):
+def _validate_leitner_box(box: int) -> None:
+    if (
+        isinstance(box, bool)
+        or not isinstance(box, int)
+        or not (MIN_LEITNER_BOX <= box <= MAX_LEITNER_BOX)
+    ):
         raise ValidationError(
-            f"Caixa de Leitner inválida: {box!r}. Deve estar entre {MIN_LEITNER_BOX} e {max_box}."
+            f"Caixa de Leitner inválida: {box!r}. "
+            f"Deve estar entre {MIN_LEITNER_BOX} e {MAX_LEITNER_BOX}."
         )
 
 
 def update_leitner(
     box: int | None,
     correct: bool,
-    *,
-    max_box: int = MAX_LEITNER_BOX,
 ) -> int:
     """Calcula a nova caixa de Leitner após uma resposta (INV-18, INV-19, INV-20).
 
@@ -233,24 +236,19 @@ def update_leitner(
     Evento de domínio associado: `RevisaoAgendada` (EV-08, somente documentado — D-16).
     """
     current = CAIXA_INICIAL if box is None else box
-    _validate_leitner_box(current, max_box)
+    _validate_leitner_box(current)
     if correct:
-        return min(current + 1, max_box)
+        return min(current + 1, MAX_LEITNER_BOX)
     return MIN_LEITNER_BOX
 
 
 def next_due(
     box: int,
     now: datetime,
-    *,
-    intervals: Mapping[int, int] = LEITNER_INTERVAL_DAYS,
 ) -> datetime:
     """Calcula a data da próxima revisão (`now + intervalo(box)`) (INV-20, INV-21).
 
     Evento de domínio associado: `RevisaoAgendada` (EV-08, somente documentado — D-16).
     """
-    if isinstance(box, bool) or box not in intervals:
-        raise ValidationError(
-            f"Caixa de Leitner inválida: {box!r}. Valores válidos: {sorted(intervals)}."
-        )
-    return now + timedelta(days=intervals[box])
+    _validate_leitner_box(box)
+    return now + timedelta(days=LEITNER_INTERVAL_DAYS[box])
