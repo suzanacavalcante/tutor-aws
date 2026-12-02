@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); `rules.py` completo com TDD e 100% cobertura de ramos (issues #15, #16, #17); banco de questões lote 1 e carregador idempotente (issue #18); endpoints `/users`, `/topics` e `/health` (issue #19); endpoints `/questions/next`, `/answers` e `/review-queue` (issue #20); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03); endpoints `/questions/next`, `/answers` e `/review-queue` com guarda A3 e transação atômica (issue #20; RF-04, RF-06, RF-07, RF-08, RF-28, RNF-06, RN-09, INV-10 a 12, 14, 15, 17, 23, 36, 63, 66); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
@@ -91,9 +91,9 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | Contrato / Schema | Papel | Garantia anti-vazamento (`INV-10`, `INV-69`) |
 |---|---|---|
 | `GET /health` → `HealthResponse` | Saúde do serviço e do banco (`200` / `503`) | n/a |
-| `UserCreate`, `UserUpdate`, `UserOut` | Cadastro e alteração de nome (≤50 chars, trim), nível (`iniciante`/`intermediario`) e `exam_date` (hoje ou futura em `America/Sao_Paulo`, `D-02`, `D-47`) | n/a |
+| `UserCreate`, `UserUpdate`, `UserOut` | Cadastro e alteração de nome (≤50 chars, trim, sem caracteres de controle como `\x00`, validado no schema e em `User`), nível (`iniciante`/`intermediario`) e `exam_date` (o schema só valida o formato; a regra "hoje ou futura" tem fonte única nos casos de uso `CreateUser`/`UpdateUser`, com o `Clock` injetado (`RNF-15`) e o dia em `America/Sao_Paulo`; data passada vira 422 padronizado, `D-02`, `D-47`) | n/a |
 | `TopicsOut` (`DomainTopicsOut`, `TopicOut`) | Catálogo fechado de domínios e 19 tópicos (`exam_spec`, `D-12`) | n/a |
-| `NextQuestionsRequest` → `list[QuestionPublic]` | Entrega de questões por filtro de domínio/tópico (`exam_spec`) | `extra="forbid"`, sem `correct_keys`, `explanation`, `why_wrong` nem `scored` |
+| `NextQuestionsRequest` → `list[QuestionPublic]` | Entrega de questões por filtro de domínio/tópico (`exam_spec`); `n` é `StrictInt` de 1 a 20 (`true`, `1.5` e `"3"` dão 422) | `extra="forbid"`, sem `correct_keys`, `explanation`, `why_wrong` nem `scored` |
 | `AnswerRequest` → `AnswerResult` | Submissão de resposta avulsa | Campos proibidos liberados **somente aqui** (`INV-11`) |
 | `ReviewQueueOut` (`ReviewQueueItem`) | Fila de revisão vencida | Carrega `QuestionPublic`; sem campos proibidos |
 | `MockExamCreate` → `MockExamPublic` | Criação de simulado completo (`kind="full"`) ou de domínio (`kind="domain"`) | `extra="forbid"`, sem campos proibidos nem marcador de questão não pontuada (`INV-69`) |
@@ -101,25 +101,93 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | `ProgressOut` | Progresso agregado, `due_reviews_preview` (≤5, sem texto da questão), `active_mock_exam`, `mock_history` (≤10) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
 | `ErrorResponse` e `MockExamRefusedError` | Erros padronizados `404`/`409`/`422`; corpo do `409` do completo recusado com `reason` (`bank_too_small` ou `domain_short`, `RF-31`, `INV-71`) e `shortages` | Sem stack trace nem detalhes internos |
 
-*As rotas de negócio entram nas issues #19 a #22.*
+*Implementadas: usuários e tópicos (#19) e estudo avulso, `/questions/next`, `/answers` e `/review-queue` (#20, seção 5.6). As rotas de simulado e de progresso entram nas issues #21 e #22.*
 
 ## 5. Fluxos principais e regras puras (`app/domain/rules.py`)
 
-- **Seleção de questões (`pick_next_questions`, #15):** função pura (`O(Q log Q + R)` em tempo, `O(Q + R)` em espaço) que prioriza (1) revisões vencidas (`due_at <= now`), (2) domínios com menor % de acerto pontuado (`summarize_scored_attempts`, `D-52 item 2`), (3) restante (ou distribuição ponderada pelos pesos do `exam_spec` para aluno novo); exclui inativas (`INV-64`), `last_question_id` e questões de simulado em andamento (`D-08`).
-- **Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16):** 5 caixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`), intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. Primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
-- **Composição e seleção do simulado (`mock_exam_composition`, `full_mock_exam_targets`, `select_mock_exam_items`, #17):**
-  - Método do maior resto com desempate determinístico `(-remainder, -weight, domain_id)`; **política para pesos != 100:** rejeita com `ValidationError` (`INV-51`).
-  - Completo: 50 pontuadas (`12, 15, 17, 6`) + 15 não pontuadas (`4, 4, 5, 2`) = 65 (`16, 19, 22, 8`, `D-57`, `D-58`), com posições embaralhadas por `seed` (`INV-68`); questões de simulados de domínio em andamento entram por último só quando faltam livres (`INV-59`). De domínio: `DOMAIN_MOCK_EXAM_SIZE = 10` (ou todas disponíveis), todas pontuadas (`D-51`).
-- **Correção (`grade`, #17):** conjunto exato de `correct_keys`, sem nota parcial, ordem irrelevante, duplicatas tratadas; chave fora de `options` → `ValidationError`; vazia → `False` (`INV-13`, `INV-30`).
-- **Nota estimada e faixas (`score_exam`, `evaluate_domain_band`, `evaluate_full_mock_exam`, #17):**
-  - Estimativa linear sobre as 50 pontuadas: `round(SCALE_MIN + (correct / total) * (SCALE_MAX - SCALE_MIN))` (`100` a `1000`, `passed = estimated >= 700`; nunca nota oficial AWS, `ADR-0009`).
-  - Faixas por domínio (`PD-19`, sem nota 100–1000): `forte` ≥ 85%, `atencao` 70% a < 85%, `fraco` < 70%; `low_sample_warning = total < 10`.
-  - Questões não pontuadas nunca alteram a nota nem o resultado por domínio (`INV-70`).
-- **Ponto fraco (`detect_weak_points`, #17):** mínimo de 3 respostas por tópico (inclui não pontuadas) e 10 por domínio (só pontuadas), acerto < 70%, pior ao melhor, corte em 3; sem amostra suficiente → `"ainda sem dados suficientes"` (`D-06`, `PD-18`, `INV-52`).
-- **Repetidas (`repeated_questions_warning`, #17):** rótulo `"estimativa menos confiável: questões repetidas"` a partir de `REPEATED_SCORED_THRESHOLD = 10` das 50 pontuadas (`RF-32`, `D-59`, `INV-73`).
-- **Prontidão (`readiness`, #17, limiares da `Q-09`):** `inicial` (sem histórico, < 10 respostas pontuadas no total ou acerto geral < 50%); `quase_pronto` (acerto geral ≥ 75%, ou ≥ 80% se faltarem 0 a 7 dias para a prova, e ≥ 10 pontuadas em cada um dos 4 domínios); `em_progresso` nos demais casos (`INV-40`).
+*Diagrama de sequência de `/answers` na seção 5.6 (#20). Os dos endpoints de simulado e de progresso serão adicionados nas issues #21 e #22.*
 
-*Diagramas de sequência dos endpoints serão adicionados nas issues #19 a #22.*
+### 5.1 Seleção de questões (`pick_next_questions`, #15)
+
+Ordem de prioridade: revisões vencidas (`due_at <= now`, por `due_at`, `box` e id); depois, se o aluno tem alguma tentativa pontuada, os domínios mais fracos; sem histórico, sorteio ponderado pelos pesos do `exam_spec`. A ordenação dos domínios fracos usa o **percentual puro de acerto** (`correct / answered`), sem ponderar pelo volume de tentativas. **Domínio que o aluno nunca respondeu conta como 0% de acerto** (fraco), e não como desconhecido deixado para o fim. Empates (inclusive entre vários domínios em 0%) são desfeitos pelo id do domínio, de forma determinística; a seed só embaralha as questões dentro de cada domínio.
+
+### 5.2 Revisão espaçada — Leitner (`update_leitner`, `next_due`, #16)
+
+Cinco caixas fixas (`MIN_LEITNER_BOX = 1`, `MAX_LEITNER_BOX = 5`), `CAIXA_INICIAL = 1` (`D-04`) e intervalos `LEITNER_INTERVAL_DAYS = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}` dias. A primeira resposta (`box=None`) parte da caixa 1 (errou → caixa 1 em 1 dia; acertou → caixa 2 em 2 dias). Ambas as funções compartilham `_validate_leitner_box`, rejeitando valores fora de 1..5 ou não inteiros (como `bool`, `float` e `str`) com `ValidationError` claro (`INV-20`). Evento de domínio conceitual associado: `RevisaoAgendada` (`EV-08`, somente documentado — `D-16`).
+
+### 5.3 Composição e seleção do simulado (`mock_exam_composition`, `full_mock_exam_targets`, `select_mock_exam_items`, #17)
+
+- **Composição (maior resto):** distribui `total` pelos pesos com desempate determinístico `(-remainder, -weight, domain_id)`; pesos cuja soma ≠ 100 lançam `ValidationError` (`INV-51`). No completo: 50 pontuadas (`12, 15, 17, 6`) + 15 não pontuadas (`4, 4, 5, 2`) = 65 (`16, 19, 22, 8`, `D-57`, `D-58`). No de domínio: `DOMAIN_MOCK_EXAM_SIZE = 10` (ou todas disponíveis), todas pontuadas (`D-51`).
+- **Seleção determinística (`INV-68`, `D-11`, `INV-59`):** `eligible` é ordenado por `id` antes de qualquer embaralhamento com `Random(seed)`, garantindo que a ordem da lista de entrada não altere o simulado. Prioriza questões nunca vistas, depois as vistas há mais tempo (pela tentativa mais recente); questões em simulados de domínio em andamento (`deprioritized_question_ids`) entram por último só quando faltam livres. As não pontuadas e as posições finais são embaralhadas com `seed`.
+
+### 5.4 Correção, nota estimada e faixas (`grade`, `score_exam`, `evaluate_domain_band`, `evaluate_full_mock_exam`, #17)
+
+- **Correção (`grade`):** conjunto exato de `correct_keys` (com `strip()` em cada chave), sem nota parcial e sem ordem; chave fora de `options` → `ValidationError`; vazia → `False` (`INV-13`, `INV-14`).
+- **Nota estimada (`score_exam`, `ADR-0009`, `INV-31`):** estimativa linear sobre as pontuadas `round(SCALE_MIN + (correct / total) * (SCALE_MAX - SCALE_MIN))` (`100` a `1000`, `passed = estimated >= 700`). Usa o `round()` padrão do Python (metade-para-o-par, ex.: `score_exam(1, 8)` → `212`) e `score_pct` com 2 casas decimais. Nunca é nota oficial da AWS.
+- **Faixas por domínio (`evaluate_domain_band`, `PD-19`, `INV-55`):** `forte` ≥ 85%, `atencao` 70% a < 85%, `fraco` < 70%, comparando o percentual **bruto** `(correct / total) * 100` antes de arredondar para 2 casas decimais na exibição; `low_sample_warning = total < 10`. Questões não pontuadas nunca entram (`INV-70`).
+
+### 5.5 Pontos fracos, repetidas e prontidão (`detect_weak_points`, `repeated_questions_warning`, `readiness`, #17)
+
+- **Ponto fraco (`D-06`, `PD-18`, `INV-52`):** ≥ 3 respostas por tópico (inclui não pontuadas) e ≥ 10 por domínio (só pontuadas), com percentual **bruto** `< 70%` (arredondado a 2 casas apenas para exibição), ordenados do pior ao melhor e limitados a 3; sem amostra suficiente → `"ainda sem dados suficientes"`.
+- **Repetidas (`RF-32`, `D-59`, `INV-73`):** rótulo `"estimativa menos confiável: questões repetidas"` a partir de `REPEATED_SCORED_THRESHOLD = 10` das 50 pontuadas.
+- **Prontidão (`RF-12`, `Q-09`, `INV-40`):** `inicial` (sem histórico, < 10 respostas pontuadas ou acerto geral < 50%); `quase_pronto` (acerto geral ≥ 75% — ou ≥ 80% na reta final, quando `0 <= days_to_exam <= 7` — e ≥ 10 pontuadas em cada um dos 4 domínios); `em_progresso` nos demais casos. **Prova já passada (`days_to_exam < 0` ou `None`):** fora da reta final, vale o limiar padrão de **75%**.
+
+### 5.6 Endpoints de estudo avulso (`/questions/next`, `/answers`, `/review-queue`, #20)
+
+**`POST /users/{id}/questions/next` (`NextQuestionsUseCase`, RF-04, D-03, D-26).** Numa única transação (`UnitOfWork`): confere o aluno (404), carrega questões ativas, tentativas, `ReviewState` e simulados em andamento, escolhe até `n` com `pick_next_questions` (5.1; as questões de simulado em andamento ficam fora, INV-17) e, para cada uma, chama `served_questions.serve`. `serve` cria o registro `(user_id, question_id)` ou, se ele já existe, **renova** `served_at` e zera `answered_at` (D-03: reentrega sem resposta recomeça o relógio; reentrega depois de respondida reabre a questão). `n` é `StrictInt` entre 1 e 20: `true`, `1.5`, `"3"`, `0` e `21` dão 422.
+
+**Atomicidade e ordem de `serve_many` (corrida do PR #97).** O caso de uso grava todas as entregas de um `/next` numa única chamada, `served_questions.serve_many`, que emite **um** `INSERT ... ON CONFLICT (user_id, question_id) DO UPDATE SET served_at = excluded.served_at, answered_at = NULL` (D-03: cria ou renova; `postgresql.insert` ou `sqlite.insert`, mesma semântica). Dois problemas apareceram contra Postgres real e ficaram resolvidos assim:
+
+1. **Unicidade.** Dois `/next` simultâneos do mesmo aluno liam "sem registro" e ambos inseriam; o segundo estourava `uq_served_questions_user_question` (500). Com o upsert, quem decide é o banco, sem janela entre ler e gravar. (A primeira correção, `INSERT` num `SAVEPOINT` com renovação no `IntegrityError`, tirou a unicidade mas não resolvia o item 2.)
+2. **Deadlock.** Com 8 `/next` concorrentes e `n=20`, cada transação gravava as questões na ordem em que as sorteou, travava linhas em ordens diferentes e o Postgres abortava com `DeadlockDetected` (SQLSTATE `40P01`). `serve_many` ordena os ids (`sorted(set(ids))`) antes do `VALUES`, então toda transação trava as linhas na mesma ordem. Medido na aplicação real (Postgres 16 e uvicorn, 8 POSTs concorrentes em 10 rodadas): antes 17 respostas 200 e 63 respostas 500 (de 80); depois 80 respostas 200 e nenhum deadlock no log.
+
+**Rede de proteção.** `translate_transient_errors` converte `DeadlockDetected` e `SerializationFailure` (SQLSTATE `40P01` e `40001`), na gravação e no `commit` da UoW, em `TransientConflictError` (subclasse de `ConflictError`), sem repassar a mensagem do driver (pode ter SQL e parâmetros). `NextQuestionsUseCase` refaz a operação inteira, em nova UoW, até 3 tentativas com espera curta (50 ms vezes o nº da tentativa); esgotadas, devolve `ConflictError`, que o handler padrão do #14 entrega como **409** `{"detail": ...}`, nunca 500. Testes: ordem determinística e renovação (`test_persistence.py`), mapeamento de SQLSTATE, retry e 409 (`test_study_endpoints.py`) e, só com `DATABASE_URL` de PostgreSQL, a corrida real de 8 threads (`test_serve_concorrente_postgres.py`). No SQLite, o driver `pysqlite` legado não emite `BEGIN` sozinho e um SAVEPOINT aberto antes de qualquer escrita confirmaria a transação; por isso `db.py` aplica a receita do SQLAlchemy (`isolation_level = None` no evento `connect` e `BEGIN` explícito no evento `begin`, só para SQLite), e um `rollback()` depois de `serve` não deixa linha em `served_questions`.
+
+**`POST /users/{id}/answers` (`SubmitAnswerUseCase`, RF-06, RF-07, RF-08, RF-28, RNF-06).** Numa transação única (INV-15):
+
+1. aluno (404) e questão (404);
+2. trava de simulado: se a questão está em simulado em andamento do aluno, 409 (INV-17, D-08);
+3. guarda A3 (ADR-0013, INV-63): sem registro em `served_questions` ou já respondido, 409;
+4. `grade(question, selected)` (5.4), único ponto de correção (INV-14); chave fora das opções lança `ValidationError` (422);
+5. `mark_answered` por `UPDATE` condicional (`answered_at IS NULL`), que fecha a entrega e dá `response_time_seconds = answered_at - served_at` (INV-66); duas respostas concorrentes não fecham duas vezes (a perdedora recebe 409);
+6. grava `Attempt` (`scored=True`, `mock_exam_id=None`), calcula a caixa com `update_leitner` (primeira resposta parte da caixa 1, D-04) e faz `upsert` do `ReviewState` com `due_at = next_due(caixa, agora)` (INV-23);
+7. `commit` único; só então o feedback (`correct_keys`, `explanation`, `why_wrong`, `source_ref`) sai na resposta (INV-11). Qualquer falha antes do `commit` desfaz tudo, inclusive o fechamento da entrega, que segue aberta (INV-15).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant R as Router /answers
+    participant U as SubmitAnswerUseCase
+    participant G as grade (rules)
+    participant DB as UnitOfWork (SQL)
+    C->>R: POST /users/{id}/answers (question_id, selected)
+    R->>U: execute(user_id, question_id, selected)
+    U->>DB: users.get_by_id / questions.get_by_id
+    DB-->>U: aluno e questão (senão 404)
+    U->>DB: mock_exams.list_in_progress_by_user
+    DB-->>U: simulados em andamento (questão dentro: 409 INV-17)
+    U->>DB: served_questions.get
+    DB-->>U: entrega aberta (senão 409 A3, INV-63)
+    U->>G: grade(question, selected)
+    G-->>U: correct (chave inválida: 422)
+    U->>DB: mark_answered (UPDATE condicional)
+    DB-->>U: ServedQuestion fechada e tempo (INV-66)
+    U->>DB: attempts.add e review_states.upsert (Leitner)
+    U->>DB: commit
+    U-->>R: AnswerFeedback
+    R-->>C: 200 AnswerResult (correct_keys, explanation, why_wrong, source_ref)
+```
+
+**Ordem dos erros em `/answers`:** (1) 404 aluno ou questão inexistente; (2) 409 questão em simulado em andamento (INV-17); (3) 409 guarda A3, não servida ou já respondida (INV-63); (4) 422 de entrada, que pode vir antes de tudo, do Pydantic (`selected` vazio, chave malformada, campo extra), ou de `grade`, para chave fora das opções da questão (só depois dos 404 e 409, porque depende da questão). O 409 de simulado vem antes do A3 de propósito: a questão de simulado nunca é "servida" pelo estudo avulso e a mensagem correta é a do simulado.
+
+**Decisões do PR #97 sobre a seleção:**
+
+- **Chaves a mais em questão de resposta única** (`selected=["A","B"]` com gabarito `A`): `correct=false`, **sem nota parcial** e **sem 422**. O conjunto selecionado é comparado por igualdade exata com `correct_keys` (INV-13); só chave que não existe nas opções é erro de entrada.
+- **Normalização:** cada chave passa por `strip()` (`selected=[" A "]` vale `"A"`), na correção e no `Attempt` gravado.
+- **Chave fora das opções** (`"Z"`): 422 e **a entrega não é consumida**: o `ValidationError` sai antes de `mark_answered`, a transação é desfeita e o aluno pode responder a mesma entrega depois.
+
+**`GET /users/{id}/review-queue` (`GetReviewQueueUseCase`, RF-08, INV-64).** Confere o aluno (404), lista os `ReviewState` com `due_at <= agora` (relógio injetado) e devolve só as questões **ativas** (`is_active`), como `QuestionPublic` sem campos proibidos (INV-10), com `box` e `due_at`; `total_due` é o tamanho da lista. Questão desativada depois de respondida sai da fila, mas suas tentativas históricas ficam.
 
 ## 6. Módulo `exam_spec` (issue #11)
 

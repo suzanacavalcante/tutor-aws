@@ -32,3 +32,7 @@ class MockExamRefusedDomainError(ConflictError):
         super().__init__(detail)
         self.reason = reason
         self.shortages = shortages
+
+
+class TransientConflictError(ConflictError):
+    """Falha transitória de concorrência no banco (deadlock, serialização): vale refazer."""

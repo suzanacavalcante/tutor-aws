@@ -3,6 +3,7 @@
 Cobre INV-10, INV-11, INV-12, INV-14, INV-15, INV-17, INV-23, INV-36, INV-63 e INV-66.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,9 +12,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.api.schemas import FORBIDDEN_PUBLIC_FIELDS, FORBIDDEN_UNSCORED_FIELDS
+from app.application.use_cases import next_questions as next_questions_module
 from app.application.use_cases import submit_answer as submit_answer_module
 from app.config import Settings
 from app.domain.entities import MockExam, MockExamItem, Question
+from app.domain.errors import TransientConflictError
 from app.infrastructure.db import create_session_factory
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
@@ -100,16 +103,23 @@ def test_fluxo_completo_anti_vazamento_tempo_leitner_e_fila_de_revisao(
         assert raw_keys.isdisjoint(FORBIDDEN_UNSCORED_FIELDS)
         qid = questions[0]["id"]
 
+        # O gabarito vem do banco, não de uma suposição: a questão sorteada depende da
+        # ordenação de `pick_next_questions`, que não é contrato deste teste.
+        with create_session_factory(db_engine)() as session:
+            stored = SQLAlchemyQuestionRepository(session).get_by_id(qid)
+            assert stored is not None
+            correct_keys = list(stored.correct_keys)
+
         # 2. Avançar relógio 45 segundos e responder certo (INV-11, INV-14, INV-23, INV-66)
         clock.advance(timedelta(seconds=45))
         resp_ans = client.post(
             f"/users/{user_id}/answers",
-            json={"question_id": qid, "selected": ["A"]},
+            json={"question_id": qid, "selected": correct_keys},
         )
         assert resp_ans.status_code == 200
         ans = resp_ans.json()
         assert ans["correct"] is True
-        assert ans["correct_keys"] == ["A"]
+        assert ans["correct_keys"] == correct_keys
         assert ans["explanation"]
         assert ans["why_wrong"]
         assert ans["source_ref"].startswith("https://")
@@ -364,3 +374,114 @@ def test_inv_15_atomicidade_falha_no_review_state_faz_rollback_de_attempt(
             assert SQLAlchemyAttemptRepository(session).list_by_user(uid) == []
             served = SQLAlchemyServedQuestionRepository(session).get(uid, qid)
             assert served is not None and served.is_open is True
+
+
+@pytest.mark.parametrize("n", [True, 0, 21, 1.5, "3"])
+def test_next_rejeita_n_invalido_com_422_sem_coagir_tipos(
+    settings: Settings, db_engine: Engine, n: Any
+) -> None:
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=False)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        resp = client.post(f"/users/{uid}/questions/next", json={"n": n})
+        assert resp.status_code == 422
+
+
+def test_next_n_limite_superior_20_e_aceito(settings: Settings, db_engine: Engine) -> None:
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        assert client.post(f"/users/{uid}/questions/next", json={"n": 20}).status_code == 200
+
+
+def test_next_deadlock_transitorio_e_refeito_e_esgotado_vira_409(
+    settings: Settings, db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deadlock/serialização no `serve_many`: retry curto; esgotado, 409 padronizado."""
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    real = SQLAlchemyServedQuestionRepository.serve_many
+    falhas = {"restantes": 1}
+
+    def _serve_many(self: Any, user_id: str, question_ids: Any, served_at: datetime) -> Any:
+        if falhas["restantes"] > 0:
+            falhas["restantes"] -= 1
+            raise TransientConflictError("deadlock simulado")
+        return real(self, user_id, question_ids, served_at)
+
+    monkeypatch.setattr(SQLAlchemyServedQuestionRepository, "serve_many", _serve_many)
+    monkeypatch.setattr(next_questions_module.time, "sleep", lambda _s: None)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        ok = client.post(f"/users/{uid}/questions/next", json={"n": 3})
+        assert ok.status_code == 200 and len(ok.json()) == 3
+
+        falhas["restantes"] = 99
+        esgotado = client.post(f"/users/{uid}/questions/next", json={"n": 3})
+        assert esgotado.status_code == 409
+        assert set(esgotado.json()) == {"detail"}
+        assert "deadlock" not in esgotado.text.lower()
+
+
+def test_fila_de_revisao_exclui_questao_inativa(settings: Settings, db_engine: Engine) -> None:
+    clock = _MutableClock(datetime(2026, 11, 28, 12, 0, 0, tzinfo=UTC))
+    app = create_app(settings=settings, engine=db_engine, clock=clock, load_seed_on_startup=True)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        qid = client.post(f"/users/{uid}/questions/next", json={"n": 1}).json()[0]["id"]
+        client.post(f"/users/{uid}/answers", json={"question_id": qid, "selected": ["A"]})
+        clock.advance(timedelta(days=30))
+        assert client.get(f"/users/{uid}/review-queue").json()["total_due"] == 1
+
+        with create_session_factory(db_engine)() as session:
+            SQLAlchemyQuestionRepository(session).deactivate(qid)
+            session.commit()
+
+        body = client.get(f"/users/{uid}/review-queue").json()
+        assert body["total_due"] == 0
+        assert body["items"] == []
+
+
+def test_selecao_extra_normalizacao_e_chave_invalida_em_resposta_unica(
+    settings: Settings, db_engine: Engine
+) -> None:
+    """Decisões do LLD 5.6: chaves a mais = errada (200); " A " vira "A"; chave inválida = 422
+    sem consumir a entrega (a mesma entrega ainda pode ser respondida)."""
+    single = Question(
+        id="q-single",
+        domain="cloud_concepts",
+        topic="cloud_benefits",
+        difficulty="easy",
+        text="Pick ONE.",
+        options={"A": "Certa", "B": "Errada", "C": "Errada 2", "D": "Errada 3"},
+        correct_keys=("A",),
+        multi_select=False,
+        explanation="Porque A.",
+        why_wrong={"B": "x", "C": "y", "D": "z"},
+        services=("AWS Cloud",),
+        source_ref="https://docs.aws.amazon.com/whitepapers/latest/aws-overview/",
+        is_active=True,
+    )
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=False)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        with create_session_factory(db_engine)() as session:
+            SQLAlchemyQuestionRepository(session).upsert(single)
+            SQLAlchemyQuestionRepository(session).upsert(replace(single, id="q-single-2"))
+            session.commit()
+        assert len(client.post(f"/users/{uid}/questions/next", json={"n": 2}).json()) == 2
+        url = f"/users/{uid}/answers"
+
+        invalid = client.post(url, json={"question_id": "q-single", "selected": ["Z"]})
+        assert invalid.status_code == 422
+        with create_session_factory(db_engine)() as session:
+            assert SQLAlchemyAttemptRepository(session).list_by_user(uid) == []
+            served = SQLAlchemyServedQuestionRepository(session).get(uid, "q-single")
+            assert served is not None and served.is_open is True
+
+        extra = client.post(url, json={"question_id": "q-single", "selected": ["A", "B"]})
+        assert extra.status_code == 200
+        assert extra.json()["correct"] is False
+
+        stripped = client.post(url, json={"question_id": "q-single-2", "selected": [" A "]})
+        assert stripped.status_code == 200
+        assert stripped.json()["correct"] is True

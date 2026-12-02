@@ -59,7 +59,8 @@ Cada lote entra em um PR próprio, revisado e aprovado por quem responde pelo pr
 ## 4. Como corrigir uma questão já publicada (D-37, INV-64)
 
 - **Erro de texto, tradução ou explicação (sem mudar o gabarito):** corrigir no mesmo `id` e incrementar `bank_version`.
-- **Erro de gabarito (`correct_keys`):** marcar a questão antiga com `"is_active": false` (ela sai da seleção mas continua referenciada pelas tentativas antigas; nenhuma tentativa é reescrita) e criar uma **nova questão com `id` novo**.
+- **Erro de gabarito (`correct_keys`):** marcar a questão antiga com `"is_active": false` (ela sai da seleção mas continua referenciada pelas tentativas antigas; nenhuma tentativa é reescrita) e criar uma **nova questão com `id` novo**. O carregador recusa alterações de `correct_keys` em questões já existentes (`ValidationError` + `logger.error`).
+- **Nunca remover** uma questão do `questions.json`: questões simplesmente removidas do arquivo continuam ativas no banco. Para retirar do uso, inative explicitamente com `"is_active": false`.
 
 ## 5. Como ler os sinais de cobertura e banco gasto (RF-31, RF-33)
 

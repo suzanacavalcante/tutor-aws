@@ -3,6 +3,7 @@
 Depende apenas de `domain` e da biblioteca padrão.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from types import TracebackType
 from typing import Protocol
@@ -102,6 +103,9 @@ class ServedQuestionRepository(Protocol):
     """Persistência do registro de questão servida no estudo avulso (D-26, INV-63)."""
 
     def serve(self, user_id: str, question_id: str, served_at: datetime) -> ServedQuestion: ...
+    def serve_many(
+        self, user_id: str, question_ids: Sequence[str], served_at: datetime
+    ) -> list[ServedQuestion]: ...
     def get(self, user_id: str, question_id: str) -> ServedQuestion | None: ...
     def mark_answered(
         self,
