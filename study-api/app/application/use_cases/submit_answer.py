@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from app.application.ports import Clock, UnitOfWork
+from app.application.use_cases.mock_exams import release_expired_mock_exams
 from app.domain.entities import Attempt, ReviewState
 from app.domain.errors import ConflictError, NotFoundError
 from app.domain.rules import grade, next_due, update_leitner
@@ -51,7 +52,8 @@ class SubmitAnswerUseCase:
                 raise NotFoundError(f"Questão não encontrada: {question_id}")
 
             # INV-17 / D-08: questão em simulado em andamento não pode ser respondida avulsa
-            in_progress_mocks = uow.mock_exams.list_in_progress_by_user(user_id)
+            # D-50: simulado vencido é abandonado aqui e libera o estudo avulso
+            in_progress_mocks = release_expired_mock_exams(uow, user_id, now)
             if any(question_id in exam.question_ids for exam in in_progress_mocks):
                 raise ConflictError(
                     "Esta questão pertence a um simulado em andamento e não pode ser "

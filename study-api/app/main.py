@@ -72,7 +72,10 @@ def create_app(
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
         init_db(fastapi_app.state.engine)
-        if load_seed_on_startup and seed_path is not None and seed_path.exists():
+        if load_seed_on_startup:
+            if seed_path is None or not seed_path.exists():
+                logger.error("seed file not found", extra={"seed_path": str(seed_path)})
+                raise FileNotFoundError(f"Arquivo de seed não encontrado: {seed_path}")
             fastapi_app.state.seed_report = load_seed(
                 fastapi_app.state.session_factory,
                 seed_path=seed_path,

@@ -3,6 +3,8 @@
 from collections.abc import Callable
 
 from app.application.ports import Clock, UnitOfWork
+from app.application.retry import run_with_retry
+from app.application.use_cases.mock_exams import release_expired_mock_exams
 from app.domain.entities import Question
 from app.domain.errors import NotFoundError
 from app.domain.exam_spec import DomainId, TopicId
@@ -25,6 +27,19 @@ class NextQuestionsUseCase:
         topic: TopicId | None = None,
         seed: int | None = None,
     ) -> list[Question]:
+        return run_with_retry(
+            lambda: self._execute_once(user_id, n=n, domain=domain, topic=topic, seed=seed)
+        )
+
+    def _execute_once(
+        self,
+        user_id: str,
+        *,
+        n: int,
+        domain: DomainId | None,
+        topic: TopicId | None,
+        seed: int | None,
+    ) -> list[Question]:
         now = self._clock.now()
         effective_seed = int(now.timestamp() * 1_000_000) if seed is None else seed
 
@@ -35,7 +50,8 @@ class NextQuestionsUseCase:
             questions = uow.questions.list_active()
             attempts = uow.attempts.list_by_user(user_id)
             review_states = uow.review_states.list_by_user(user_id)
-            in_progress_mocks = uow.mock_exams.list_in_progress_by_user(user_id)
+            # D-50: simulado vencido é abandonado aqui e libera o estudo avulso (INV-17)
+            in_progress_mocks = release_expired_mock_exams(uow, user_id, now)
 
             in_progress_qids = {qid for exam in in_progress_mocks for qid in exam.question_ids}
             last_question_id = attempts[-1].question_id if attempts else None
@@ -54,8 +70,7 @@ class NextQuestionsUseCase:
                 in_progress_mock_question_ids=in_progress_qids,
             )
 
-            for q in picked:
-                uow.served_questions.serve(user_id, q.id, now)
+            uow.served_questions.serve_many(user_id, [q.id for q in picked], now)
 
             uow.commit()
             return picked

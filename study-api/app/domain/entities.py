@@ -4,6 +4,7 @@ Usa somente a biblioteca padrão (ADR-0008, D-23, INV-41).
 Nomes e termos seguem `docs/dominio/glossario.md` e `docs/dominio/agregados-e-invariantes.md`.
 """
 
+import unicodedata
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Literal
@@ -26,6 +27,13 @@ VALID_FINISH_MODES: frozenset[str] = frozenset({"manual", "automatic", "abandone
 VALID_SUBMIT_MODES: frozenset[str] = frozenset({"manual", "automatic"})
 
 MAX_USER_NAME_LENGTH = 50
+
+
+def has_control_characters(text: str) -> bool:
+    """True se houver caractere de controle (categoria Unicode Cc: NUL, tab, DEL...)."""
+    return any(unicodedata.category(char) == "Cc" for char in text)
+
+
 MIN_LEITNER_BOX = 1
 MAX_LEITNER_BOX = 5
 
@@ -45,6 +53,8 @@ class User:
             raise ValidationError(
                 f"Nome do aluno deve ter entre 1 e {MAX_USER_NAME_LENGTH} caracteres."
             )
+        if has_control_characters(self.name):
+            raise ValidationError("Nome do aluno não pode conter caracteres de controle.")
         if self.level not in VALID_USER_LEVELS:
             raise ValidationError(f"Nível inválido: {self.level!r}.")
 

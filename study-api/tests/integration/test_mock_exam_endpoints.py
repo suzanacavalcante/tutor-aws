@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 
 from app.api.schemas import (
     ESTIMATE_WARNING_TEXT,
@@ -22,6 +22,7 @@ from app.config import Settings
 from app.domain.entities import Attempt, Question
 from app.domain.exam_spec import DURATION_MINUTES, DomainId, TopicId
 from app.infrastructure.db import create_session_factory
+from app.infrastructure.models import QuestionORM
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
     SQLAlchemyMockExamRepository,
@@ -116,7 +117,13 @@ def test_simulado_completo_fluxo_anti_vazamento_nao_pontuadas_e_releitura(
         )
 
         # Submeter respondendo 40 questões e deixando 25 em branco (INV-30)
-        answers = {q["id"]: ["A"] for q in created["questions"][:40]}
+        # gabarito lido do banco (nunca supor "A"): 40 respondidas certas, 25 em branco
+        with create_session_factory(db_engine)() as session:
+            gabarito = {
+                q.id: list(q.correct_keys) for q in session.scalars(select(QuestionORM)).all()
+            }
+        answered = [q["id"] for q in created["questions"][:40]]
+        answers = {qid: gabarito[qid] for qid in answered}
         clock.advance(timedelta(minutes=30))
         resp_submit = client.post(
             f"/users/{u1}/mock-exams/{mock_id}/submit",
@@ -127,7 +134,13 @@ def test_simulado_completo_fluxo_anti_vazamento_nao_pontuadas_e_releitura(
         assert result["status"] == "finished"
         assert result["finish_mode"] == "manual"
         assert result["estimate_warning"] == ESTIMATE_WARNING_TEXT
-        assert 100 <= result["estimated_scaled_score"] <= 1000
+        with create_session_factory(db_engine)() as session:
+            exam = SQLAlchemyMockExamRepository(session).get_by_id(mock_id)
+        assert exam is not None
+        certas = len(set(exam.scored_question_ids) & set(answered))  # só as 50 pontuadas contam
+        # ADR-0009 à mão: nota = 100 + 900 * acertos / 50 (arredondada)
+        assert result["estimated_scaled_score"] == round(100 + 900 * certas / 50)
+        assert result["score_pct"] == round(100 * certas / 50, 2)
         assert result["repeated_scored_count"] == 0
         assert result["repeated_warning"] is None
         assert sum(1 for q in result["questions"] if q["scored"]) == 50
