@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Update, case, func, select, update
+from sqlalchemy import CursorResult, Update, case, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -654,6 +654,18 @@ class SQLAlchemyProgressQueryRepository:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def begin_snapshot(self) -> None:
+        """Fixa um snapshot único para as consultas seguintes (deve ser o 1º comando da transação).
+
+        No PostgreSQL o padrão é READ COMMITTED, em que cada SELECT enxerga o que foi confirmado
+        até aquele instante; sob escrita simultânea, as somas por tópico e por domínio deixariam
+        de bater com o total. REPEATABLE READ somente leitura dá a todas as consultas a mesma
+        visão do banco, sem travar escritores. No SQLite a transação de leitura já isola os
+        escritores (journal de rollback), então não há o que configurar.
+        """
+        if self._session.get_bind().dialect.name == "postgresql":
+            self._session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
 
     def get_attempt_totals(self, user_id: str) -> AttemptTotals:
         stmt = select(

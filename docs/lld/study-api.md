@@ -102,11 +102,11 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | `ProgressOut` | Progresso agregado (`GET /users/{id}/progress`, issue #22): agregações SQL sem N+1 (`ProgressQueryRepository`), acerto geral (só pontuadas), taxa de aprovação (só completos finalizados), `by_domain` (4 domínios, só pontuadas), `by_topic` (19 tópicos, todas + tempo médio avulso), `days_to_exam` (`None` sem data ou se prova passada, com `exam_date_passed=True`), `weak_points`, `readiness`, `due_reviews_preview` (≤5, sem texto), `active_mock_exam`, `mock_history` (≤10, com `RF-32` gravado) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
 | `ErrorResponse` e `MockExamRefusedError` | Erros padronizados `404`/`409`/`422`; corpo do `409` do completo recusado com `reason` (`bank_too_small` ou `domain_short`, `RF-31`, `INV-71`) e `shortages` | Sem stack trace nem detalhes internos |
 
-*Implementadas: usuários e tópicos (#19) e estudo avulso, `/questions/next`, `/answers` e `/review-queue` (#20, seção 5.6). Os endpoints de simulado entram na #21 (seção 5.7) e as rotas de progresso na #22.*
+*Implementadas: usuários e tópicos (#19) e estudo avulso, `/questions/next`, `/answers` e `/review-queue` (#20, seção 5.6). Os endpoints de simulado entram na #21 (seção 5.7) e o progresso na #22 (seção 5.8).*
 
 ## 5. Fluxos principais e regras puras (`app/domain/rules.py`)
 
-*Diagramas de sequência: `/answers` na seção 5.6 (#20) e simulado na seção 5.7 (#21). O dos endpoints de progresso será adicionado na issue #22.*
+*Diagramas de sequência: `/answers` na seção 5.6 (#20), simulado na seção 5.7 (#21) e progresso na seção 5.8 (#22). O de `GET /users/{id}/progress` está na seção 5.8 (#22).*
 
 ### 5.1 Seleção de questões (`pick_next_questions`, #15)
 
@@ -239,6 +239,58 @@ sequenceDiagram
 **Limitação aceita da Fase 1: `finish_mode` vem do cliente.** Sem autenticação (RC-07), quem chama o `submit` informa `finish_mode`; mandar `"automatic"` ganha a tolerância de 2 minutos que, pelo ADR-0014, é só do envio automático da `agent-api`. O dano é limitado (2 minutos num simulado de estudo do próprio aluno, sem ranking). Registrada em [debito-tecnico.md](../debito-tecnico.md); a correção natural é a Study API aceitar `automatic` só de chamador autenticado, junto da autenticação.
 
 **Testes.** `tests/integration/test_mock_exam_endpoints.py` (fluxo, prazo, recusa, INV-59 e INV-73, rollback), `test_mock_exam_revisao_pr98.py` (índice único, ordem e reivindicação, retry, abandono em `/next` e `/answers`, resultado de domínio, INV-68 e INV-70, nota exata) e `test_mock_exam_concorrencia_postgres.py` (corridas reais; exige `DATABASE_URL` de Postgres e fica pulado no SQLite).
+
+### 5.8 Endpoint de progresso (`GET /users/{id}/progress`, #22)
+
+**Fluxo.** `GetProgressUseCase` agrega tudo em SQL, sem N+1 e sem carregar tentativas em memória. Primeiro verifica o aluno e abandona os simulados vencidos (D-50, a única escrita, com `commit`); depois fecha essa transação e abre outra em **snapshot único**, na qual roda as consultas de leitura. As regras (acerto, prontidão, pontos fracos, dias até a prova) são funções puras de `rules.py` aplicadas aos agregados.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant R as Router /progress
+    participant U as GetProgressUseCase
+    participant DB as UnitOfWork (SQL)
+    C->>R: GET /users/{id}/progress
+    R->>R: valid_user_id (NUL, controle ou mais de 128 caracteres: 404)
+    R->>U: execute(user_id)
+    U->>DB: users.get_by_id (senão 404)
+    U->>DB: mock_exams.list_in_progress_by_user
+    U->>DB: abandona vencidos (D-50) e commit, ou rollback se não houve
+    U->>DB: begin_snapshot (REPEATABLE READ READ ONLY no Postgres)
+    U->>DB: get_attempt_totals
+    U->>DB: get_scored_domain_stats e get_topic_stats
+    U->>DB: get_due_reviews_summary (contagem e prévia de 5)
+    U->>DB: get_full_mock_pass_stats
+    U->>DB: list_recent_finished_mock_exams (10) e get_scored_domain_stats_by_mock_exams
+    U->>U: rules (readiness, detect_weak_points) e montagem de ProgressData
+    R-->>C: 200 ProgressOut (sem campos proibidos nem marcador de não pontuada)
+```
+
+**Consultas fixas.** Dez `SELECT`, o mesmo número com 1 ou com milhares de tentativas e com 1 ou com mais de 10 simulados (`test_numero_de_consultas_nao_cresce_com_tentativas_nem_simulados`, evento `before_cursor_execute`); no Postgres soma-se o `SET TRANSACTION` do snapshot. Se houver simulado em andamento, o `selectinload` dos itens acrescenta uma consulta, independente do volume de tentativas.
+
+| # | Consulta | Índice usado |
+|---|---|---|
+| 1 | aluno por id | chave primária `users` |
+| 2 | simulados em andamento do aluno | `ix_mock_exams_user_status` |
+| 3 | totais: todas, pontuadas, pontuadas certas | `ix_attempts_user_answered` (prefixo `user_id`) |
+| 4 | por domínio, só pontuadas (junta `questions`) | `ix_attempts_user_answered` e chave primária de `questions` |
+| 5 | por tópico, todas, mais tempo médio do avulso | `ix_attempts_user_answered` e chave primária de `questions` |
+| 6 | contagem das revisões vencidas de questão ativa | `ix_review_states_user_due` |
+| 7 | prévia das 5 primeiras vencidas (`due_at`, `question_id`) | `ix_review_states_user_due` |
+| 8 | completos finalizados e aprovados (taxa, INV-57) | `ix_mock_exams_user_status` |
+| 9 | os 10 últimos finalizados (`finished_at` e `id` decrescentes) | `ix_mock_exams_user_status` |
+| 10 | resultado por domínio desses 10, só pontuadas | `ix_attempts_mock_exam` |
+
+**Snapshot único (revisão do PR #99).** São vários `SELECT`; em `READ COMMITTED` (padrão do Postgres) cada um enxerga o que foi confirmado até aquele instante. Com o aluno respondendo durante a leitura, `sum(by_topic.answered)` e `sum(by_domain.answered)` deixavam de bater com `total_answered` (reproduzido em Postgres 16: 212 de 400 leituras divergentes com um escritor contínuo e 16 leitores, 0 de 400 depois da correção; a QA tinha medido 3,2% com a API real). `begin_snapshot` emite `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` como primeiro comando da transação de leitura: todas as consultas veem a mesma versão do banco, sem travar escritores e sem retry (leitura somente leitura não falha por serialização). O abandono sob demanda fica **fora** do snapshot (precisa escrever) e termina antes dele. No SQLite o método não faz nada: a transação de leitura já isola os escritores. Os demais casos de uso seguem em `READ COMMITTED`; só este endpoint lê agregados em vários passos. Testes: `test_progress_snapshot_postgres.py` (injeta uma escrita entre as consultas e roda 16 leitores com um escritor; só com `DATABASE_URL` de Postgres) e `test_progress_revisao_pr99.py` (o snapshot é o primeiro comando; o SQL emitido).
+
+**Regras das não pontuadas (D-52 item 2, RN-10).** As 15 não pontuadas do completo entram em `total_answered` e **nas respostas por tópico**; ficam fora do acerto geral, de `by_domain`, da taxa e do resultado por domínio do histórico, da prontidão e da nota (INV-38, INV-40, INV-70). Decisão registrada: `by_topic` e os pontos fracos **por tópico** incluem as 15 não pontuadas (D-52 item 2, INV-38, INV-52), porque o aluno precisa ver onde errou, inclusive nelas; domínio, acerto geral, prontidão e nota não incluem, porque medem o desempenho no exame. A consequência visível é `sum(by_topic.answered) == total_answered` e `sum(by_domain.answered) <= total_answered`. O tempo médio por tópico usa só o estudo avulso (D-53, INV-66): tentativa de simulado não tem tempo de resposta confiável.
+
+**Histórico.** Os 10 últimos finalizados, do mais recente ao mais antigo (`finished_at` e `id` decrescentes, desempate determinístico). O `by_domain` de cada item é calculado só sobre as pontuadas, o mesmo valor que a submissão devolveu. `estimated_scaled_score`, `passed` e os avisos do RF-32 só existem no completo.
+
+**Id de caminho inválido.** `valid_user_id` e `valid_mock_exam_id` (`app/api/dependencies.py`) rejeitam, antes de qualquer acesso ao banco, id vazio, com mais de 128 caracteres ou com caractere não imprimível (NUL e demais de controle), com o `404` padronizado `{"detail": ...}`. Vale para todo router com `user_id` ou `mock_exam_id` no caminho. Sem isso, um NUL chegava ao driver do Postgres e virava `500 text/plain`. O `question_id` vem no corpo e é validado pelo schema.
+
+**Testes.** `test_progress_endpoint.py` (fluxos, dias até a prova, limites de ponto fraco, não pontuadas, histórico, RF-32 e isolamento), `test_progress_revisao_pr99.py` (mutantes M4, M5, M9, M10, M11, M14 e M15; limites 69% e 70%; desempate; volume de 3000 tentativas conferido contra o cálculo em Python; consultas sem N+1), `test_progress_snapshot_postgres.py` (snapshot em Postgres) e `test_path_ids.py` (ids inválidos nos 9 endpoints com id de caminho).
 
 ## 6. Módulo `exam_spec` (issue #11)
 

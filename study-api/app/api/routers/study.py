@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_clock, get_uow_factory
+from app.api.dependencies import UserIdPath, get_clock, get_uow_factory
 from app.api.schemas import (
     AnswerRequest,
     AnswerResult,
@@ -38,7 +38,7 @@ def to_question_public(question: Question) -> QuestionPublic:
 
 @router.post("/questions/next", response_model=list[QuestionPublic])
 def next_questions(
-    user_id: str,
+    user_id: UserIdPath,
     payload: NextQuestionsRequest,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
     clock: Clock = Depends(get_clock),  # noqa: B008
@@ -55,7 +55,7 @@ def next_questions(
 
 @router.post("/answers", response_model=AnswerResult)
 def submit_answer(
-    user_id: str,
+    user_id: UserIdPath,
     payload: AnswerRequest,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
     clock: Clock = Depends(get_clock),  # noqa: B008
@@ -77,7 +77,7 @@ def submit_answer(
 
 @router.get("/review-queue", response_model=ReviewQueueOut)
 def review_queue(
-    user_id: str,
+    user_id: UserIdPath,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
     clock: Clock = Depends(get_clock),  # noqa: B008
 ) -> ReviewQueueOut:

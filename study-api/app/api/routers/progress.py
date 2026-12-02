@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_clock, get_uow_factory
+from app.api.dependencies import UserIdPath, get_clock, get_uow_factory
 from app.api.schemas import (
     ESTIMATE_WARNING_TEXT,
     ActiveMockExamOut,
@@ -33,7 +33,7 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
     responses={404: {"model": ErrorResponse}},
 )
 def get_progress(
-    user_id: str,
+    user_id: UserIdPath,
     uow_factory: UoWFactoryDep,
     clock: ClockDep,
 ) -> ProgressOut:

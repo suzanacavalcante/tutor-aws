@@ -60,6 +60,12 @@ def _create_user(
     return str(resp.json()["id"])
 
 
+def _selected(correct: bool) -> tuple[str, ...]:
+    # Os agregados só leem `correct`; `selected` acompanha o resultado para os dados ficarem
+    # coerentes (A quando certa, Z quando errada).
+    return ("A",) if correct else ("Z",)
+
+
 def _collect_keys(obj: Any) -> set[str]:
     keys: set[str] = set()
     if isinstance(obj, dict):
@@ -158,7 +164,7 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                         id=f"att-t11-{i}",
                         user_id=user_id,
                         question_id=q_by_topic["cloud_benefits"],
-                        selected=("A",),
+                        selected=_selected(False),
                         correct=False,
                         answered_at=clock.now(),
                         scored=True,
@@ -176,14 +182,14 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
         # - shared_responsibility: 3 respostas, 2 certas (66.67% < 70%) -> ponto fraco
         # - security_governance_compliance: 3 respostas, 1 certa (33.33%) -> ponto fraco
         # - domínio billing_pricing_support: 9 respostas (< 10) -> NÃO entra como domínio
-        # - domínio cloud_technology_services: 10 respostas, 6 certas (60%) -> ENTRA como domínio
+        # - domínio cloud_technology_services: 10 respostas, 5 certas (50%) -> ENTRA como domínio
         with app.state.uow_factory() as uow:
             uow.attempts.add(
                 Attempt(
                     id="att-t11-2",
                     user_id=user_id,
                     question_id=q_by_topic["cloud_benefits"],
-                    selected=("A",),
+                    selected=_selected(False),
                     correct=False,
                     answered_at=clock.now(),
                     scored=True,
@@ -195,7 +201,7 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                         id=f"att-t12-{i}",
                         user_id=user_id,
                         question_id=q_by_topic["cloud_design_principles"],
-                        selected=("A",),
+                        selected=_selected(i < 7),
                         correct=(i < 7),
                         answered_at=clock.now(),
                         scored=True,
@@ -207,7 +213,7 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                         id=f"att-t21-{i}",
                         user_id=user_id,
                         question_id=q_by_topic["shared_responsibility"],
-                        selected=("A",),
+                        selected=_selected(i < 2),
                         correct=(i < 2),
                         answered_at=clock.now(),
                         scored=True,
@@ -219,7 +225,7 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                         id=f"att-t22-{i}",
                         user_id=user_id,
                         question_id=q_by_topic["security_governance_compliance"],
-                        selected=("A",),
+                        selected=_selected(i < 1),
                         correct=(i < 1),
                         answered_at=clock.now(),
                         scored=True,
@@ -239,14 +245,14 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                             id=f"att-b-{idx}-{j}",
                             user_id=user_id,
                             question_id=q_by_topic[top],
-                            selected=("A",),
+                            selected=_selected(j < 2),
                             correct=(j < 2),
                             answered_at=clock.now(),
                             scored=True,
                         )
                     )
             # 10 respostas em cloud_technology_services distribuídas em 5 tópicos (2 cada ->
-            # nenhum tópico atinge 3 respostas, mas o domínio atinge 10 com 60.0% e entra!)
+            # nenhum tópico atinge 3 respostas, mas o domínio atinge 10 com 50.0% e entra!)
             tech_topics = (
                 "deploy_operate_methods",
                 "global_infrastructure",
@@ -272,7 +278,7 @@ def test_progresso_pontos_fracos_limites_e_ordenacao(tmp_path: Path) -> None:
                         id=f"att-tech-{idx}",
                         user_id=user_id,
                         question_id=q_by_topic[tech_topics[idx // 2]],
-                        selected=("A",),
+                        selected=_selected(is_ok),
                         correct=is_ok,
                         answered_at=clock.now(),
                         scored=True,

@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, Request, status
 
-from app.api.dependencies import get_clock, get_uow_factory
+from app.api.dependencies import MockExamIdPath, UserIdPath, get_clock, get_uow_factory
 from app.api.routers.study import to_question_public
 from app.api.schemas import (
     DomainResultOut,
@@ -77,7 +77,7 @@ def _to_mock_exam_result(data: MockExamResultData) -> MockExamResult:
 
 @router.post("", response_model=MockExamPublic, status_code=status.HTTP_201_CREATED)
 def start_mock_exam(
-    user_id: str,
+    user_id: UserIdPath,
     payload: MockExamCreate,
     request: Request,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
@@ -110,8 +110,8 @@ def start_mock_exam(
 
 @router.post("/{mock_exam_id}/submit", response_model=MockExamResult)
 def submit_mock_exam(
-    user_id: str,
-    mock_exam_id: str,
+    user_id: UserIdPath,
+    mock_exam_id: MockExamIdPath,
     payload: MockExamSubmit,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
     clock: Clock = Depends(get_clock),  # noqa: B008
@@ -128,8 +128,8 @@ def submit_mock_exam(
 
 @router.get("/{mock_exam_id}", response_model=MockExamResult)
 def get_mock_exam_result(
-    user_id: str,
-    mock_exam_id: str,
+    user_id: UserIdPath,
+    mock_exam_id: MockExamIdPath,
     uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
 ) -> MockExamResult:
     """Relê o resultado imutável de um simulado finalizado do aluno (PD-23, INV-61)."""

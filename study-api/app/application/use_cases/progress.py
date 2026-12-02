@@ -115,8 +115,13 @@ class GetProgressUseCase:
                 raise NotFoundError(f"Aluno não encontrado: {user_id}")
 
             still_open, abandoned_any = expire_abandoned_mock_exams(uow, user_id, now)
+            # O abandono sob demanda escreve; a leitura que segue não. Fechar a transação aqui
+            # e abrir outra em snapshot único evita somas divergentes sob escrita simultânea.
             if abandoned_any:
                 uow.commit()
+            else:
+                uow.rollback()
+            uow.progress.begin_snapshot()
 
             totals = uow.progress.get_attempt_totals(user_id)
             scored_domain_stats = uow.progress.get_scored_domain_stats(user_id)
