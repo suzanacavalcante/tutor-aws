@@ -12,7 +12,15 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from app.domain.entities import (
     MAX_USER_NAME_LENGTH,
@@ -232,7 +240,8 @@ class NextQuestionsRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    n: int = Field(default=1, ge=1, le=20)
+    # StrictInt: `true`, `1.5` e `"3"` não são coagidos para inteiro (viram 422).
+    n: StrictInt = Field(default=1, ge=1, le=20)
     domain: DomainId | None = None
     topic: TopicId | None = None
 

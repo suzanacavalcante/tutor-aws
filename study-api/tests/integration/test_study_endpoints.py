@@ -3,6 +3,7 @@
 Cobre INV-10, INV-11, INV-12, INV-14, INV-15, INV-17, INV-23, INV-36, INV-63 e INV-66.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -371,3 +372,119 @@ def test_inv_15_atomicidade_falha_no_review_state_faz_rollback_de_attempt(
             assert SQLAlchemyAttemptRepository(session).list_by_user(uid) == []
             served = SQLAlchemyServedQuestionRepository(session).get(uid, qid)
             assert served is not None and served.is_open is True
+
+
+@pytest.mark.parametrize("n", [True, 0, 21, 1.5, "3"])
+def test_next_rejeita_n_invalido_com_422_sem_coagir_tipos(
+    settings: Settings, db_engine: Engine, n: Any
+) -> None:
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=False)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        resp = client.post(f"/users/{uid}/questions/next", json={"n": n})
+        assert resp.status_code == 422
+
+
+def test_next_n_limite_superior_20_e_aceito(settings: Settings, db_engine: Engine) -> None:
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        assert client.post(f"/users/{uid}/questions/next", json={"n": 20}).status_code == 200
+
+
+def test_next_concorrente_do_mesmo_usuario_nunca_da_500(
+    settings: Settings, db_engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Corrida em /next: o SELECT não vê o registro que outro pedido já inseriu (D-03)."""
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        body = {"n": 20, "topic": "cloud_benefits"}
+        first = client.post(f"/users/{uid}/questions/next", json=body)
+        assert first.status_code == 200 and first.json()
+
+        real_serve = SQLAlchemyServedQuestionRepository.serve
+
+        def _serve_com_leitura_obsoleta(self: Any, user_id: str, qid: str, at: datetime) -> Any:
+            real_scalar = self._session.scalar
+            seen: list[int] = []
+
+            def _primeira_leitura_vazia(*a: Any, **k: Any) -> Any:
+                seen.append(1)
+                return None if len(seen) == 1 else real_scalar(*a, **k)
+
+            monkeypatch.setattr(self._session, "scalar", _primeira_leitura_vazia)
+            return real_serve(self, user_id, qid, at)
+
+        monkeypatch.setattr(
+            SQLAlchemyServedQuestionRepository, "serve", _serve_com_leitura_obsoleta
+        )
+        second = client.post(f"/users/{uid}/questions/next", json=body)
+        assert second.status_code == 200
+        assert {q["id"] for q in second.json()} <= {q["id"] for q in first.json()}
+        assert second.json()
+
+
+def test_fila_de_revisao_exclui_questao_inativa(settings: Settings, db_engine: Engine) -> None:
+    clock = _MutableClock(datetime(2026, 11, 28, 12, 0, 0, tzinfo=UTC))
+    app = create_app(settings=settings, engine=db_engine, clock=clock, load_seed_on_startup=True)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        qid = client.post(f"/users/{uid}/questions/next", json={"n": 1}).json()[0]["id"]
+        client.post(f"/users/{uid}/answers", json={"question_id": qid, "selected": ["A"]})
+        clock.advance(timedelta(days=30))
+        assert client.get(f"/users/{uid}/review-queue").json()["total_due"] == 1
+
+        with create_session_factory(db_engine)() as session:
+            SQLAlchemyQuestionRepository(session).deactivate(qid)
+            session.commit()
+
+        body = client.get(f"/users/{uid}/review-queue").json()
+        assert body["total_due"] == 0
+        assert body["items"] == []
+
+
+def test_selecao_extra_normalizacao_e_chave_invalida_em_resposta_unica(
+    settings: Settings, db_engine: Engine
+) -> None:
+    """Decisões do LLD 5.6: chaves a mais = errada (200); " A " vira "A"; chave inválida = 422
+    sem consumir a entrega (a mesma entrega ainda pode ser respondida)."""
+    single = Question(
+        id="q-single",
+        domain="cloud_concepts",
+        topic="cloud_benefits",
+        difficulty="easy",
+        text="Pick ONE.",
+        options={"A": "Certa", "B": "Errada", "C": "Errada 2", "D": "Errada 3"},
+        correct_keys=("A",),
+        multi_select=False,
+        explanation="Porque A.",
+        why_wrong={"B": "x", "C": "y", "D": "z"},
+        services=("AWS Cloud",),
+        source_ref="https://docs.aws.amazon.com/whitepapers/latest/aws-overview/",
+        is_active=True,
+    )
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=False)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        with create_session_factory(db_engine)() as session:
+            SQLAlchemyQuestionRepository(session).upsert(single)
+            SQLAlchemyQuestionRepository(session).upsert(replace(single, id="q-single-2"))
+            session.commit()
+        assert len(client.post(f"/users/{uid}/questions/next", json={"n": 2}).json()) == 2
+        url = f"/users/{uid}/answers"
+
+        invalid = client.post(url, json={"question_id": "q-single", "selected": ["Z"]})
+        assert invalid.status_code == 422
+        with create_session_factory(db_engine)() as session:
+            assert SQLAlchemyAttemptRepository(session).list_by_user(uid) == []
+            served = SQLAlchemyServedQuestionRepository(session).get(uid, "q-single")
+            assert served is not None and served.is_open is True
+
+        extra = client.post(url, json={"question_id": "q-single", "selected": ["A", "B"]})
+        assert extra.status_code == 200
+        assert extra.json()["correct"] is False
+
+        stripped = client.post(url, json={"question_id": "q-single-2", "selected": [" A "]})
+        assert stripped.status_code == 200
+        assert stripped.json()["correct"] is True

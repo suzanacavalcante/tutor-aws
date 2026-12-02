@@ -5,6 +5,7 @@ INV-16, INV-20, INV-22, INV-53, INV-63, INV-64, INV-66 e INV-68.
 """
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import Engine, text
@@ -585,3 +586,30 @@ def test_inv_61_transicao_usa_update_condicional(db_session: Session, operation:
 
     status = db_session.execute(text("SELECT status, score_pct FROM mock_exams")).one()
     assert tuple(status) == ("abandoned", None)
+
+
+def test_d_03_serve_corrida_insert_concorrente_renova_sem_erro(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Outra transação inseriu o registro entre o SELECT e o INSERT: vira renovação (D-03)."""
+    _seed_user_and_questions(db_session, "q1")
+    served = SQLAlchemyServedQuestionRepository(db_session)
+    served.serve("u1", "q1", T0)
+    db_session.commit()
+
+    # O SELECT desta chamada não enxerga o registro que o concorrente já gravou.
+    real_scalar = db_session.scalar
+    calls: list[int] = []
+
+    def _stale_scalar(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        return None if len(calls) == 1 else real_scalar(*args, **kwargs)
+
+    monkeypatch.setattr(db_session, "scalar", _stale_scalar)
+    renewed = served.serve("u1", "q1", T0 + timedelta(minutes=5))
+
+    assert renewed.served_at == T0 + timedelta(minutes=5)
+    assert renewed.is_open is True
+    # A sessão segue utilizável (não ficou invalidada pelo IntegrityError).
+    assert served.get("u1", "q1") is not None
+    db_session.commit()

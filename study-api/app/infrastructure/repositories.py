@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, Update, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.entities import (
@@ -463,23 +464,42 @@ class SQLAlchemyServedQuestionRepository:
         self._session = session
 
     def serve(self, user_id: str, question_id: str, served_at: datetime) -> ServedQuestion:
-        stmt = select(ServedQuestionORM).where(
-            ServedQuestionORM.user_id == user_id,
-            ServedQuestionORM.question_id == question_id,
+        # Duas entregas simultâneas podem ver "sem registro" e ambas tentar o INSERT. O INSERT
+        # roda num SAVEPOINT: se a unicidade (user_id, question_id) estourar, só o savepoint
+        # é desfeito (a sessão segue válida) e a chamada vira renovação de served_at (D-03).
+        key = (ServedQuestionORM.user_id == user_id, ServedQuestionORM.question_id == question_id)
+        if self._session.scalar(select(ServedQuestionORM).where(*key)) is None:
+            try:
+                with self._session.begin_nested():
+                    self._session.add(
+                        ServedQuestionORM(
+                            user_id=user_id,
+                            question_id=question_id,
+                            served_at=served_at,
+                            answered_at=None,
+                        )
+                    )
+            except IntegrityError:
+                pass  # concorrente inseriu primeiro: cai na renovação abaixo
+            else:
+                return self._reload(user_id, question_id)
+        _conditional_update(
+            self._session,
+            update(ServedQuestionORM).where(*key).values(served_at=served_at, answered_at=None),
         )
-        row = self._session.scalar(stmt)
-        if row is None:
-            row = ServedQuestionORM(
-                user_id=user_id,
-                question_id=question_id,
-                served_at=served_at,
-                answered_at=None,
+        return self._reload(user_id, question_id)
+
+    def _reload(self, user_id: str, question_id: str) -> ServedQuestion:
+        row = self._session.scalar(
+            select(ServedQuestionORM)
+            .where(
+                ServedQuestionORM.user_id == user_id,
+                ServedQuestionORM.question_id == question_id,
             )
-            self._session.add(row)
-        else:
-            row.served_at = served_at
-            row.answered_at = None
-        self._session.flush()
+            .execution_options(populate_existing=True)
+        )
+        if row is None:  # pragma: no cover - a linha acabou de ser criada ou atualizada
+            raise ConflictError("Registro de questão servida não encontrado após a entrega.")
         return _to_served_question(row)
 
     def get(self, user_id: str, question_id: str) -> ServedQuestion | None:
