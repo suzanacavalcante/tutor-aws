@@ -68,7 +68,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-03 | Must | F6-03 (#45), F6-04 (#46), F3-03 (#31) | ADR-0007, ADR-0011 | D-25 | agent-api, Compose e configuração, segurança (análise estática e auditoria) | a definir (QA-14) | planejado |
 | RNF-04 | Must | F1-04 (#14), F3-06 (#34), F5-02 (#40), F5-04 (#42), F6-04 (#46) | RFC-0001 | -- | study-api, agent-api, frontend, segurança (análise estática e auditoria) | a definir (QA-01, QA-08, QA-17) | planejado |
 | RNF-05 | Must | F3-05 (#33), F3-07 (#35), #9 (threat model) | ADR-0001, ADR-0002, ADR-0006, ADR-0012, ADR-0013, RFC-0001 | D-01, D-27, D-41 | threat model, agent-api | a definir (QA-06, QA-13) | planejado |
-| RNF-06 | Must | F1-08 (#18), F1-10 (#20), F1-11 (#21) | ADR-0008, ADR-0010, ADR-0013 | P-11 | study-api | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
+| RNF-06 | Must | F1-08 (#18), F1-10 (#20), F1-11 (#21) | ADR-0008, ADR-0010, ADR-0013 | P-11 | study-api | `test_seed.py`, `test_study_endpoints.py`, `test_mock_exam_endpoints.py` (QA-11) | verificado |
 | RNF-07 | Should | F5-01 (#39), F3-06 (#34) | ADR-0002, ADR-0011, ADR-0012, RFC-0001 | D-42 | agent-api, frontend | a definir | planejado |
 | RNF-08 | Must | F3-02 (#30), F3-03 (#31), F3-07 (#35) | ADR-0004, ADR-0006, ADR-0007 | -- | agent-api | a definir (QA-02, QA-03) | planejado |
 | RNF-09 | Must | F2-01 (#26), F2-03 (#28), F3-07 (#35) | -- | P-03, Q-02 | mcp-server, agent-api | a definir (QA-01) | planejado |
@@ -104,8 +104,8 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 | RN-02 | F1-06 (#16) | -- | D-04 | study-api (`rules.py`: `update_leitner`) | `study-api/tests/unit/test_leitner.py` | verificado |
 | RN-03 | F1-07 (#17) | ADR-0009 | D-09 | study-api (`rules.py`: `score_exam`) | `study-api/tests/unit/test_exam_rules.py` | verificado |
 | RN-04 | F1-07 (#17) | -- | -- | study-api (`rules.py`: `grade`) | `study-api/tests/unit/test_exam_rules.py` | verificado |
-| RN-05 | F1-07 (#17), F1-11 (#21) | -- | D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`) | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
-| RN-06 | F1-10 (#20), F1-11 (#21) | -- | D-08 | study-api | a definir | planejado |
+| RN-05 | F1-07 (#17), F1-11 (#21) | -- | D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`) | `test_exam_rules.py`, `test_mock_exam_endpoints.py` | verificado |
+| RN-06 | F1-10 (#20), F1-11 (#21) | -- | D-08 | study-api | `test_study_endpoints.py`, `test_mock_exam_endpoints.py` | verificado |
 | RN-07 | F1-05 (#15) | -- | -- | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RN-08 | F1-08 (#18), F3-05 (#33) | ADR-0010, ADR-0015 | -- | study-api, agent-api | a definir | planejado |
 | RN-09 | F1-04 (#14), F1-10 (#20) | ADR-0001 | -- | study-api | `study-api/tests/unit/test_schemas.py`, `study-api/tests/integration/test_study_endpoints.py` | verificado |

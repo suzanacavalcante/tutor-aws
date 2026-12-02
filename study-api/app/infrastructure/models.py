@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -91,6 +92,9 @@ class QuestionORM(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
+UQ_FULL_IN_PROGRESS = "uq_mock_exams_user_full_in_progress"
+
+
 class MockExamORM(Base):
     """Tabela `mock_exams` (AG-05 Simulado)."""
 
@@ -106,6 +110,16 @@ class MockExamORM(Base):
             name="ck_mock_exams_finish_mode",
         ),
         Index("ix_mock_exams_user_status", "user_id", "status"),
+        # INV-54: no máximo um simulado COMPLETO em andamento por aluno. É o banco que garante,
+        # porque duas criações simultâneas passam juntas pela checagem em código. O de domínio
+        # fica de fora do índice: o aluno pode ter vários em andamento.
+        Index(
+            UQ_FULL_IN_PROGRESS,
+            "user_id",
+            unique=True,
+            postgresql_where=text("kind = 'full' AND status = 'in_progress'"),
+            sqlite_where=text("kind = 'full' AND status = 'in_progress'"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)

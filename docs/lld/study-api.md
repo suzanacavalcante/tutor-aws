@@ -3,11 +3,11 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
 - **Data:** 2026-11-27
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03); endpoints `/questions/next`, `/answers` e `/review-queue` com guarda A3 e transação atômica (issue #20; RF-04, RF-06, RF-07, RF-08, RF-28, RNF-06, RN-09, INV-10 a 12, 14, 15, 17, 23, 36, 63, 66). Os demais entram nas issues seguintes.
+- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03); endpoints `/questions/next`, `/answers` e `/review-queue` com guarda A3 e transação atômica (issue #20; RF-04, RF-06, RF-07, RF-08, RF-28, RNF-06, RN-09, INV-10 a 12, 14, 15, 17, 23, 36, 63, 66); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21). Os demais entram nas issues seguintes.
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #20. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #21. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -82,7 +82,8 @@ erDiagram
 2. **Separação das tentativas não pontuadas no progresso (`#22`, `RN-10`, `D-52`):** coluna booleana **`attempts.scored`** (gravada na submissão a partir de `mock_exam_items.scored`; sempre `True` no estudo avulso e no simulado de domínio). Evita `JOIN` extra com `mock_exam_items` nas agregações SQL de `GET /users/{id}/progress` (`RNF-13`), mantendo `Attempt` imutável e auto-contido.
 3. **Registro de questão servida (`D-26`, `INV-63`, `INV-66`):** entidade **`ServedQuestion`** e tabela **`served_questions`** (`user_id`, `question_id`, `served_at`, `answered_at`), com chave única `(user_id, question_id)`. `next_questions` cria ou renova (`answered_at = NULL`); `submit_answer` exige registro aberto e marca `answered_at`, calculando `response_time_seconds = answered_at - served_at` somente no estudo avulso.
 4. **Questão inativa (`D-37`, `INV-64`):** coluna `questions.is_active` (default `True`); `list_active` filtra `is_active = True`, preservando todas as `attempts` históricas que apontam para ela.
-5. **Constraints e portabilidade SQLite/Postgres:** `PRAGMA foreign_keys=ON` ativado no evento `connect` para SQLite; `UTCDateTime` (`TypeDecorator`) garante datetimes timezone-aware em UTC nos dois bancos; `CHECK` de `box BETWEEN 1 AND 5` (`INV-20`), `UNIQUE(user_id, question_id)` em `review_states` (`INV-22`) e `served_questions`, e `AttemptRepository` append-only sem `update` nem `delete` (`INV-16`).
+5. **Índice único parcial do completo (INV-54, #21):** `mock_exams` tem `uq_mock_exams_user_full_in_progress` em `(user_id) WHERE kind = 'full' AND status = 'in_progress'`, para o banco garantir um completo em andamento por aluno (detalhes na seção 5.7).
+6. **Constraints e portabilidade SQLite/Postgres:** `PRAGMA foreign_keys=ON` ativado no evento `connect` para SQLite; `UTCDateTime` (`TypeDecorator`) garante datetimes timezone-aware em UTC nos dois bancos; `CHECK` de `box BETWEEN 1 AND 5` (`INV-20`), `UNIQUE(user_id, question_id)` em `review_states` (`INV-22`) e `served_questions`, e `AttemptRepository` append-only sem `update` nem `delete` (`INV-16`).
 
 ## 4. Contratos
 
@@ -101,11 +102,11 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | `ProgressOut` | Progresso agregado, `due_reviews_preview` (≤5, sem texto da questão), `active_mock_exam`, `mock_history` (≤10) e `server_time` | Sem campos proibidos nem marcador de não pontuada |
 | `ErrorResponse` e `MockExamRefusedError` | Erros padronizados `404`/`409`/`422`; corpo do `409` do completo recusado com `reason` (`bank_too_small` ou `domain_short`, `RF-31`, `INV-71`) e `shortages` | Sem stack trace nem detalhes internos |
 
-*Implementadas: usuários e tópicos (#19) e estudo avulso, `/questions/next`, `/answers` e `/review-queue` (#20, seção 5.6). As rotas de simulado e de progresso entram nas issues #21 e #22.*
+*Implementadas: usuários e tópicos (#19) e estudo avulso, `/questions/next`, `/answers` e `/review-queue` (#20, seção 5.6). Os endpoints de simulado entram na #21 (seção 5.7) e as rotas de progresso na #22.*
 
 ## 5. Fluxos principais e regras puras (`app/domain/rules.py`)
 
-*Diagrama de sequência de `/answers` na seção 5.6 (#20). Os dos endpoints de simulado e de progresso serão adicionados nas issues #21 e #22.*
+*Diagramas de sequência: `/answers` na seção 5.6 (#20) e simulado na seção 5.7 (#21). O dos endpoints de progresso será adicionado na issue #22.*
 
 ### 5.1 Seleção de questões (`pick_next_questions`, #15)
 
@@ -189,6 +190,56 @@ sequenceDiagram
 
 **`GET /users/{id}/review-queue` (`GetReviewQueueUseCase`, RF-08, INV-64).** Confere o aluno (404), lista os `ReviewState` com `due_at <= agora` (relógio injetado) e devolve só as questões **ativas** (`is_active`), como `QuestionPublic` sem campos proibidos (INV-10), com `box` e `due_at`; `total_due` é o tamanho da lista. Questão desativada depois de respondida sai da fila, mas suas tentativas históricas ficam.
 
+### 5.7 Endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, #21)
+
+**Fluxo.** `POST /users/{id}/mock-exams` (`StartMockExamUseCase`) cria o simulado e devolve as questões sem gabarito nem o marcador de não pontuada (INV-10, INV-69); `POST /users/{id}/mock-exams/{mid}/submit` (`SubmitMockExamUseCase`) corrige e finaliza numa transação única (INV-29, evento conceitual `SimuladoFinalizado`, EV-10); `GET /users/{id}/mock-exams/{mid}` (`GetMockExamResultUseCase`) relê o resultado imutável (PD-23, INV-61, INV-73).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente
+    participant R as Router /mock-exams
+    participant S as Start e SubmitMockExamUseCase
+    participant DB as UnitOfWork (SQL)
+    C->>R: POST /users/{id}/mock-exams (kind, domain?)
+    R->>S: StartMockExamUseCase.execute
+    S->>DB: users.get_by_id (senão 404)
+    S->>DB: abandona vencidos e commit (D-50)
+    S->>DB: mock_exams.create (índice único parcial, INV-54)
+    DB-->>S: criado, ou violação de unicidade (409)
+    S->>DB: commit
+    R-->>C: 201 MockExamPublic (sem gabarito, sem marcador)
+    C->>R: POST /users/{id}/mock-exams/{mid}/submit (answers, finish_mode)
+    R->>S: SubmitMockExamUseCase.execute (com retry)
+    S->>DB: mock_exams.get_by_id (404 de outro aluno, 409 se não está em andamento)
+    S->>S: prazo e abandono (409), chaves fora do simulado (422), correção pura
+    S->>DB: mock_exams.finish (UPDATE condicional: reivindica a transição)
+    DB-->>S: só uma transição vence, as outras dão 409
+    S->>DB: attempts.add_many e review_states (em ordem de question_id)
+    S->>DB: commit
+    R-->>C: 200 MockExamResult (feedback, nota, 15 não pontuadas reveladas)
+    C->>R: GET /users/{id}/mock-exams/{mid}
+    R-->>C: 200 MockExamResult idêntico (409 se ainda não finalizado)
+```
+
+**Ordem dos erros.** Em `POST /mock-exams`: (1) 404 aluno; (2) 409 já existe completo em andamento (INV-54), checado depois de abandonar os vencidos; (3) 409 banco insuficiente com `reason` e `shortages` (RF-31, INV-71) ou sem questões livres no domínio; (4) 422 corpo inválido (domínio ausente no `kind="domain"`, domínio no completo). Em `submit`: (1) 404 aluno ou simulado inexistente ou de outro aluno (INV-56); (2) 409 simulado já finalizado ou abandonado (INV-27); (3) 409 prazo: envio manual depois de `deadline_at`, ou qualquer envio depois de `deadline_at` + 2 min (o simulado vira `abandoned`), ou de domínio depois de 7 dias (INV-53, D-50); (4) 422 resposta a questão que não é do simulado (INV-28); (5) 409 perdeu a corrida de envio ou excedeu as 3 tentativas do retry. Em `GET`: (1) 404; (2) 409 "Resultado disponível somente para simulados finalizados" enquanto o simulado está em andamento ou foi abandonado.
+
+**Decisão: `GET` antes do envio é 409.** O resultado carrega gabarito, explicações e as 15 não pontuadas reveladas (INV-11, INV-69), que só podem sair depois da submissão; por isso, em andamento (completo ou de domínio), o `GET` responde 409. A issue #21 pede só a releitura de simulado finalizado (404 se não é do aluno) e não pede visão intermediária; o rascunho das respostas em andamento vive no Redis da `agent-api` (D-48), não na Study API.
+
+**Um completo em andamento por aluno (INV-54): índice único parcial.** A checagem em código (`list_in_progress_by_user`) não basta: duas criações simultâneas passam juntas por ela (reproduzido em Postgres 16: com 2 criações simultâneas as 2 venceram; com 8, 25 de 40 tentativas viraram 201, em vez de 5). A tabela `mock_exams` ganhou o índice único parcial `uq_mock_exams_user_full_in_progress` em `(user_id) WHERE kind = 'full' AND status = 'in_progress'` (Postgres e SQLite). O de domínio fica fora do índice (vários em andamento, INV-54) e o abandonado ou finalizado deixa de contar. `create` traduz a violação desse índice (e só dela) no mesmo 409 da checagem em código ("Já existe um simulado completo em andamento para este aluno (INV-54)."), então N criações simultâneas dão exatamente um 201 e N-1 409. O projeto não tem migração (`create_all` no startup): um banco já criado precisa do `CREATE UNIQUE INDEX` aplicado à mão.
+
+**Reivindicação antes das gravações.** O `submit` calcula tudo em memória e, **antes** de gravar `attempts` e `review_states`, executa `mock_exams.finish`, um `UPDATE ... WHERE status = 'in_progress'` (`rowcount` 0 vira 409). Só o envio que ganha a transição chega às gravações; os demais esperam o lock da linha e recebem 409 (antes, o select-then-insert de `review_states` de aluno sem histórico estourava `uq_review_states_user_question`, 500). Se uma gravação falhar depois, a transação inteira é desfeita, inclusive a reivindicação (INV-29).
+
+**Ordem e atomicidade das gravações (deadlock cruzado).** `attempts.add_many`, `review_states.get_many_locked` (`SELECT ... FOR UPDATE` por `question_id`, ignorado no SQLite) e `review_states.upsert_many` (um `INSERT ... ON CONFLICT DO UPDATE`, que também serve a `/answers`) trabalham em ordem de `question_id`. Completo e de domínio do mesmo aluno com questões em comum (exceção da INV-59) travam as mesmas linhas na mesma sequência; o lock também impede dois envios de calcularem a caixa de Leitner a partir do mesmo valor antigo.
+
+**Retry.** `translate_transient_errors` envolve os flushes, os `UPDATE` condicionais, o `upsert_many` e o `commit`; `app/application/retry.py` (`run_with_retry`, 3 tentativas, espera de 50 ms vezes a tentativa) refaz a operação inteira, em transação nova, nos casos de `StartMockExamUseCase`, `SubmitMockExamUseCase` e `NextQuestionsUseCase`. Esgotadas, vira o 409 padronizado "Muitas requisições simultâneas para este aluno; tente novamente." (`RF-13`), sem expor o erro do banco.
+
+**Abandono sob demanda (D-50).** `release_expired_mock_exams` abandona os vencidos (completo: prazo + 2 min; de domínio: 7 dias), faz `commit` e devolve os que seguem abertos. Roda em `POST /mock-exams`, `POST /questions/next` e `POST /answers`, antes da trava da INV-17, para que um simulado vencido libere o estudo avulso mesmo que o aluno nunca volte ao simulado. Se outra requisição abandonou o mesmo simulado primeiro, a perda da corrida é ignorada (o simulado já não está em andamento).
+
+**Limitação aceita da Fase 1: `finish_mode` vem do cliente.** Sem autenticação (RC-07), quem chama o `submit` informa `finish_mode`; mandar `"automatic"` ganha a tolerância de 2 minutos que, pelo ADR-0014, é só do envio automático da `agent-api`. O dano é limitado (2 minutos num simulado de estudo do próprio aluno, sem ranking). Registrada em [debito-tecnico.md](../debito-tecnico.md); a correção natural é a Study API aceitar `automatic` só de chamador autenticado, junto da autenticação.
+
+**Testes.** `tests/integration/test_mock_exam_endpoints.py` (fluxo, prazo, recusa, INV-59 e INV-73, rollback), `test_mock_exam_revisao_pr98.py` (índice único, ordem e reivindicação, retry, abandono em `/next` e `/answers`, resultado de domínio, INV-68 e INV-70, nota exata) e `test_mock_exam_concorrencia_postgres.py` (corridas reais; exige `DATABASE_URL` de Postgres e fica pulado no SQLite).
+
 ## 6. Módulo `exam_spec` (issue #11)
 
 Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem os valores do exame (RN-01, RNF-21). Fica em `domain`, só com a biblioteca padrão (ADR-0008). A [estrutura de pastas](../arquitetura/estilo-arquitetural.md#51-study-api) já o previa em `app/domain/`; o corpo da issue citava `app/exam_spec.py`, e vale a estrutura aceita.
@@ -261,7 +312,7 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 `app/api/errors.py` registra exception handlers no `FastAPI` que traduzem erros de domínio para respostas JSON padronizadas (`ErrorResponse`), sem expor detalhes internos (`RF-13`):
 
 - `NotFoundError` → `404 Not Found`
-- `ConflictError` → `409 Conflict`
+- `ConflictError` → `409 Conflict` (inclui `TransientConflictError`, deadlock ou serialização do banco, depois de esgotado o retry da seção 5.7)
 - `ValidationError` (domínio) / `RequestValidationError` (Pydantic) → `422 Unprocessable Content`
 
 ## 8. Decisões relacionadas
