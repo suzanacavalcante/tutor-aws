@@ -15,3 +15,7 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     """Conflito de estado (ex.: questão não servida, simulado finalizado; mapeado para 409)."""
+
+
+class TransientConflictError(ConflictError):
+    """Falha transitória de concorrência no banco (deadlock, serialização): vale refazer."""

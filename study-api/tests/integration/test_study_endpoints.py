@@ -12,9 +12,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.api.schemas import FORBIDDEN_PUBLIC_FIELDS, FORBIDDEN_UNSCORED_FIELDS
+from app.application.use_cases import next_questions as next_questions_module
 from app.application.use_cases import submit_answer as submit_answer_module
 from app.config import Settings
 from app.domain.entities import MockExam, MockExamItem, Question
+from app.domain.errors import TransientConflictError
 from app.infrastructure.db import create_session_factory
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
@@ -392,37 +394,32 @@ def test_next_n_limite_superior_20_e_aceito(settings: Settings, db_engine: Engin
         assert client.post(f"/users/{uid}/questions/next", json={"n": 20}).status_code == 200
 
 
-def test_next_concorrente_do_mesmo_usuario_nunca_da_500(
+def test_next_deadlock_transitorio_e_refeito_e_esgotado_vira_409(
     settings: Settings, db_engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Corrida em /next: o SELECT não vê o registro que outro pedido já inseriu (D-03)."""
+    """Deadlock/serialização no `serve_many`: retry curto; esgotado, 409 padronizado."""
     app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    real = SQLAlchemyServedQuestionRepository.serve_many
+    falhas = {"restantes": 1}
+
+    def _serve_many(self: Any, user_id: str, question_ids: Any, served_at: datetime) -> Any:
+        if falhas["restantes"] > 0:
+            falhas["restantes"] -= 1
+            raise TransientConflictError("deadlock simulado")
+        return real(self, user_id, question_ids, served_at)
+
+    monkeypatch.setattr(SQLAlchemyServedQuestionRepository, "serve_many", _serve_many)
+    monkeypatch.setattr(next_questions_module.time, "sleep", lambda _s: None)
     with TestClient(app, raise_server_exceptions=False) as client:
         uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
-        body = {"n": 20, "topic": "cloud_benefits"}
-        first = client.post(f"/users/{uid}/questions/next", json=body)
-        assert first.status_code == 200 and first.json()
+        ok = client.post(f"/users/{uid}/questions/next", json={"n": 3})
+        assert ok.status_code == 200 and len(ok.json()) == 3
 
-        real_serve = SQLAlchemyServedQuestionRepository.serve
-
-        def _serve_com_leitura_obsoleta(self: Any, user_id: str, qid: str, at: datetime) -> Any:
-            real_scalar = self._session.scalar
-            seen: list[int] = []
-
-            def _primeira_leitura_vazia(*a: Any, **k: Any) -> Any:
-                seen.append(1)
-                return None if len(seen) == 1 else real_scalar(*a, **k)
-
-            monkeypatch.setattr(self._session, "scalar", _primeira_leitura_vazia)
-            return real_serve(self, user_id, qid, at)
-
-        monkeypatch.setattr(
-            SQLAlchemyServedQuestionRepository, "serve", _serve_com_leitura_obsoleta
-        )
-        second = client.post(f"/users/{uid}/questions/next", json=body)
-        assert second.status_code == 200
-        assert {q["id"] for q in second.json()} <= {q["id"] for q in first.json()}
-        assert second.json()
+        falhas["restantes"] = 99
+        esgotado = client.post(f"/users/{uid}/questions/next", json={"n": 3})
+        assert esgotado.status_code == 409
+        assert set(esgotado.json()) == {"detail"}
+        assert "deadlock" not in esgotado.text.lower()
 
 
 def test_fila_de_revisao_exclui_questao_inativa(settings: Settings, db_engine: Engine) -> None:

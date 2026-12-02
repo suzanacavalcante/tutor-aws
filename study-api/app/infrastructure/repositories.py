@@ -1,10 +1,14 @@
 """Adaptadores de repositório em SQLAlchemy 2 com mapeamento ORM <-> domínio (issue #13)."""
 
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, Update, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.entities import (
@@ -22,7 +26,7 @@ from app.domain.entities import (
     User,
     UserLevel,
 )
-from app.domain.errors import ConflictError, NotFoundError
+from app.domain.errors import ConflictError, NotFoundError, TransientConflictError
 from app.domain.exam_spec import DomainId, TopicId
 from app.infrastructure.models import (
     AttemptORM,
@@ -127,6 +131,24 @@ def _conditional_update(session: Session, stmt: Update) -> int:
     """
     result = session.execute(stmt.execution_options(synchronize_session=False))
     return cast(CursorResult[Any], result).rowcount
+
+
+# SQLSTATE do Postgres: 40P01 = deadlock_detected, 40001 = serialization_failure.
+_TRANSIENT_SQLSTATES = frozenset({"40P01", "40001"})
+
+
+@contextmanager
+def translate_transient_errors() -> Iterator[None]:
+    """Converte deadlock/serialização do banco em `TransientConflictError` (refazível).
+
+    A mensagem do driver não é repassada: pode trazer SQL, parâmetros e nomes internos.
+    """
+    try:
+        yield
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) in _TRANSIENT_SQLSTATES:
+            raise TransientConflictError("Conflito transitório de concorrência.") from None
+        raise
 
 
 # --- Repositórios ---------------------------------------------------------------------
@@ -464,43 +486,56 @@ class SQLAlchemyServedQuestionRepository:
         self._session = session
 
     def serve(self, user_id: str, question_id: str, served_at: datetime) -> ServedQuestion:
-        # Duas entregas simultâneas podem ver "sem registro" e ambas tentar o INSERT. O INSERT
-        # roda num SAVEPOINT: se a unicidade (user_id, question_id) estourar, só o savepoint
-        # é desfeito (a sessão segue válida) e a chamada vira renovação de served_at (D-03).
-        key = (ServedQuestionORM.user_id == user_id, ServedQuestionORM.question_id == question_id)
-        if self._session.scalar(select(ServedQuestionORM).where(*key)) is None:
-            try:
-                with self._session.begin_nested():
-                    self._session.add(
-                        ServedQuestionORM(
-                            user_id=user_id,
-                            question_id=question_id,
-                            served_at=served_at,
-                            answered_at=None,
-                        )
-                    )
-            except IntegrityError:
-                pass  # concorrente inseriu primeiro: cai na renovação abaixo
-            else:
-                return self._reload(user_id, question_id)
-        _conditional_update(
-            self._session,
-            update(ServedQuestionORM).where(*key).values(served_at=served_at, answered_at=None),
-        )
-        return self._reload(user_id, question_id)
+        return self.serve_many(user_id, [question_id], served_at)[0]
 
-    def _reload(self, user_id: str, question_id: str) -> ServedQuestion:
-        row = self._session.scalar(
+    def serve_many(
+        self, user_id: str, question_ids: Sequence[str], served_at: datetime
+    ) -> list[ServedQuestion]:
+        """Cria ou renova (D-03) as entregas num único `INSERT ... ON CONFLICT DO UPDATE`.
+
+        Duas razões para o desenho: (1) atomicidade: dois `/next` do mesmo aluno que disputam
+        a mesma linha não estouram a unicidade `(user_id, question_id)`, o banco decide; (2)
+        ordem: os ids vão ordenados e sem repetição, então toda transação trava as linhas na
+        mesma ordem e não há deadlock cruzado. Funciona igual em Postgres e SQLite.
+        """
+        ordered = sorted(set(question_ids))
+        if not ordered:
+            return []
+        insert = (
+            postgresql_insert
+            if self._session.get_bind().dialect.name == "postgresql"
+            else sqlite_insert
+        )
+        stmt = insert(ServedQuestionORM).values(
+            [
+                {
+                    "user_id": user_id,
+                    "question_id": qid,
+                    "served_at": served_at,
+                    "answered_at": None,
+                }
+                for qid in ordered
+            ]
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["user_id", "question_id"],
+            set_={"served_at": stmt.excluded.served_at, "answered_at": None},
+        )
+        with translate_transient_errors():
+            self._session.execute(stmt)
+        return self._reload(user_id, ordered)
+
+    def _reload(self, user_id: str, question_ids: Sequence[str]) -> list[ServedQuestion]:
+        rows = self._session.scalars(
             select(ServedQuestionORM)
             .where(
                 ServedQuestionORM.user_id == user_id,
-                ServedQuestionORM.question_id == question_id,
+                ServedQuestionORM.question_id.in_(question_ids),
             )
+            .order_by(ServedQuestionORM.question_id)
             .execution_options(populate_existing=True)
-        )
-        if row is None:  # pragma: no cover - a linha acabou de ser criada ou atualizada
-            raise ConflictError("Registro de questão servida não encontrado após a entrega.")
-        return _to_served_question(row)
+        ).all()
+        return [_to_served_question(row) for row in rows]
 
     def get(self, user_id: str, question_id: str) -> ServedQuestion | None:
         stmt = select(ServedQuestionORM).where(
