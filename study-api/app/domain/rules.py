@@ -101,6 +101,11 @@ def summarize_scored_attempts(
 ) -> dict[DomainId, DomainAccuracy]:
     """Resume acertos por domínio usando apenas tentativas pontuadas (D-52 item 2).
 
+    **Importante (D-06):** `questions` deve conter o banco completo de questões — inclusive
+    questões inativas (`is_active=False`) — para que todas as tentativas pontuadas históricas
+    entrem no cálculo de acerto por domínio. Tentativas cuja questão não esteja em `questions`
+    são ignoradas defensivamente.
+
     Complexidade: O(Q + A) em tempo e O(Q + D) em espaço.
     """
     domain_by_qid: dict[str, DomainId] = {q.id: q.domain for q in questions}
@@ -140,7 +145,7 @@ def _filter_eligible(
             continue
         seen_ids.add(q.id)
         eligible.append(q)
-    return eligible
+    return sorted(eligible, key=lambda q: q.id)
 
 
 def _pick_weighted_by_exam_spec(
@@ -151,8 +156,8 @@ def _pick_weighted_by_exam_spec(
     buckets: dict[DomainId, list[Question]] = {}
     for q in remaining:
         buckets.setdefault(q.domain, []).append(q)
-    for bucket in buckets.values():
-        rng.shuffle(bucket)
+    for dom in sorted(buckets):
+        rng.shuffle(buckets[dom])
 
     picked: list[Question] = []
     while len(picked) < needed and buckets:
@@ -174,18 +179,19 @@ def _pick_by_weakest_domain(
     buckets: dict[DomainId, list[Question]] = {}
     for q in remaining:
         buckets.setdefault(q.domain, []).append(q)
-    for bucket in buckets.values():
-        rng.shuffle(bucket)
+    for dom in sorted(buckets):
+        rng.shuffle(buckets[dom])
 
-    seen_domains = sorted(
-        (dom for dom in buckets if dom in attempts_summary and attempts_summary[dom].answered > 0),
-        key=lambda dom: (attempts_summary[dom].accuracy, dom),
+    # Ordena por percentual puro de acerto; domínio nunca respondido conta como 0% (fraco),
+    # e o empate é desfeito pelo id do domínio para manter a ordem determinística.
+    no_attempts = DomainAccuracy(answered=0, correct=0)
+    ordered_domains = sorted(
+        buckets,
+        key=lambda dom: (attempts_summary.get(dom, no_attempts).accuracy, dom),
     )
-    unseen_domains = [dom for dom in sorted(buckets) if dom not in seen_domains]
-    rng.shuffle(unseen_domains)
 
     picked: list[Question] = []
-    for dom in [*seen_domains, *unseen_domains]:
+    for dom in ordered_domains:
         for q in buckets[dom]:
             picked.append(q)
             if len(picked) == needed:
@@ -252,18 +258,21 @@ def pick_next_questions(
 # --- Revisão espaçada (Leitner — RN-02, RF-08, D-04, INV-18 a INV-21) ----------------
 
 
-def _validate_leitner_box(box: int, max_box: int) -> None:
-    if isinstance(box, bool) or not isinstance(box, int) or not (MIN_LEITNER_BOX <= box <= max_box):
+def _validate_leitner_box(box: int) -> None:
+    if (
+        isinstance(box, bool)
+        or not isinstance(box, int)
+        or not (MIN_LEITNER_BOX <= box <= MAX_LEITNER_BOX)
+    ):
         raise ValidationError(
-            f"Caixa de Leitner inválida: {box!r}. Deve estar entre {MIN_LEITNER_BOX} e {max_box}."
+            f"Caixa de Leitner inválida: {box!r}. "
+            f"Deve estar entre {MIN_LEITNER_BOX} e {MAX_LEITNER_BOX}."
         )
 
 
 def update_leitner(
     box: int | None,
     correct: bool,
-    *,
-    max_box: int = MAX_LEITNER_BOX,
 ) -> int:
     """Calcula a nova caixa de Leitner após uma resposta (INV-18, INV-19, INV-20).
 
@@ -272,27 +281,22 @@ def update_leitner(
     Evento de domínio associado: `RevisaoAgendada` (EV-08, somente documentado — D-16).
     """
     current = CAIXA_INICIAL if box is None else box
-    _validate_leitner_box(current, max_box)
+    _validate_leitner_box(current)
     if correct:
-        return min(current + 1, max_box)
+        return min(current + 1, MAX_LEITNER_BOX)
     return MIN_LEITNER_BOX
 
 
 def next_due(
     box: int,
     now: datetime,
-    *,
-    intervals: Mapping[int, int] = LEITNER_INTERVAL_DAYS,
 ) -> datetime:
     """Calcula a data da próxima revisão (`now + intervalo(box)`) (INV-20, INV-21).
 
     Evento de domínio associado: `RevisaoAgendada` (EV-08, somente documentado — D-16).
     """
-    if isinstance(box, bool) or box not in intervals:
-        raise ValidationError(
-            f"Caixa de Leitner inválida: {box!r}. Valores válidos: {sorted(intervals)}."
-        )
-    return now + timedelta(days=intervals[box])
+    _validate_leitner_box(box)
+    return now + timedelta(days=LEITNER_INTERVAL_DAYS[box])
 
 
 # --- Composição e seleção de simulado (RN-05, RN-10, D-11, D-51, D-57, INV-24/26/59/67/68)
@@ -375,7 +379,10 @@ def select_mock_exam_items(
         if prev is None or attempt.answered_at > prev:
             last_seen[attempt.question_id] = attempt.answered_at
 
-    eligible = [q for q in questions if q.is_active and q.id not in excluded]
+    eligible = sorted(
+        (q for q in questions if q.is_active and q.id not in excluded),
+        key=lambda q: q.id,
+    )
 
     def _ordered_for_domain(dom: DomainId) -> list[Question]:
         free = [q for q in eligible if q.domain == dom and q.id not in deprioritized]
@@ -435,7 +442,11 @@ class ExamScore:
 
 
 def score_exam(correct: int, total: int) -> ExamScore:
-    """Calcula percentual e nota estimada linear 100–1000 sobre as pontuadas (ADR-0009, INV-31)."""
+    """Calcula percentual e nota estimada linear 100–1000 sobre as pontuadas (ADR-0009, INV-31).
+
+    Arredondamento: `score_pct` usa 2 casas decimais e `estimated_scaled_score` usa `round()`
+    padrão do Python (arredondamento metade-para-o-par, ex.: `score_exam(1, 8)` → `212`).
+    """
     if total <= 0:
         raise ValidationError("Total de questões pontuadas deve ser maior que zero.")
     if correct < 0 or correct > total:
@@ -470,15 +481,15 @@ def evaluate_domain_band(
     if total == 0:
         return DomainBandResult(accuracy_pct=0.0, band="fraco", low_sample_warning=True)
 
-    pct = round((correct / total) * 100.0, 2)
-    if pct >= DOMAIN_STRONG_MIN_PCT:
+    raw_pct = (correct / total) * 100.0
+    if raw_pct >= DOMAIN_STRONG_MIN_PCT:
         band: DomainBand = "forte"
-    elif pct >= DOMAIN_ATTENTION_MIN_PCT:
+    elif raw_pct >= DOMAIN_ATTENTION_MIN_PCT:
         band = "atencao"
     else:
         band = "fraco"
     return DomainBandResult(
-        accuracy_pct=pct,
+        accuracy_pct=round(raw_pct, 2),
         band=band,
         low_sample_warning=total < low_sample_threshold,
     )
@@ -538,30 +549,30 @@ def detect_weak_points(
     for dom, stats in domain_stats.items():
         if stats.answered >= min_domain_answers:
             has_eligible_sample = True
-            pct = round(stats.accuracy * 100.0, 2)
-            if pct < threshold_pct:
+            raw_pct = stats.accuracy * 100.0
+            if raw_pct < threshold_pct:
                 candidates.append(
                     WeakPoint(
                         kind="domain",
                         id=dom,
                         name_pt=DOMAINS_BY_ID[dom].name_pt,
                         answered=stats.answered,
-                        accuracy_pct=pct,
+                        accuracy_pct=round(raw_pct, 2),
                     )
                 )
 
     for top, stats in topic_stats.items():
         if stats.answered >= min_topic_answers:
             has_eligible_sample = True
-            pct = round(stats.accuracy * 100.0, 2)
-            if pct < threshold_pct:
+            raw_pct = stats.accuracy * 100.0
+            if raw_pct < threshold_pct:
                 candidates.append(
                     WeakPoint(
                         kind="topic",
                         id=top,
                         name_pt=TOPICS_BY_ID[top].name_pt,
                         answered=stats.answered,
-                        accuracy_pct=pct,
+                        accuracy_pct=round(raw_pct, 2),
                     )
                 )
 
