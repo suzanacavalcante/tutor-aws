@@ -4,6 +4,7 @@ Depende apenas de `domain` e da biblioteca padrão.
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
 from typing import Protocol
@@ -11,6 +12,7 @@ from typing import Protocol
 from app.domain.entities import (
     Attempt,
     MockExam,
+    MockExamKind,
     MockExamSubmitMode,
     Question,
     ReviewState,
@@ -119,6 +121,79 @@ class ServedQuestionRepository(Protocol):
     ) -> ServedQuestion: ...
 
 
+@dataclass(frozen=True)
+class AttemptTotals:
+    """Totais agregados de tentativas de um aluno (D-52, RN-10)."""
+
+    total_answered: int
+    scored_answered: int
+    scored_correct: int
+
+
+@dataclass(frozen=True)
+class TopicAggregate:
+    """Agregação por tópico: todas as tentativas + média de tempo no estudo avulso (D-52, D-53)."""
+
+    answered: int
+    correct: int
+    avg_response_time_seconds: float | None
+
+
+@dataclass(frozen=True)
+class DueReviewPreviewRow:
+    """Prévia leve de revisão vencida (sem texto de questão nem campos proibidos, INV-62)."""
+
+    question_id: str
+    domain: DomainId
+    topic: TopicId
+    due_at: datetime
+
+
+@dataclass(frozen=True)
+class FinishedMockExamRow:
+    """Resumo de simulado finalizado para `mock_history`, sem itens nem marcador `scored`."""
+
+    id: str
+    kind: MockExamKind
+    domain: DomainId | None
+    finished_at: datetime
+    score_pct: float
+    estimated_scaled_score: int | None
+    repeated_scored_count: int | None
+
+
+class ProgressQueryRepository(Protocol):
+    """Consultas agregadas em SQL para `GET /users/{id}/progress` (sem N+1, issue #22)."""
+
+    def begin_snapshot(self) -> None: ...
+    def get_attempt_totals(self, user_id: str) -> AttemptTotals: ...
+    def get_scored_domain_stats(self, user_id: str) -> dict[DomainId, tuple[int, int]]: ...
+    def get_topic_stats(self, user_id: str) -> dict[TopicId, TopicAggregate]: ...
+    def get_due_reviews_summary(
+        self,
+        user_id: str,
+        now: datetime,
+        *,
+        preview_limit: int = 5,
+    ) -> tuple[int, list[DueReviewPreviewRow]]: ...
+    def get_full_mock_pass_stats(
+        self,
+        user_id: str,
+        *,
+        passing_score: int,
+    ) -> tuple[int, int]: ...
+    def list_recent_finished_mock_exams(
+        self,
+        user_id: str,
+        *,
+        limit: int = 10,
+    ) -> list[FinishedMockExamRow]: ...
+    def get_scored_domain_stats_by_mock_exams(
+        self,
+        mock_exam_ids: Sequence[str],
+    ) -> dict[str, dict[DomainId, tuple[int, int]]]: ...
+
+
 class UnitOfWork(Protocol):
     """Fronteira transacional atômica entre agregados (RNF-06, NM-01, NM-02)."""
 
@@ -128,6 +203,7 @@ class UnitOfWork(Protocol):
     review_states: ReviewStateRepository
     mock_exams: MockExamRepository
     served_questions: ServedQuestionRepository
+    progress: ProgressQueryRepository
 
     def commit(self) -> None: ...
     def rollback(self) -> None: ...
