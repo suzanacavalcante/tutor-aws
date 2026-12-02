@@ -5,10 +5,11 @@ INV-16, INV-20, INV-22, INV-53, INV-63, INV-64, INV-66 e INV-68.
 """
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy import Engine, text
-from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy import Engine, event, text
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.domain.entities import (
@@ -19,7 +20,7 @@ from app.domain.entities import (
     ReviewState,
     User,
 )
-from app.domain.errors import ConflictError
+from app.domain.errors import ConflictError, TransientConflictError
 from app.domain.exam_spec import DURATION_MINUTES, DomainId, TopicId
 from app.infrastructure.db import create_session_factory
 from app.infrastructure.models import (
@@ -37,6 +38,7 @@ from app.infrastructure.repositories import (
     SQLAlchemyReviewStateRepository,
     SQLAlchemyServedQuestionRepository,
     SQLAlchemyUserRepository,
+    translate_transient_errors,
 )
 from app.infrastructure.unit_of_work import SQLAlchemyUnitOfWork
 
@@ -585,3 +587,68 @@ def test_inv_61_transicao_usa_update_condicional(db_session: Session, operation:
 
     status = db_session.execute(text("SELECT status, score_pct FROM mock_exams")).one()
     assert tuple(status) == ("abandoned", None)
+
+
+def test_serve_seguido_de_rollback_nao_deixa_linha_no_sqlite(db_session: Session) -> None:
+    """O SAVEPOINT do `serve` não pode confirmar a transação (pysqlite legado)."""
+    _seed_user_and_questions(db_session, "q1")
+    db_session.commit()
+
+    SQLAlchemyServedQuestionRepository(db_session).serve("u1", "q1", T0)
+    db_session.rollback()
+
+    assert SQLAlchemyServedQuestionRepository(db_session).get("u1", "q1") is None
+
+
+def test_serve_many_grava_em_ordem_deterministica_de_question_id(
+    db_engine: Engine, db_session: Session
+) -> None:
+    """Entradas permutadas geram a mesma sequência de gravação (evita deadlock cruzado)."""
+    _seed_user_and_questions(db_session, "q1", "q2", "q3")
+    db_session.commit()
+    inserts: list[tuple[Any, ...]] = []
+
+    @event.listens_for(db_engine, "before_cursor_execute")
+    def _spy(_conn: Any, _cur: Any, statement: str, params: Any, *_a: Any) -> None:
+        if statement.startswith("INSERT INTO served_questions"):
+            inserts.append(tuple(v for v in params if isinstance(v, str) and v.startswith("q")))
+
+    repo = SQLAlchemyServedQuestionRepository(db_session)
+    repo.serve_many("u1", ["q3", "q1", "q2"], T0)
+    repo.serve_many("u1", ["q2", "q3", "q1", "q1"], T0 + timedelta(minutes=1))
+
+    assert inserts == [("q1", "q2", "q3"), ("q1", "q2", "q3")]
+
+
+def test_serve_many_renova_existentes_e_zera_answered_at(db_session: Session) -> None:
+    _seed_user_and_questions(db_session, "q1", "q2")
+    repo = SQLAlchemyServedQuestionRepository(db_session)
+    repo.serve_many("u1", ["q1", "q2"], T0)
+    repo.mark_answered("u1", "q1", T0 + timedelta(seconds=5))
+
+    renewed = repo.serve_many("u1", ["q2", "q1"], T0 + timedelta(minutes=5))
+
+    assert [r.question_id for r in renewed] == ["q1", "q2"]
+    assert all(r.served_at == T0 + timedelta(minutes=5) and r.is_open for r in renewed)
+
+
+@pytest.mark.parametrize(
+    ("sqlstate", "transient"), [("40P01", True), ("40001", True), ("23505", False)]
+)
+def test_traduz_deadlock_e_serializacao_em_erro_transitorio(sqlstate: str, transient: bool) -> None:
+    class _Orig(Exception):
+        pass
+
+    orig = _Orig("detalhe interno do banco")
+    orig.sqlstate = sqlstate  # type: ignore[attr-defined]
+    error = OperationalError("INSERT ...", {}, orig)
+
+    if transient:
+        with pytest.raises(TransientConflictError) as info:
+            with translate_transient_errors():
+                raise error
+        assert "detalhe interno" not in str(info.value)
+    else:
+        with pytest.raises(OperationalError):
+            with translate_transient_errors():
+                raise error

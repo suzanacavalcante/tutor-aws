@@ -11,6 +11,7 @@ from app.infrastructure.repositories import (
     SQLAlchemyReviewStateRepository,
     SQLAlchemyServedQuestionRepository,
     SQLAlchemyUserRepository,
+    translate_transient_errors,
 )
 
 
@@ -49,7 +50,8 @@ class SQLAlchemyUnitOfWork:
     def commit(self) -> None:
         if self._session is None:
             raise RuntimeError("UnitOfWork não foi iniciado com `with`.")
-        self._session.commit()
+        with translate_transient_errors():
+            self._session.commit()
 
     def rollback(self) -> None:
         if self._session is None:

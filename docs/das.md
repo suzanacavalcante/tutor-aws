@@ -23,16 +23,16 @@ Como ler as colunas:
 | RF-01 | Must | F1-03 (#13), F1-04 (#14), F1-09 (#19), F2-02 (#27), F4-01 (#36) | -- | D-02, D-47 | study-api, mcp-server, eval | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
 | RF-02 | Must | F1-01 (#11), F1-09 (#19), F2-02 (#27) | -- | D-12 | study-api, mcp-server | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
 | RF-03 | Must | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0010, ADR-0015 | D-12, D-37, D-54, D-58, Q-04 | study-api (`seed/questions.json` e carregador) | parcial: `study-api/tests/integration/test_seed.py` (#18); validação completa na #23 | planejado |
-| RF-04 | Must | F1-04 (#14), F1-10 (#20), F1-14 (#24), F2-02 (#27) | ADR-0001, RFC-0001 | D-12 | study-api, mcp-server | a definir | planejado |
+| RF-04 | Must | F1-04 (#14), F1-10 (#20), F1-14 (#24), F2-02 (#27) | ADR-0001, RFC-0001 | D-12 | study-api, mcp-server | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
 | RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
-| RF-06 | Must | F1-07 (#17), F1-10 (#20) | ADR-0001, RFC-0001 | D-26 | study-api (`rules.py`: `grade`) | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
-| RF-07 | Must | F1-10 (#20), F2-02 (#27), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, RFC-0001 | D-26 | study-api, mcp-server, eval | a definir | planejado |
-| RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | parcial: `study-api/tests/unit/test_leitner.py` (#16); demais a definir | planejado |
+| RF-06 | Must | F1-07 (#17), F1-10 (#20) | ADR-0001, RFC-0001 | D-26 | study-api (`rules.py`: `grade`) | `study-api/tests/unit/test_exam_rules.py`, `study-api/tests/integration/test_study_endpoints.py` | verificado |
+| RF-07 | Must | F1-10 (#20), F2-02 (#27), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, RFC-0001 | D-26 | study-api, mcp-server, eval | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
+| RF-08 | Must | F1-06 (#16), F1-10 (#20), F2-02 (#27) | -- | D-04 | study-api (`rules.py`: `update_leitner`, `next_due`), mcp-server | parcial: `study-api/tests/unit/test_leitner.py` (#16), `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
 | RF-09 | Must | F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-11 (#21), F1-14 (#24), F2-02 (#27), F4-01 (#36) | ADR-0009 | D-07, D-08, D-11, D-51, D-57, D-58, Q-04 | study-api (`rules.py`: `mock_exam_composition`), mcp-server, eval | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
 | RF-10 | Must | F1-04 (#14), F1-07 (#17), F1-10 (#20), F1-11 (#21), F2-02 (#27) | ADR-0009, ADR-0014 | D-03, D-07, D-08, D-09, D-10, D-13, D-49, D-51 | study-api (`rules.py`: `score_exam`), mcp-server | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
 | RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | a definir | planejado |
 | RF-12 | Must | F1-07 (#17), F1-12 (#22) | -- | D-52 | study-api (`rules.py`: `readiness`) | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
-| RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | a definir | planejado |
+| RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20), `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
 | RF-14 | Must | F2-01 (#26), F2-02 (#27), F2-03 (#28) | ADR-0001, ADR-0002, ADR-0012, ADR-0013, ADR-0014, RFC-0001 | D-20, D-61 | mcp-server | a definir | planejado |
 | RF-15 | Must | F3-05 (#33), F3-06 (#34) | ADR-0006, ADR-0013 | D-01, D-44 | agent-api | a definir | planejado |
 | RF-16 | Must | F3-05 (#33), F4-01 (#36), F4-03 (#38) | ADR-0001, ADR-0006, RFC-0001 | D-15 | agent-api, eval | a definir | planejado |
@@ -47,7 +47,7 @@ Como ler as colunas:
 | RF-25 | Could | EXT-04 (#55) | -- | -- | extensão | a definir | planejado |
 | RF-26 | Could | EXT-05 (#56) | -- | -- | extensão | a definir | planejado |
 | RF-27 | Could | EXT-06 (#57) | -- | -- | extensão | a definir | planejado |
-| RF-28 | Should (prioridade: premissa) | F1-03 (#13), F1-10 (#20), F1-12 (#22) | -- | D-26, D-53 | study-api | a definir | planejado |
+| RF-28 | Should (prioridade: premissa) | F1-03 (#13), F1-10 (#20), F1-12 (#22) | -- | D-26, D-53 | study-api | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
 | RF-29 | Should (prioridade: premissa) | F1-03 (#13), F1-11 (#21), F3-06 (#34), F5-03 (#41) | ADR-0014 | D-07, D-49, D-50 | study-api, agent-api, frontend | a definir | planejado |
 | RF-30 | Should (prioridade: premissa) | F1-11 (#21), F1-12 (#22), F5-03 (#41) | -- | D-09, D-13, D-49, D-51, D-56 | study-api, frontend | a definir | planejado |
 | RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | a definir | planejado |
@@ -68,7 +68,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-03 | Must | F6-03 (#45), F6-04 (#46), F3-03 (#31) | ADR-0007, ADR-0011 | D-25 | agent-api, Compose e configuração, segurança (análise estática e auditoria) | a definir (QA-14) | planejado |
 | RNF-04 | Must | F1-04 (#14), F3-06 (#34), F5-02 (#40), F5-04 (#42), F6-04 (#46) | RFC-0001 | -- | study-api, agent-api, frontend, segurança (análise estática e auditoria) | a definir (QA-01, QA-08, QA-17) | planejado |
 | RNF-05 | Must | F3-05 (#33), F3-07 (#35), #9 (threat model) | ADR-0001, ADR-0002, ADR-0006, ADR-0012, ADR-0013, RFC-0001 | D-01, D-27, D-41 | threat model, agent-api | a definir (QA-06, QA-13) | planejado |
-| RNF-06 | Must | F1-08 (#18), F1-10 (#20), F1-11 (#21) | ADR-0008, ADR-0010, ADR-0013 | P-11 | study-api | a definir (QA-11) | planejado |
+| RNF-06 | Must | F1-08 (#18), F1-10 (#20), F1-11 (#21) | ADR-0008, ADR-0010, ADR-0013 | P-11 | study-api | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20); demais a definir | planejado |
 | RNF-07 | Should | F5-01 (#39), F3-06 (#34) | ADR-0002, ADR-0011, ADR-0012, RFC-0001 | D-42 | agent-api, frontend | a definir | planejado |
 | RNF-08 | Must | F3-02 (#30), F3-03 (#31), F3-07 (#35) | ADR-0004, ADR-0006, ADR-0007 | -- | agent-api | a definir (QA-02, QA-03) | planejado |
 | RNF-09 | Must | F2-01 (#26), F2-03 (#28), F3-07 (#35) | -- | P-03, Q-02 | mcp-server, agent-api | a definir (QA-01) | planejado |
@@ -108,7 +108,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 | RN-06 | F1-10 (#20), F1-11 (#21) | -- | D-08 | study-api | a definir | planejado |
 | RN-07 | F1-05 (#15) | -- | -- | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RN-08 | F1-08 (#18), F3-05 (#33) | ADR-0010, ADR-0015 | -- | study-api, agent-api | a definir | planejado |
-| RN-09 | F1-04 (#14), F1-10 (#20) | ADR-0001 | -- | study-api | a definir | planejado |
+| RN-09 | F1-04 (#14), F1-10 (#20) | ADR-0001 | -- | study-api | `study-api/tests/unit/test_schemas.py`, `study-api/tests/integration/test_study_endpoints.py` | verificado |
 | RN-10 | F1-01 (#11), F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-08 (#18), F1-11 (#21), F1-12 (#22), F1-14 (#24), F1-16 (#76), F4-01 (#36) | ADR-0009 | D-04, D-05, D-11, D-13, D-51, D-52, D-57, D-58 | study-api, eval | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
 | RN-11 | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0015 | D-12 | study-api | a definir | planejado |
 | RN-12 | F1-08 (#18), F1-13 (#23), F1-16 (#76), issue a abrir (ferramenta de rascunhos) | ADR-0010, ADR-0015 | D-54 | study-api, ferramenta de rascunhos (fora dos serviços) | a definir | planejado |

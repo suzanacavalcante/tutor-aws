@@ -27,6 +27,15 @@ def _enable_sqlite_foreign_keys(dbapi_connection: Any, _connection_record: Any) 
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+    # Receita do SQLAlchemy para pysqlite: o driver legado não emite BEGIN sozinho, então um
+    # SAVEPOINT aberto antes de qualquer escrita confirmaria a transação inteira. Com
+    # `isolation_level = None` o driver deixa de gerenciar transações e o evento `begin` emite
+    # o BEGIN explicitamente; assim SAVEPOINT e rollback se comportam como no Postgres.
+    dbapi_connection.isolation_level = None
+
+
+def _emit_sqlite_begin(connection: Any) -> None:
+    connection.exec_driver_sql("BEGIN")
 
 
 def create_db_engine(database_url: str) -> Engine:
@@ -42,6 +51,7 @@ def create_db_engine(database_url: str) -> Engine:
         else:
             engine = create_engine(database_url, connect_args=connect_args)
         event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+        event.listen(engine, "begin", _emit_sqlite_begin)
         return engine
 
     return create_engine(
