@@ -1,4 +1,4 @@
-# Graph Report - AIEngineerAWS-grafo  (2026-12-02)
+# Graph Report - AIEngineerAWS  (2026-12-02)
 
 ## Corpus Check
 - 71 files · ~185,148 words
