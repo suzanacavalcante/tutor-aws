@@ -613,3 +613,14 @@ def test_d_03_serve_corrida_insert_concorrente_renova_sem_erro(
     # A sessão segue utilizável (não ficou invalidada pelo IntegrityError).
     assert served.get("u1", "q1") is not None
     db_session.commit()
+
+
+def test_serve_seguido_de_rollback_nao_deixa_linha_no_sqlite(db_session: Session) -> None:
+    """O SAVEPOINT do `serve` não pode confirmar a transação (pysqlite legado)."""
+    _seed_user_and_questions(db_session, "q1")
+    db_session.commit()
+
+    SQLAlchemyServedQuestionRepository(db_session).serve("u1", "q1", T0)
+    db_session.rollback()
+
+    assert SQLAlchemyServedQuestionRepository(db_session).get("u1", "q1") is None
