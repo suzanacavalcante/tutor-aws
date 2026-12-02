@@ -1,54 +1,78 @@
 # LLD: study-api
 
-- **Status:** rascunho (em construção, issue a issue da Fase 1; o fechamento é da #25)
-- **Data:** 2026-11-27
+- **Status:** fechado — Fase 1 (pronto para aprovação antes da Fase 2; issue #25)
+- **Data:** 2026-12-02
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03); endpoints `/questions/next`, `/answers` e `/review-queue` com guarda A3 e transação atômica (issue #20; RF-04, RF-06, RF-07, RF-08, RF-28, RNF-06, RN-09, INV-10 a 12, 14, 15, 17, 23, 36, 63, 66); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21); endpoint de progresso (`GET /users/{id}/progress`, agregações SQL sem N+1, pontos fracos, prontidão, prévia da fila, histórico e regras das não pontuadas `RN-10`, issue #22). Os demais entram nas issues seguintes.
+- **Requisitos atendidos:** RN-01 a RN-12 (parte de `study-api`), RF-01 a RF-13, RF-28 a RF-32, RNF-01, RNF-06, RNF-13, RNF-15, RNF-16, RNF-19, RNF-21, RNF-22, RNF-25, RNF-28 (issues #11 a #25).
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #22. As demais seções serão preenchidas pelas issues seguintes e fechadas na #25.
+Regras de estudo e fonte única da verdade (questões, correção, revisão espaçada, simulados e progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão fecha a Fase 1 da `study-api` (issues #11 a #25).
 
 ## 2. Componentes (C4 nível 3)
 
 ```mermaid
 flowchart TB
     subgraph StudyAPI["study-api (:8001)"]
-        Main["main.py<br/>raiz de composição e lifespan"]
+        Main["main.py<br/>raiz de composição, lifespan e fail-fast"]
         Config["config.py<br/>Settings (pydantic-settings)"]
         Log["logging.py<br/>JSON + correlation_id"]
 
-        subgraph API["api/"]
+        subgraph API["api/ (adaptadores de entrada HTTP)"]
             MW["middleware.py<br/>X-Request-ID"]
-            Health["routers/health.py<br/>GET /health"]
-            Schemas["schemas.py<br/>HealthResponse"]
-            Deps["dependencies.py<br/>raiz de composição"]
+            Errors["errors.py<br/>handlers 404/409/422"]
+            Schemas["schemas.py<br/>contratos Pydantic anti-vazamento"]
+            Deps["dependencies.py<br/>valid_user_id, valid_mock_exam_id, DI"]
+            Routers["routers/<br/>health, users, topics, study, mock_exams, progress"]
         end
 
-        subgraph App["application/"]
-            Ports["ports.py<br/>DatabaseHealthChecker"]
-            UC["use_cases/<br/>(a preencher)"]
+        subgraph App["application/ (casos de uso e portas)"]
+            Ports["ports.py<br/>UnitOfWork, Clock, repositórios, ProgressQueryRepository"]
+            Retry["retry.py<br/>run_with_retry (erros transitórios)"]
+            UC["use_cases/<br/>users, topics, next_questions, submit_answer,<br/>review_queue, mock_exams, progress"]
         end
 
-        subgraph Domain["domain/ (só stdlib)"]
-            Spec["exam_spec.py<br/>valores do CLF-C02"]
+        subgraph Domain["domain/ (núcleo puro — só stdlib)"]
+            Spec["exam_spec.py<br/>valores oficiais CLF-C02"]
+            Entities["entities.py<br/>User, Question, Attempt, ReviewState, MockExam"]
+            Rules["rules.py<br/>pick_next, Leitner, composition, grade, score, readiness"]
+            DomErr["errors.py<br/>NotFound, Conflict, Validation, MockExamRefused"]
         end
 
-        subgraph Infra["infrastructure/"]
-            DB["db.py<br/>SQLAlchemy 2 + SQLAlchemyHealthChecker"]
+        subgraph Infra["infrastructure/ (adaptadores de saída)"]
+            DB["db.py<br/>SQLAlchemy 2, HealthChecker, SQLite/Postgres"]
+            Models["models.py<br/>ORM (7 tabelas + índices)"]
+            Repos["repositories.py<br/>repositórios + agregações SQL"]
+            UoW["unit_of_work.py<br/>transação atômica e begin_snapshot"]
+            Seed["seed.py<br/>carregador idempotente + D-37 + INV-74"]
+            ClockImpl["clock.py<br/>SystemClock (UTC)"]
         end
     end
 
     Main --> Config
     Main --> Log
     Main --> MW
-    Main --> Health
+    Main --> Errors
+    Main --> Routers
     Main --> DB
-    Health --> Deps
-    Health --> Schemas
-    Health --> Ports
+    Main --> Seed
+    Routers --> Deps
+    Routers --> Schemas
+    Routers --> UC
+    UC --> Ports
+    UC --> Retry
+    UC --> Rules
+    UC --> Entities
+    UC --> DomErr
+    Rules --> Spec
+    Rules --> Entities
+    Deps -.compõe.-> UoW
+    Deps -.compõe.-> ClockImpl
     Deps -.compõe.-> DB
-    DB -.implementa.-> Ports
+    UoW -.implementa.-> Ports
+    UoW --> Repos
+    Repos --> Models
+    Seed --> Repos
     MW --> Log
 ```
 
@@ -292,6 +316,24 @@ sequenceDiagram
 
 **Testes.** `test_progress_endpoint.py` (fluxos, dias até a prova, limites de ponto fraco, não pontuadas, histórico, RF-32 e isolamento), `test_progress_revisao_pr99.py` (mutantes M4, M5, M9, M10, M11, M14 e M15; limites 69% e 70%; desempate; volume de 3000 tentativas conferido contra o cálculo em Python; consultas sem N+1), `test_progress_snapshot_postgres.py` (snapshot em Postgres) e `test_path_ids.py` (ids inválidos nos 9 endpoints com id de caminho).
 
+### 5.9 Eventos de domínio somente documentados (D-16, PD-02) e políticas já decididas
+
+No MVP, os eventos de domínio são **apenas documentados** — não há barramento, fila nem tabela de eventos (`D-16`, `PD-02`). A tabela abaixo registra onde cada evento conceitual ocorre no fluxo síncrono da `study-api`:
+
+| Evento conceitual | Caso de uso / ponto do fluxo | Efeito persistido na mesma transação |
+|---|---|---|
+| `AlunoCadastrado` (EV-01) | `CreateUserUseCase` (`POST /users`) | Criação de `users` |
+| `QuestaoEntregue` (EV-04) | `NextQuestionsUseCase` (`POST /users/{id}/questions/next`) | Upsert em `served_questions` (`answered_at = NULL`, guarda A3) |
+| `RespostaRegistrada` (EV-05) | `SubmitAnswerUseCase` (`POST /users/{id}/answers`) | `mark_answered` + `attempts.add` |
+| `RevisaoAgendada` (EV-08) | `SubmitAnswerUseCase` e `SubmitMockExamUseCase` (`update_leitner` + `next_due`) | Upsert em `review_states` |
+| `SimuladoIniciado` (EV-09) | `StartMockExamUseCase` (`POST /users/{id}/mock-exams`) | Criação de `mock_exams` + `mock_exam_items` |
+| `SimuladoFinalizado` (EV-10) | `SubmitMockExamUseCase` (`POST /users/{id}/mock-exams/{mid}/submit`) | `mock_exams.finish` + `attempts.add_many` + `review_states.upsert_many` |
+| `SimuladoAbandonado` | `release_expired_mock_exams` (sob demanda em `/mock-exams`, `/next`, `/answers`, `/progress`) | `mock_exams.mark_abandoned` (`status = 'abandoned'`) |
+
+**Políticas já decididas na Fase 0.5 (sem ADR novo necessário na Fase 1):**
+- **Questões em branco no simulado (`D-03`):** questões não respondidas na submissão contam como erradas (`selected = ()`, `correct = False`), entram nas tentativas e voltam à caixa 1 do Leitner.
+- **Definição de acerto (`D-05`, `D-06`, `D-52`):** usa **todas** as tentativas (avulsas e de simulado), não só a última; as 15 não pontuadas entram apenas em `total_answered` e `by_topic` (e ponto fraco por tópico), ficando fora do acerto geral, `by_domain`, nota, taxa de aprovação e prontidão (`RN-10`).
+
 ## 6. Módulo `exam_spec` (issue #11)
 
 Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem os valores do exame (RN-01, RNF-21). Fica em `domain`, só com a biblioteca padrão (ADR-0008). A [estrutura de pastas](../arquitetura/estilo-arquitetural.md#51-study-api) já o previa em `app/domain/`; o corpo da issue citava `app/exam_spec.py`, e vale a estrutura aceita.
@@ -363,12 +405,24 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 `app/api/errors.py` registra exception handlers no `FastAPI` que traduzem erros de domínio para respostas JSON padronizadas (`ErrorResponse`), sem expor detalhes internos (`RF-13`):
 
-- `NotFoundError` → `404 Not Found`
-- `ConflictError` → `409 Conflict` (inclui `TransientConflictError`, deadlock ou serialização do banco, depois de esgotado o retry da seção 5.7)
-- `ValidationError` (domínio) / `RequestValidationError` (Pydantic) → `422 Unprocessable Content`
+- `NotFoundError` → `404 Not Found` (`ErrorResponse`)
+- `MockExamRefusedDomainError` → `409 Conflict` (`MockExamRefusedError` com `reason` e `shortages`, `RF-31`, `INV-71`)
+- `ConflictError` → `409 Conflict` (`ErrorResponse`; inclui `TransientConflictError`, deadlock ou serialização do banco, depois de esgotado o retry da seção 5.7)
+- `ValidationError` (domínio) / `RequestValidationError` (Pydantic) → `422 Unprocessable Content` (`ErrorResponse`)
 
 ## 8. Decisões relacionadas
 
-- [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md): estilo Clean/Hexagonal; `exam_spec.py` em `domain`.
-- [ADR-0009](../adr/0009-nota-do-simulado-como-estimativa-linear.md) e [ADR-0010](../adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md): nota estimada e banco de questões, que partem dos valores do `exam_spec`.
-- D-07 (prazo de 90 minutos), D-12 (tópicos em lista fechada), D-57 e D-58 em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md).
+- [ADR-0001](../adr/0001-correcao-e-gabarito-fora-do-llm.md), [ADR-0005](../adr/0005-servicos-separados-com-contextos-delimitados.md), [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md): fronteira anti-vazamento e estilo Clean/Hexagonal.
+- [ADR-0009](../adr/0009-nota-do-simulado-como-estimativa-linear.md), [ADR-0010](../adr/0010-banco-de-questoes-curado-e-original-com-source-ref.md), [ADR-0015](../adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md): nota estimada, banco curado e rascunhos.
+- [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): guarda A3 (`served_questions`) e prazo/envio automático do simulado.
+- Decisões de produto/domínio em [duvidas-em-aberto.md](../dominio/duvidas-em-aberto.md): D-03, D-05, D-06, D-07, D-12, D-16, D-19, D-23, D-24, D-37, D-47, D-49 a D-59.
+- **ADRs novos na Fase 1:** nenhum foi necessário — todas as decisões de implementação seguiram os ADRs aceitos e as decisões D-01 a D-64 já registradas.
+
+## 9. Fechamento da Fase 1: cobertura e análise estática (issue #25)
+
+Medições no fechamento da Fase 1 (Python 3.13.7, SQLite em memória; testes de concorrência/snapshot em Postgres pulados localmente sem `DATABASE_URL` de Postgres):
+
+- **`pytest --cov=app --cov-branch`:** **348 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`).
+- **`ruff check .` e `ruff format --check .`:** 0 erros, 61 arquivos formatados.
+- **`bandit -c pyproject.toml -r app`:** 0 achados.
+- **`pip-audit`:** **No known vulnerabilities found** (0 vulnerabilidades nas dependências da `study-api`, após atualizar `pip` do ambiente local para `26.3`).

@@ -75,10 +75,10 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-10 | Must | F3-04 (#32), F3-07 (#35), F6-02 (#44) | ADR-0002, ADR-0005, ADR-0012 | D-20 | agent-api, Compose e configuração | a definir (QA-04) | planejado |
 | RNF-11 | Must | F3-01 (#29), F3-07 (#35) | ADR-0003, ADR-0014 | D-03, D-27, D-48, Q-03 | agent-api | a definir (QA-07) | planejado |
 | RNF-12 | Must | F3-06 (#34), F3-07 (#35) | -- | P-02, [system design, seções 4 e 5](arquitetura/system-design.md#5-falhas-e-degradação) | agent-api | a definir (QA-08) | planejado |
-| RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | a definir (QA-09) | planejado |
+| RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (10 SELECT fixos sem N+1 validados com 3000 tentativas, QA-09) | verificado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
 | RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | parcial: `study-api/tests/architecture/test_dependencies.py` (#12); demais a definir | planejado |
-| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | a definir | planejado |
+| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global / 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
@@ -90,7 +90,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-25 | Must | F1-08 (#18), F3-05 (#33), F4-01 (#36), F6-03 (#45) | ADR-0010 | -- | study-api, agent-api, eval, Compose e configuração | a definir (QA-15) | planejado |
 | RNF-26 | Should | F6-01 (#43), F6-02 (#44) | ADR-0003, ADR-0005, ADR-0011 | -- | Compose e configuração | a definir (QA-16) | planejado |
 | RNF-27 | Must | F7-01 (#48) | ADR-0005, ADR-0009 | -- | README | a definir | planejado |
-| RNF-28 | Must | F1-15 (#25), F2-03 (#28), F3-07 (#35), F5-04 (#42), F7-01 (#48) | -- | [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases) | study-api, mcp-server, agent-api, frontend, README | a definir | planejado |
+| RNF-28 | Must | F1-15 (#25), F2-03 (#28), F3-07 (#35), F5-04 (#42), F7-01 (#48) | -- | [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases) | study-api, mcp-server, agent-api, frontend, README | parcial: DoD da Fase 1 (`study-api`) cumprido na #25; demais fases a definir | planejado |
 | RNF-29 | Should | F6-05 (#47), F8-01 (#49), F8-03 (#51) | -- | -- | docs | a definir | planejado |
 | RNF-30 | Should | F6-04 (#46), F7-01 (#48) | -- | D-43, D-53 | segurança (análise estática e auditoria), README | a definir | planejado |
 
