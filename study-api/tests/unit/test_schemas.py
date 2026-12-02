@@ -184,26 +184,18 @@ def test_inv_02_nome_ate_50_caracteres_com_trim_e_sem_so_espacos() -> None:
             UserUpdate(name=bad_name)
 
 
-def test_inv_03_data_da_prova_hoje_ou_futura_em_cadastro_e_alteracao() -> None:
-    today = date(2026, 11, 27)
-    ctx = {"today": today}
+def test_inv_02_nome_com_caractere_de_controle_e_recusado() -> None:
+    for bad_name in ("a\u0000b", "a\nb", "a\tb", "a\x7fb"):
+        with pytest.raises(ValidationError):
+            UserCreate(name=bad_name, level="iniciante")
+        with pytest.raises(ValidationError):
+            UserUpdate(name=bad_name)
 
-    u_today = UserCreate.model_validate(
-        {"name": "Ana", "level": "iniciante", "exam_date": today},
-        context=ctx,
-    )
-    assert u_today.exam_date == today
 
-    u_future = UserUpdate.model_validate({"exam_date": date(2026, 12, 20)}, context=ctx)
-    assert u_future.exam_date == date(2026, 12, 20)
-
-    with pytest.raises(ValidationError):
-        UserCreate.model_validate(
-            {"name": "Ana", "level": "iniciante", "exam_date": date(2026, 11, 26)},
-            context=ctx,
-        )
-    with pytest.raises(ValidationError):
-        UserUpdate.model_validate({"exam_date": date(2026, 11, 26)}, context=ctx)
+def test_inv_03_schema_nao_valida_data_da_prova_a_regra_fica_no_caso_de_uso() -> None:
+    # Fonte única da regra "não pode ser passada": caso de uso com Clock injetado (RNF-15).
+    assert UserCreate(name="Ana", level="iniciante", exam_date=date(2000, 1, 1)).exam_date
+    assert UserUpdate(exam_date=date(2000, 1, 1)).exam_date == date(2000, 1, 1)
 
 
 # --- INV-51 e D-12 (domínios e tópicos vêm do exam_spec) ------------------------------

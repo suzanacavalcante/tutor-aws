@@ -20,8 +20,8 @@ Como ler as colunas:
 
 | Requisito | Prioridade | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste | Status |
 |---|---|---|---|---|---|---|---|
-| RF-01 | Must | F1-03 (#13), F1-04 (#14), F1-09 (#19), F2-02 (#27), F4-01 (#36) | -- | D-02, D-47 | study-api, mcp-server, eval | a definir | planejado |
-| RF-02 | Must | F1-01 (#11), F1-09 (#19), F2-02 (#27) | -- | D-12 | study-api, mcp-server | a definir | planejado |
+| RF-01 | Must | F1-03 (#13), F1-04 (#14), F1-09 (#19), F2-02 (#27), F4-01 (#36) | -- | D-02, D-47 | study-api, mcp-server, eval | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
+| RF-02 | Must | F1-01 (#11), F1-09 (#19), F2-02 (#27) | -- | D-12 | study-api, mcp-server | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
 | RF-03 | Must | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0010, ADR-0015 | D-12, D-37, D-54, D-58, Q-04 | study-api (`seed/questions.json` e carregador) | parcial: `study-api/tests/integration/test_seed.py` (#18); validação completa na #23 | planejado |
 | RF-04 | Must | F1-04 (#14), F1-10 (#20), F1-14 (#24), F2-02 (#27) | ADR-0001, RFC-0001 | D-12 | study-api, mcp-server | a definir | planejado |
 | RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
