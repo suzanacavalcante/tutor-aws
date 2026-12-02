@@ -29,6 +29,12 @@ def test_user_corta_espacos_e_valida_nome_e_nivel() -> None:
         User(id="u4", name="Ana", level="avancado")  # type: ignore[arg-type]
 
 
+def test_user_recusa_caractere_de_controle_no_nome() -> None:
+    for bad_name in ("a\u0000b", "a\nb", "a\x7fb"):
+        with pytest.raises(ValidationError):
+            User(id="u5", name=bad_name, level="iniciante")
+
+
 def test_review_state_valida_caixa_entre_1_e_5() -> None:
     now = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
     assert ReviewState(user_id="u1", question_id="q1", box=1, due_at=now).box == 1

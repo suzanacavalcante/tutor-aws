@@ -9,9 +9,9 @@
       "text": "Which benefit of the AWS Cloud allows a company to replace upfront hardware investments with pay-as-you-go operational spending?",
       "options": {
         "A": "Trading fixed expense for variable expense",
-        "B": "Eliminating the need for application security",
-        "C": "Running workloads exclusively in a single data center",
-        "D": "Guaranteeing zero network latency worldwide"
+        "B": "Benefiting from massive economies of scale",
+        "C": "Going global in minutes",
+        "D": "Increasing speed and agility"
       },
       "correct_keys": [
         "A"
@@ -19,9 +19,9 @@
       "multi_select": false,
       "explanation": "Na nuvem AWS, a empresa deixa de comprar servidores antecipadamente (despesa fixa/CapEx) e paga apenas pelos recursos consumidos (despesa variável/OpEx).",
       "why_wrong": {
-        "B": "A segurança na nuvem continua sendo responsabilidade compartilhada com o cliente.",
-        "C": "A AWS incentiva distribuir cargas em múltiplas Zonas de Disponibilidade, não em um único data center.",
-        "D": "A latência pode ser reduzida com regiões e edge locations, mas nunca garantida como zero."
+        "B": "Economias de escala reduzem custos unitários pelo volume agregado da AWS, não descrevem especificamente a troca de CapEx por OpEx.",
+        "C": "Ir global em minutos refere-se a implantar em múltiplas Regiões rapidamente, não ao modelo de despesa variável.",
+        "D": "Aumentar velocidade e agilidade refere-se à rapidez para provisionar e experimentar recursos."
       },
       "services": [
         "AWS Cloud"
@@ -36,20 +36,20 @@
       "difficulty": "easy",
       "text": "A retail company experiences unpredictable traffic spikes during seasonal sales. Which AWS Cloud benefit helps the company avoid overprovisioning or underprovisioning compute capacity?",
       "options": {
-        "A": "Stop guessing capacity",
-        "B": "Physical hardware ownership",
-        "C": "Manual server procurement",
-        "D": "Dedicated colocation contracts"
+        "A": "Trading fixed expense for variable expense",
+        "B": "Stop guessing capacity",
+        "C": "Benefiting from massive economies of scale",
+        "D": "Going global in minutes"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "A elasticidade da nuvem elimina a necessidade de adivinhar capacidade antecipadamente, permitindo escalar recursos sob demanda conforme o tráfego.",
       "why_wrong": {
-        "B": "Possuir hardware físico é típico de ambientes on-premises, não um benefício da nuvem.",
-        "C": "Aquisição manual de servidores gera atraso e risco de super ou subdimensionamento.",
-        "D": "Contratos de colocation envolvem compromissos físicos de longo prazo e baixa elasticidade."
+        "A": "Trocar despesa fixa por variável trata do modelo financeiro (CapEx vs OpEx), não do dimensionamento elástico sob demanda.",
+        "C": "Economias de escala refletem a redução de preços pelo volume global de clientes da AWS.",
+        "D": "Ir global em minutos trata de alcance geográfico em múltiplas Regiões, não de evitar super ou subdimensionamento."
       },
       "services": [
         "Amazon EC2 Auto Scaling"
@@ -65,19 +65,19 @@
       "text": "Which TWO advantages are part of the six advantages of cloud computing described by AWS? (Select TWO.)",
       "options": {
         "A": "Increase speed and agility",
-        "B": "Go global in minutes",
-        "C": "Manage physical data center cooling directly",
+        "B": "Manage physical data center cooling directly",
+        "C": "Go global in minutes",
         "D": "Eliminate all software licensing requirements",
         "E": "Require long-term hardware leases"
       },
       "correct_keys": [
         "A",
-        "B"
+        "C"
       ],
       "multi_select": true,
       "explanation": "Aumentar velocidade e agilidade (provisionar recursos em minutos) e expandir globalmente em minutos são duas das seis vantagens oficiais da computação em nuvem na AWS.",
       "why_wrong": {
-        "C": "O resfriamento físico dos data centers é gerenciado exclusivamente pela AWS.",
+        "B": "O resfriamento físico dos data centers é gerenciado exclusivamente pela AWS.",
         "D": "Licenças de software de terceiros ainda podem ser necessárias dependendo da carga.",
         "E": "A nuvem justamente evita contratos rígidos de locação física de hardware."
       },
@@ -94,19 +94,19 @@
       "difficulty": "medium",
       "text": "How does AWS pass economies of scale to its customers?",
       "options": {
-        "A": "Aggregated usage from hundreds of thousands of customers enables lower pay-as-you-go prices",
+        "A": "AWS removes all charges for data transfer between Regions",
         "B": "Customers must pool their AWS accounts into a single shared root user",
-        "C": "AWS removes all charges for data transfer between Regions",
+        "C": "Aggregated usage from hundreds of thousands of customers enables lower pay-as-you-go prices",
         "D": "Customers purchase hardware directly from AWS factories"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O uso agregado de milhares de clientes gera economias de escala massivas, que a AWS repassa na forma de preços menores no modelo sob demanda.",
       "why_wrong": {
+        "A": "Transferência de dados entre Regiões possui cobrança conforme uso.",
         "B": "Cada cliente mantém contas isoladas; compartilhar usuário root violaria segurança básica.",
-        "C": "Transferência de dados entre Regiões possui cobrança conforme uso.",
         "D": "A AWS não vende hardware de fábrica para o cliente operar seus próprios data centers."
       },
       "services": [
@@ -122,20 +122,20 @@
       "difficulty": "easy",
       "text": "Which pillar of the AWS Well-Architected Framework focuses on running systems effectively, gaining insights into operations, and continuously improving processes?",
       "options": {
-        "A": "Operational Excellence",
+        "A": "Sustainability",
         "B": "Performance Efficiency",
         "C": "Cost Optimization",
-        "D": "Sustainability"
+        "D": "Operational Excellence"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O pilar Excelência Operacional concentra-se em operar e monitorar sistemas para entregar valor de negócio e melhorar continuamente processos e procedimentos.",
       "why_wrong": {
+        "A": "Sustentabilidade trata de minimizar impactos ambientais das cargas na nuvem.",
         "B": "Eficiência de Performance trata de usar recursos de computação de forma eficiente conforme a demanda.",
-        "C": "Otimização de Custos trata de evitar gastos desnecessários e maximizar retorno.",
-        "D": "Sustentabilidade trata de minimizar impactos ambientais das cargas na nuvem."
+        "C": "Otimização de Custos trata de evitar gastos desnecessários e maximizar retorno."
       },
       "services": [
         "AWS Well-Architected Framework"
@@ -178,18 +178,18 @@
       "difficulty": "medium",
       "text": "An architect decouples microservices using a message queue so that a temporary outage in one service does not bring down the entire application. Which cloud design principle does this apply?",
       "options": {
-        "A": "Loose coupling",
-        "B": "Single point of failure",
+        "A": "Single point of failure",
+        "B": "Loose coupling",
         "C": "Vertical scaling only",
         "D": "Manual failover"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "Desacoplamento (loose coupling) reduz dependências diretas entre componentes, permitindo que falhas fiquem isoladas e cada serviço escale de forma independente.",
       "why_wrong": {
-        "B": "Ponto único de falha é justamente o antipadrão que o desacoplamento busca eliminar.",
+        "A": "Ponto único de falha é justamente o antipadrão que o desacoplamento busca eliminar.",
         "C": "Escala vertical apenas aumenta o tamanho de uma máquina e não desacopla serviços.",
         "D": "Failover manual aumenta o tempo de indisponibilidade e contraria automação na nuvem."
       },
@@ -207,19 +207,19 @@
       "difficulty": "hard",
       "text": "Which pillar of the AWS Well-Architected Framework emphasizes minimizing energy consumption and environmental impact of running cloud workloads?",
       "options": {
-        "A": "Sustainability",
+        "A": "Security",
         "B": "Reliability",
-        "C": "Security",
+        "C": "Sustainability",
         "D": "Operational Excellence"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "Sustentabilidade é o sexto pilar do Well-Architected Framework, voltado a compreender e reduzir o impacto ambiental e o consumo energético das cargas na nuvem.",
       "why_wrong": {
+        "A": "Segurança foca em confidencialidade, integridade e controle de acesso.",
         "B": "Confiabilidade foca em disponibilidade e recuperação de falhas.",
-        "C": "Segurança foca em confidencialidade, integridade e controle de acesso.",
         "D": "Excelência Operacional foca em execução e melhoria contínua de processos."
       },
       "services": [
@@ -235,20 +235,20 @@
       "difficulty": "easy",
       "text": "In the AWS Cloud Adoption Framework (AWS CAF), which perspective focuses on ensuring that cloud investments accelerate digital transformation and business outcomes?",
       "options": {
-        "A": "Business",
+        "A": "Security",
         "B": "Platform",
         "C": "Operations",
-        "D": "Security"
+        "D": "Business"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "A perspectiva Business (Negócios) do AWS CAF garante que os investimentos em nuvem estejam alinhados às metas de negócio e acelerem a transformação digital.",
       "why_wrong": {
+        "A": "A perspectiva Security trata de confidencialidade, integridade e disponibilidade dos dados.",
         "B": "A perspectiva Platform trata da arquitetura de plataforma corporativa e entrega de soluções.",
-        "C": "A perspectiva Operations trata de manter serviços na nuvem atendendo às necessidades operacionais.",
-        "D": "A perspectiva Security trata de confidencialidade, integridade e disponibilidade dos dados."
+        "C": "A perspectiva Operations trata de manter serviços na nuvem atendendo às necessidades operacionais."
       },
       "services": [
         "AWS Cloud Adoption Framework"
@@ -291,18 +291,18 @@
       "difficulty": "medium",
       "text": "A company moves its self-managed on-premises PostgreSQL database to Amazon RDS for PostgreSQL without changing the application logic. Which migration strategy does this represent?",
       "options": {
-        "A": "Replatform",
-        "B": "Retire",
+        "A": "Retire",
+        "B": "Replatform",
         "C": "Relocate",
         "D": "Repurchase"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "Replatform (lift-tinker-and-shift) faz pequenas otimizações na nuvem, como trocar um banco autogerenciado por um serviço gerenciado (Amazon RDS), mantendo a arquitetura central.",
       "why_wrong": {
-        "B": "Retire consiste em desligar sistemas obsoletos.",
+        "A": "Retire consiste em desligar sistemas obsoletos.",
         "C": "Relocate move infraestrutura em nível de hipervisor (por exemplo, VMware Cloud) sem alterar o banco para RDS.",
         "D": "Repurchase significa substituir o sistema por outro produto comercial (como SaaS)."
       },
@@ -318,25 +318,25 @@
       "domain": "cloud_concepts",
       "topic": "cloud_migration",
       "difficulty": "hard",
-      "text": "A company needs to transfer petabytes of archival data from a remote site with unreliable internet connectivity to Amazon S3. Which AWS service family is designed for this offline data transfer?",
+      "text": "A company needs to transfer tens of terabytes of archival data from a remote site with unreliable internet connectivity to Amazon S3. Which AWS physical device service is designed for this offline data transfer?",
       "options": {
-        "A": "AWS Snow Family",
+        "A": "AWS DataSync",
         "B": "AWS Direct Connect",
-        "C": "Amazon CloudFront",
+        "C": "AWS Snowball Edge",
         "D": "AWS Transfer Family"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "A família AWS Snow (como Snowball Edge) utiliza dispositivos físicos seguros para transportar grandes volumes de dados offline quando a conectividade de rede é limitada.",
       "why_wrong": {
+        "A": "AWS DataSync transfere dados pela rede (online), inadequado quando a conectividade é instável.",
         "B": "AWS Direct Connect exige conexão de rede dedicada contínua e leva tempo para provisionar.",
-        "C": "Amazon CloudFront é uma CDN para entrega de conteúdo, não migração offline de petabytes.",
-        "D": "AWS Transfer Family oferece SFTP/FTPS/FTP pela internet, inadequado para conectividade instável."
+        "D": "AWS Transfer Family oferece SFTP/FTPS/FTP pela internet, inadequado para conectividade instável em grandes volumes."
       },
       "services": [
-        "AWS Snow Family",
+        "AWS Snowball Edge",
         "Amazon S3"
       ],
       "source_ref": "https://docs.aws.amazon.com/snowball/latest/developer-guide/whatissnowball.html",
@@ -349,20 +349,20 @@
       "difficulty": "easy",
       "text": "Which practice helps organizations continuously match instance types and sizes to actual workload performance and capacity requirements?",
       "options": {
-        "A": "Rightsizing",
-        "B": "Overprovisioning",
-        "C": "Static capacity locking",
-        "D": "Manual tape backup"
+        "A": "Automated log archiving",
+        "B": "Reserved capacity commitment",
+        "C": "Cross-Region replication",
+        "D": "Rightsizing"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "Rightsizing é o processo de analisar métricas de utilização e ajustar o tipo e o tamanho dos recursos ao consumo real da carga de trabalho, evitando desperdício.",
       "why_wrong": {
-        "B": "Overprovisioning aloca mais capacidade do que o necessário, aumentando custos sem ganho.",
-        "C": "Travar capacidade estática impede ajustar o ambiente conforme a demanda muda.",
-        "D": "Backup manual em fita não tem relação com dimensionamento de instâncias."
+        "A": "Arquivamento de logs reduz custo de armazenamento de registros, mas não dimensiona capacidade computacional.",
+        "B": "Compromissos de capacidade reservada reduzem tarifa por compromisso de uso, mas não ajustam o tipo/tamanho da instância à carga.",
+        "C": "Replicação entre Regiões aumenta resiliência e reduz latência, não dimensiona instâncias."
       },
       "services": [
         "AWS Compute Optimizer"
@@ -378,9 +378,9 @@
       "text": "Why does adopting managed services such as Amazon RDS or AWS Lambda often improve cloud economics compared to self-managed servers?",
       "options": {
         "A": "It reduces undifferentiated heavy lifting such as OS patching and hardware maintenance",
-        "B": "Managed services are always free regardless of usage volume",
-        "C": "Managed services eliminate the need to monitor application metrics",
-        "D": "Managed services prevent applications from scaling automatically"
+        "B": "It transfers all application data classification and IAM permissions to AWS",
+        "C": "It guarantees fixed monthly pricing regardless of traffic spikes",
+        "D": "It removes the need to monitor application metrics or tune database queries"
       },
       "correct_keys": [
         "A"
@@ -388,9 +388,9 @@
       "multi_select": false,
       "explanation": "Serviços gerenciados reduzem o esforço operacional repetitivo (patching, provisionamento, backups básicos), liberando a equipe para focar no diferencial do negócio.",
       "why_wrong": {
-        "B": "Serviços gerenciados são cobrados conforme uso; não são gratuitos indefinidamente.",
-        "C": "O cliente continua precisando monitorar métricas e saúde da própria aplicação.",
-        "D": "Muitos serviços gerenciados, como Lambda, justamente facilitam a escala automática."
+        "B": "Classificação de dados e permissões IAM continuam sob responsabilidade do cliente no Modelo de Responsabilidade Compartilhada.",
+        "C": "Serviços gerenciados geralmente seguem cobrança conforme uso, não preço fixo imutável.",
+        "D": "O cliente continua responsável por monitorar métricas da aplicação e otimizar consultas."
       },
       "services": [
         "Amazon RDS",
@@ -406,21 +406,21 @@
       "difficulty": "medium",
       "text": "Which TWO factors should a company include when evaluating the Total Cost of Ownership (TCO) of migrating from on-premises to AWS? (Select TWO.)",
       "options": {
-        "A": "Data center power, cooling, and physical facility costs",
-        "B": "IT staff time spent on hardware maintenance and refresh cycles",
-        "C": "Only the purchase price of physical servers",
-        "D": "Elimination of all application development work",
+        "A": "Only the purchase price of physical servers",
+        "B": "Data center power, cooling, and physical facility costs",
+        "C": "Elimination of all application development work",
+        "D": "IT staff time spent on hardware maintenance and refresh cycles",
         "E": "Guarantee that cloud costs never change with usage"
       },
       "correct_keys": [
-        "A",
-        "B"
+        "B",
+        "D"
       ],
       "multi_select": true,
       "explanation": "Uma análise de TCO realista considera custos indiretos do ambiente on-premises, como energia, refrigeração, espaço físico e esforço da equipe com manutenção de hardware.",
       "why_wrong": {
-        "C": "Considerar apenas o preço de compra dos servidores ignora custos operacionais relevantes.",
-        "D": "A migração não elimina a necessidade de desenvolver e evoluir as aplicações.",
+        "A": "Considerar apenas o preço de compra dos servidores ignora custos operacionais relevantes.",
+        "C": "A migração não elimina a necessidade de desenvolver e evoluir as aplicações.",
         "E": "Na nuvem, o custo acompanha o consumo real e varia conforme a demanda."
       },
       "services": [
@@ -436,18 +436,18 @@
       "difficulty": "hard",
       "text": "Which AWS tool helps estimate the monthly cost of a planned AWS architecture before deploying any resources?",
       "options": {
-        "A": "AWS Pricing Calculator",
-        "B": "AWS CloudTrail",
+        "A": "AWS CloudTrail",
+        "B": "AWS Pricing Calculator",
         "C": "AWS Config",
         "D": "Amazon Inspector"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "A AWS Pricing Calculator permite modelar serviços e estimar o custo de uma arquitetura antes de provisionar recursos na nuvem.",
       "why_wrong": {
-        "B": "AWS CloudTrail registra chamadas de API para auditoria, não faz estimativa de custos.",
+        "A": "AWS CloudTrail registra chamadas de API para auditoria, não faz estimativa de custos.",
         "C": "AWS Config audita histórico de configurações de recursos já criados.",
         "D": "Amazon Inspector verifica vulnerabilidades em cargas de trabalho."
       },
@@ -464,19 +464,19 @@
       "difficulty": "easy",
       "text": "Under the AWS Shared Responsibility Model, which task is exclusively the responsibility of AWS?",
       "options": {
-        "A": "Physical security of AWS data centers",
+        "A": "Managing IAM user permissions",
         "B": "Configuring Amazon S3 bucket policies",
-        "C": "Managing IAM user permissions",
+        "C": "Physical security of AWS data centers",
         "D": "Patching guest operating systems on Amazon EC2 instances"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "A AWS é responsável pela 'segurança DA nuvem', incluindo segurança física dos data centers, hardware, rede global e hipervisores.",
       "why_wrong": {
+        "A": "Criar e gerenciar permissões de usuários IAM é responsabilidade do cliente.",
         "B": "Políticas de acesso a buckets S3 são configuradas pelo cliente ('segurança NA nuvem').",
-        "C": "Criar e gerenciar permissões de usuários IAM é responsabilidade do cliente.",
         "D": "Em instâncias EC2 (IaaS), aplicar patches no sistema operacional convidado é dever do cliente."
       },
       "services": [
@@ -492,20 +492,20 @@
       "difficulty": "easy",
       "text": "Under the AWS Shared Responsibility Model, which task is the customer's responsibility when running workloads on Amazon EC2?",
       "options": {
-        "A": "Patching the guest operating system and application software",
+        "A": "Controlling physical badge access to Availability Zones",
         "B": "Replacing failed physical disk drives in AWS facilities",
         "C": "Maintaining the underlying virtualization host hardware",
-        "D": "Controlling physical badge access to Availability Zones"
+        "D": "Patching the guest operating system and application software"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "No Amazon EC2, o cliente controla o sistema operacional convidado e as aplicações instaladas, sendo responsável por atualizações e patches nesses componentes.",
       "why_wrong": {
+        "A": "O controle de acesso físico às Zonas de Disponibilidade é responsabilidade da AWS.",
         "B": "A troca e o descarte seguro de discos físicos são responsabilidade exclusiva da AWS.",
-        "C": "A manutenção do hardware do host de virtualização é responsabilidade da AWS.",
-        "D": "O controle de acesso físico às Zonas de Disponibilidade é responsabilidade da AWS."
+        "C": "A manutenção do hardware do host de virtualização é responsabilidade da AWS."
       },
       "services": [
         "Amazon EC2",
@@ -549,18 +549,18 @@
       "difficulty": "medium",
       "text": "When using an abstracted managed service like Amazon S3, how do responsibilities shift compared to Amazon EC2?",
       "options": {
-        "A": "AWS manages the underlying storage infrastructure and OS, while the customer manages data classification and access permissions",
-        "B": "AWS assumes full responsibility for customer data classification and IAM policies",
+        "A": "AWS assumes full responsibility for customer data classification and IAM policies",
+        "B": "AWS manages the underlying storage infrastructure and OS, while the customer manages data classification and access permissions",
         "C": "The customer must manually patch the operating system running S3 storage nodes",
         "D": "The customer gains physical access to S3 servers for compliance audits"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "Em serviços abstraídos como o Amazon S3, a AWS opera a infraestrutura, o sistema operacional e a plataforma; o cliente continua responsável pelos dados, classificação e permissões.",
       "why_wrong": {
-        "B": "O cliente sempre mantém a responsabilidade pelos próprios dados e permissões de acesso.",
+        "A": "O cliente sempre mantém a responsabilidade pelos próprios dados e permissões de acesso.",
         "C": "O cliente não tem acesso ao sistema operacional subjacente do Amazon S3.",
         "D": "A AWS não concede acesso físico a servidores; auditorias usam relatórios no AWS Artifact."
       },
@@ -578,22 +578,22 @@
       "difficulty": "hard",
       "text": "Which TWO responsibilities belong to the customer under the AWS Shared Responsibility Model? (Select TWO.)",
       "options": {
-        "A": "Enabling encryption for sensitive customer data stored in Amazon S3",
-        "B": "Configuring VPC security groups and network ACLs",
-        "C": "Patching the hypervisor layer hosting EC2 instances",
-        "D": "Securing physical network cabling between Availability Zones",
-        "E": "Maintaining environmental controls inside AWS facilities"
+        "A": "Patching the hypervisor layer hosting EC2 instances",
+        "B": "Securing physical network cabling between Availability Zones",
+        "C": "Enabling encryption for sensitive customer data stored in Amazon S3",
+        "D": "Maintaining environmental controls inside AWS facilities",
+        "E": "Configuring VPC security groups and network ACLs"
       },
       "correct_keys": [
-        "A",
-        "B"
+        "C",
+        "E"
       ],
       "multi_select": true,
       "explanation": "Criptografar dados do cliente e configurar regras de firewall virtual (security groups e NACLs) são parte da 'segurança NA nuvem', responsabilidade do cliente.",
       "why_wrong": {
-        "C": "O hipervisor é gerenciado exclusivamente pela AWS.",
-        "D": "O cabeamento físico entre Zonas de Disponibilidade é gerenciado pela AWS.",
-        "E": "Controles ambientais físicos nos data centers são responsabilidade da AWS."
+        "A": "O hipervisor é gerenciado exclusivamente pela AWS.",
+        "B": "O cabeamento físico entre Zonas de Disponibilidade é gerenciado pela AWS.",
+        "D": "Controles ambientais físicos nos data centers são responsabilidade da AWS."
       },
       "services": [
         "Amazon S3",
@@ -609,19 +609,19 @@
       "difficulty": "easy",
       "text": "Which AWS service provides on-demand access to AWS compliance reports such as SOC and ISO certifications?",
       "options": {
-        "A": "AWS Artifact",
+        "A": "Amazon GuardDuty",
         "B": "AWS CloudTrail",
-        "C": "Amazon GuardDuty",
+        "C": "AWS Artifact",
         "D": "AWS KMS"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O AWS Artifact é o portal self-service que disponibiliza relatórios de conformidade da AWS e acordos online sob demanda.",
       "why_wrong": {
+        "A": "Amazon GuardDuty detecta ameaças em tempo de execução, não fornece certificados de auditoria.",
         "B": "AWS CloudTrail registra eventos de chamadas de API na conta, não entrega relatórios SOC/ISO.",
-        "C": "Amazon GuardDuty detecta ameaças em tempo de execução, não fornece certificados de auditoria.",
         "D": "AWS KMS gerencia chaves criptográficas, não relatórios de conformidade."
       },
       "services": [
@@ -637,20 +637,20 @@
       "difficulty": "easy",
       "text": "A security team needs an audit log of every API call made in an AWS account, including who made the call and from which IP address. Which service should they use?",
       "options": {
-        "A": "AWS CloudTrail",
+        "A": "Amazon Inspector",
         "B": "Amazon CloudWatch Logs",
         "C": "AWS Trusted Advisor",
-        "D": "Amazon Inspector"
+        "D": "AWS CloudTrail"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O AWS CloudTrail registra atividades de governança, conformidade e auditoria, detalhando quem chamou qual API, quando e de onde.",
       "why_wrong": {
+        "A": "Amazon Inspector avalia vulnerabilidades em instâncias, contêineres e funções Lambda.",
         "B": "CloudWatch Logs armazena logs de aplicações e sistemas, não é o serviço dedicado de trilha de auditoria de APIs AWS.",
-        "C": "Trusted Advisor fornece recomendações de boas práticas, não trilha completa de chamadas de API.",
-        "D": "Amazon Inspector avalia vulnerabilidades em instâncias, contêineres e funções Lambda."
+        "C": "Trusted Advisor fornece recomendações de boas práticas, não trilha completa de chamadas de API."
       },
       "services": [
         "AWS CloudTrail"
@@ -693,18 +693,18 @@
       "difficulty": "medium",
       "text": "Which AWS service uses machine learning to discover and protect sensitive data such as personally identifiable information (PII) stored in Amazon S3?",
       "options": {
-        "A": "Amazon Macie",
-        "B": "AWS WAF",
+        "A": "AWS WAF",
+        "B": "Amazon Macie",
         "C": "AWS CloudHSM",
         "D": "AWS Certificate Manager"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O Amazon Macie usa machine learning e correspondência de padrões para identificar e alertar sobre dados sensíveis (como PII) armazenados no Amazon S3.",
       "why_wrong": {
-        "B": "AWS WAF filtra requisições HTTP/HTTPS maliciosas em aplicações web.",
+        "A": "AWS WAF filtra requisições HTTP/HTTPS maliciosas em aplicações web.",
         "C": "AWS CloudHSM fornece módulos de segurança de hardware dedicados para chaves criptográficas.",
         "D": "AWS Certificate Manager provisiona e renova certificados TLS/SSL."
       },
@@ -722,19 +722,19 @@
       "difficulty": "hard",
       "text": "A company manages dozens of AWS accounts and wants to enforce guardrails that prevent member accounts from disabling CloudTrail. Which feature of AWS Organizations provides this control?",
       "options": {
-        "A": "Service Control Policies (SCPs)",
+        "A": "VPC route tables",
         "B": "Amazon S3 lifecycle rules",
-        "C": "VPC route tables",
+        "C": "Service Control Policies (SCPs)",
         "D": "EC2 key pairs"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "Service Control Policies (SCPs) no AWS Organizations definem os limites máximos de permissão para contas-membro e OUs, impedindo ações proibidas mesmo por administradores locais.",
       "why_wrong": {
+        "A": "Tabelas de rotas VPC direcionam tráfego de rede, não restringem ações de API.",
         "B": "Regras de ciclo de vida do S3 controlam transição e expiração de objetos, não governança entre contas.",
-        "C": "Tabelas de rotas VPC direcionam tráfego de rede, não restringem ações de API.",
         "D": "Key pairs do EC2 são usados para acesso SSH/RDP a instâncias, não governança organizacional."
       },
       "services": [
@@ -750,20 +750,20 @@
       "difficulty": "easy",
       "text": "Which security best practice should be applied to the AWS account root user immediately after creating an account?",
       "options": {
-        "A": "Enable MFA and avoid using the root user for everyday tasks",
-        "B": "Create permanent access keys for the root user and share them with developers",
-        "C": "Disable MFA so automation scripts can sign in easily",
-        "D": "Use the root user for all EC2 administration tasks"
+        "A": "Share the root user sign-in credentials with the operations team using AWS Organizations",
+        "B": "Create permanent root user access keys and rotate them weekly in AWS Secrets Manager",
+        "C": "Attach an IAM role to the root user so developers can assume it for daily tasks",
+        "D": "Enable MFA and avoid using the root user for everyday tasks"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "A boa prática oficial é proteger o usuário root com MFA, não criar chaves de acesso para ele e utilizá-lo apenas nas poucas tarefas que exigem privilégio root.",
       "why_wrong": {
-        "B": "Criar e compartilhar chaves de acesso do usuário root representa risco crítico de comprometimento total da conta.",
-        "C": "Desabilitar MFA enfraquece a proteção da credencial mais privilegiada da conta.",
-        "D": "Tarefas administrativas cotidianas devem usar funções (IAM roles) ou identidades com menor privilégio."
+        "A": "Credenciais do usuário root nunca devem ser compartilhadas; cada pessoa deve usar identidades individuais com menor privilégio.",
+        "B": "A melhor prática é não criar chaves de acesso permanentes para o usuário root.",
+        "C": "Não se anexa IAM role ao usuário root nem se utiliza o root para tarefas cotidianas."
       },
       "services": [
         "AWS IAM"
@@ -779,9 +779,9 @@
       "text": "An application running on an Amazon EC2 instance needs permission to read objects from an Amazon S3 bucket. What is the most secure way to grant this access?",
       "options": {
         "A": "Attach an IAM role to the EC2 instance",
-        "B": "Hardcode IAM user access keys in the application source code",
-        "C": "Make the S3 bucket publicly readable",
-        "D": "Store the root user password in an environment variable"
+        "B": "Create an IAM user with S3 read permissions and store its access keys in EC2 user data",
+        "C": "Configure an S3 bucket policy allowing access from the EC2 instance public IP address",
+        "D": "Add an outbound HTTPS rule to the EC2 security group without configuring IAM permissions"
       },
       "correct_keys": [
         "A"
@@ -789,9 +789,9 @@
       "multi_select": false,
       "explanation": "Associar uma IAM role à instância EC2 fornece credenciais temporárias rotacionadas automaticamente, evitando armazenar chaves permanentes no código ou no servidor.",
       "why_wrong": {
-        "B": "Chaves fixas no código podem vazar em repositórios e não rotacionam automaticamente.",
-        "C": "Tornar o bucket público expõe dados a qualquer pessoa na internet.",
-        "D": "Usar credenciais do usuário root em aplicações viola menor privilégio e segurança básica."
+        "B": "Chaves estáticas em user data podem ser expostas e não oferecem rotação automática como uma IAM role.",
+        "C": "IPs públicos podem mudar e não autenticam a identidade da aplicação com credenciais temporárias.",
+        "D": "Security groups controlam tráfego de rede, mas não concedem autorização IAM para ler objetos privados no S3."
       },
       "services": [
         "AWS IAM",
@@ -808,18 +808,18 @@
       "difficulty": "medium",
       "text": "What does the principle of least privilege mean in AWS IAM?",
       "options": {
-        "A": "Grant only the minimum permissions required to perform a specific task",
-        "B": "Grant administrator access first and remove permissions after an incident",
+        "A": "Grant administrator access first and remove permissions after an incident",
+        "B": "Grant only the minimum permissions required to perform a specific task",
         "C": "Allow every IAM group to access all services in read-only mode",
         "D": "Share a single IAM user among all members of a team"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O princípio do menor privilégio consiste em conceder estritamente as permissões necessárias para executar uma tarefa, reduzindo a superfície de impacto em caso de erro ou comprometimento.",
       "why_wrong": {
-        "B": "Conceder acesso administrativo amplo inicialmente cria risco desnecessário.",
+        "A": "Conceder acesso administrativo amplo inicialmente cria risco desnecessário.",
         "C": "Acesso somente leitura global pode ainda expor dados confidenciais que o usuário não precisa ver.",
         "D": "Compartilhar usuários IAM compromete rastreabilidade e auditoria individual."
       },
@@ -836,19 +836,19 @@
       "difficulty": "medium",
       "text": "Which AWS service enables centralized workforce single sign-on (SSO) across multiple AWS accounts and business applications?",
       "options": {
-        "A": "AWS IAM Identity Center",
+        "A": "AWS Secrets Manager",
         "B": "Amazon Cognito",
-        "C": "AWS Secrets Manager",
+        "C": "AWS IAM Identity Center",
         "D": "AWS KMS"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O AWS IAM Identity Center (sucessor do AWS SSO) centraliza o gerenciamento de acesso da força de trabalho a múltiplas contas AWS e aplicações corporativas.",
       "why_wrong": {
+        "A": "AWS Secrets Manager guarda e rotaciona segredos de aplicações, não faz SSO corporativo.",
         "B": "Amazon Cognito foca na autenticação de usuários finais de aplicativos web e móveis.",
-        "C": "AWS Secrets Manager guarda e rotaciona segredos de aplicações, não faz SSO corporativo.",
         "D": "AWS KMS gerencia chaves criptográficas, não identidades de força de trabalho."
       },
       "services": [
@@ -865,21 +865,21 @@
       "text": "Which TWO features help simplify permission management and enhance authentication security in AWS IAM? (Select TWO.)",
       "options": {
         "A": "Assigning permissions to IAM groups instead of individual users",
-        "B": "Requiring multi-factor authentication (MFA) for human users",
-        "C": "Sharing one IAM access key across all CI/CD pipelines and developers",
-        "D": "Embedding permanent credentials inside Amazon Machine Images (AMIs)",
-        "E": "Granting wildcard permissions to simplify troubleshooting"
+        "B": "Sharing one IAM access key across all CI/CD pipelines and developers",
+        "C": "Embedding permanent credentials inside Amazon Machine Images (AMIs)",
+        "D": "Granting wildcard permissions to simplify troubleshooting",
+        "E": "Requiring multi-factor authentication (MFA) for human users"
       },
       "correct_keys": [
         "A",
-        "B"
+        "E"
       ],
       "multi_select": true,
       "explanation": "Organizar permissões em grupos IAM (ou roles via Identity Center) e exigir MFA para usuários humanos são boas práticas fundamentais de gerenciamento de acesso na AWS.",
       "why_wrong": {
-        "C": "Compartilhar chaves impede revogação granular e rastreabilidade.",
-        "D": "Embutir credenciais em AMIs expõe segredos a quem tiver acesso à imagem.",
-        "E": "Permissões curinga (*) violam o princípio do menor privilégio."
+        "B": "Compartilhar chaves impede revogação granular e rastreabilidade.",
+        "C": "Embutir credenciais em AMIs expõe segredos a quem tiver acesso à imagem.",
+        "D": "Permissões curinga (*) violam o princípio do menor privilégio."
       },
       "services": [
         "AWS IAM"
@@ -894,20 +894,20 @@
       "difficulty": "easy",
       "text": "Which AWS service helps protect web applications from common web exploits such as SQL injection and cross-site scripting (XSS)?",
       "options": {
-        "A": "AWS WAF",
+        "A": "Amazon Inspector",
         "B": "AWS Shield Standard",
         "C": "AWS KMS",
-        "D": "Amazon Inspector"
+        "D": "AWS WAF"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O AWS WAF (Web Application Firewall) inspeciona requisições HTTP/HTTPS na camada de aplicação (L7) e bloqueia padrões como SQL injection e XSS.",
       "why_wrong": {
+        "A": "Amazon Inspector analisa vulnerabilidades em workloads, não bloqueia requisições web em linha.",
         "B": "AWS Shield Standard foca na proteção automática contra ataques DDoS nas camadas de rede e transporte.",
-        "C": "AWS KMS gerencia chaves de criptografia, não filtra tráfego HTTP.",
-        "D": "Amazon Inspector analisa vulnerabilidades em workloads, não bloqueia requisições web em linha."
+        "C": "AWS KMS gerencia chaves de criptografia, não filtra tráfego HTTP."
       },
       "services": [
         "AWS WAF"
@@ -950,18 +950,18 @@
       "difficulty": "medium",
       "text": "Which AWS service manages the creation, rotation, and retrieval of database credentials and API keys so they do not need to be hardcoded?",
       "options": {
-        "A": "AWS Secrets Manager",
-        "B": "Amazon GuardDuty",
+        "A": "Amazon GuardDuty",
+        "B": "AWS Secrets Manager",
         "C": "AWS Shield",
         "D": "AWS Config"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O AWS Secrets Manager armazena segredos criptografados e oferece rotação automática integrada para bancos como Amazon RDS, evitando credenciais hardcoded.",
       "why_wrong": {
-        "B": "Amazon GuardDuty detecta ameaças, não armazena nem rotaciona segredos.",
+        "A": "Amazon GuardDuty detecta ameaças, não armazena nem rotaciona segredos.",
         "C": "AWS Shield protege contra ataques DDoS.",
         "D": "AWS Config acompanha histórico de configuração de recursos."
       },
@@ -978,19 +978,19 @@
       "difficulty": "hard",
       "text": "Which AWS service provides automated, continual vulnerability management for Amazon EC2 instances, container images in Amazon ECR, and AWS Lambda functions?",
       "options": {
-        "A": "Amazon Inspector",
+        "A": "AWS CloudTrail",
         "B": "AWS Shield",
-        "C": "AWS CloudTrail",
+        "C": "Amazon Inspector",
         "D": "AWS KMS"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O Amazon Inspector descobre workloads automaticamente e analisa continuamente vulnerabilidades de software (CVEs) e exposição de rede em EC2, ECR e Lambda.",
       "why_wrong": {
+        "A": "AWS CloudTrail registra chamadas de API, não escaneia vulnerabilidades de pacotes.",
         "B": "AWS Shield atua contra ataques DDoS.",
-        "C": "AWS CloudTrail registra chamadas de API, não escaneia vulnerabilidades de pacotes.",
         "D": "AWS KMS gerencia chaves de criptografia."
       },
       "services": [
@@ -1006,20 +1006,20 @@
       "difficulty": "easy",
       "text": "Which AWS service lets teams model and provision AWS infrastructure using declarative YAML or JSON templates?",
       "options": {
-        "A": "AWS CloudFormation",
+        "A": "Amazon Inspector",
         "B": "Amazon CloudWatch",
         "C": "AWS Trusted Advisor",
-        "D": "Amazon Inspector"
+        "D": "AWS CloudFormation"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O AWS CloudFormation é o serviço nativo de Infraestrutura como Código (IaC) que provisiona recursos de forma repetível a partir de templates YAML ou JSON.",
       "why_wrong": {
+        "A": "Amazon Inspector analisa vulnerabilidades de segurança.",
         "B": "Amazon CloudWatch coleta métricas, logs e alarmes, não provisiona stacks IaC.",
-        "C": "AWS Trusted Advisor oferece recomendações de boas práticas.",
-        "D": "Amazon Inspector analisa vulnerabilidades de segurança."
+        "C": "AWS Trusted Advisor oferece recomendações de boas práticas."
       },
       "services": [
         "AWS CloudFormation"
@@ -1035,7 +1035,7 @@
       "text": "Which AWS service allows developers to define cloud infrastructure using familiar programming languages such as Python or TypeScript and synthesize CloudFormation templates?",
       "options": {
         "A": "AWS Cloud Development Kit (AWS CDK)",
-        "B": "AWS CodeCommit",
+        "B": "AWS CodeBuild",
         "C": "AWS Systems Manager Session Manager",
         "D": "AWS CloudShell"
       },
@@ -1045,7 +1045,7 @@
       "multi_select": false,
       "explanation": "O AWS CDK permite modelar infraestrutura em linguagens de programação como Python e TypeScript e sintetizar templates do CloudFormation.",
       "why_wrong": {
-        "B": "CodeCommit é um repositório Git gerenciado, não sintetiza infraestrutura.",
+        "B": "AWS CodeBuild compila código-fonte e executa testes em pipelines de CI/CD, não sintetiza templates CloudFormation a partir de código de infraestrutura.",
         "C": "Session Manager oferece acesso shell seguro a instâncias EC2 sem SSH.",
         "D": "CloudShell é um terminal no navegador com a AWS CLI pré-instalada."
       },
@@ -1063,18 +1063,18 @@
       "difficulty": "medium",
       "text": "A developer wants to deploy a web application by uploading source code while AWS automatically handles capacity provisioning, load balancing, and scaling. Which service fits best?",
       "options": {
-        "A": "AWS Elastic Beanstalk",
-        "B": "Amazon VPC",
+        "A": "Amazon VPC",
+        "B": "AWS Elastic Beanstalk",
         "C": "AWS Direct Connect",
         "D": "Amazon Route 53"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O AWS Elastic Beanstalk é um serviço gerenciado de implantação (PaaS) que provisiona automaticamente EC2, balanceamento de carga, auto scaling e monitoramento a partir do código enviado.",
       "why_wrong": {
-        "B": "Amazon VPC provê rede virtual isolada, não orquestra implantação de aplicações.",
+        "A": "Amazon VPC provê rede virtual isolada, não orquestra implantação de aplicações.",
         "C": "AWS Direct Connect estabelece ligação física dedicada de rede.",
         "D": "Amazon Route 53 é o serviço de DNS e roteamento de tráfego."
       },
@@ -1091,19 +1091,19 @@
       "difficulty": "easy",
       "text": "What is an AWS Availability Zone (AZ)?",
       "options": {
-        "A": "One or more discrete data centers with redundant power, networking, and connectivity within an AWS Region",
+        "A": "A collection of multiple geographic Regions across different continents",
         "B": "A global cache server used exclusively by Amazon CloudFront",
-        "C": "A collection of multiple geographic Regions across different continents",
+        "C": "One or more discrete data centers with redundant power, networking, and connectivity within an AWS Region",
         "D": "A customer-managed on-premises server rack"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "Cada Zona de Disponibilidade (AZ) consiste em um ou mais data centers fisicamente separados dentro de uma Região, com energia, refrigeração e conectividade redundantes.",
       "why_wrong": {
+        "A": "As AZs ficam contidas dentro de uma única Região geográfica, não agrupam regiões.",
         "B": "Servidores de cache global do CloudFront são Edge Locations, não Zonas de Disponibilidade.",
-        "C": "As AZs ficam contidas dentro de uma única Região geográfica, não agrupam regiões.",
         "D": "Racks no ambiente do cliente correspondem ao AWS Outposts, não a uma AZ."
       },
       "services": [
@@ -1119,22 +1119,22 @@
       "difficulty": "medium",
       "text": "Which TWO factors are primary considerations when choosing an AWS Region for a workload? (Select TWO.)",
       "options": {
-        "A": "Data governance and legal compliance requirements",
-        "B": "Proximity to end users to reduce latency",
-        "C": "Availability of physical tour access for customers",
-        "D": "Guarantee that every AWS service has identical pricing in all Regions",
-        "E": "Requirement to run all resources in a single Availability Zone"
+        "A": "Availability of physical tour access for customers",
+        "B": "Data governance and legal compliance requirements",
+        "C": "Guarantee that every AWS service has identical pricing in all Regions",
+        "D": "Requirement to run all resources in a single Availability Zone",
+        "E": "Proximity to end users to reduce latency"
       },
       "correct_keys": [
-        "A",
-        "B"
+        "B",
+        "E"
       ],
       "multi_select": true,
       "explanation": "A escolha de Região AWS considera principalmente conformidade/residência de dados, proximidade dos usuários (latência), disponibilidade de serviços e custo.",
       "why_wrong": {
-        "C": "A AWS não oferece visitas físicas a seus data centers por razões de segurança.",
-        "D": "Os preços variam conforme a Região escolhida.",
-        "E": "A boa prática é usar múltiplas AZs dentro da Região para alta disponibilidade."
+        "A": "A AWS não oferece visitas físicas a seus data centers por razões de segurança.",
+        "C": "Os preços variam conforme a Região escolhida.",
+        "D": "A boa prática é usar múltiplas AZs dentro da Região para alta disponibilidade."
       },
       "services": [
         "AWS Global Infrastructure"
@@ -1149,20 +1149,20 @@
       "difficulty": "medium",
       "text": "Which AWS infrastructure component does Amazon CloudFront use to cache and deliver content closer to global users?",
       "options": {
-        "A": "Edge locations",
+        "A": "Placement groups",
         "B": "VPC peering connections",
         "C": "NAT gateways",
-        "D": "Placement groups"
+        "D": "Edge locations"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O Amazon CloudFront distribui e faz cache de conteúdo em Edge Locations (pontos de presença) espalhados globalmente, reduzindo a latência para o usuário final.",
       "why_wrong": {
+        "A": "Placement groups controlam o posicionamento físico de instâncias EC2 dentro de uma Região.",
         "B": "VPC peering conecta duas VPCs diretamente, não faz cache global de conteúdo.",
-        "C": "NAT gateways permitem tráfego de saída à internet para sub-redes privadas.",
-        "D": "Placement groups controlam o posicionamento físico de instâncias EC2 dentro de uma Região."
+        "C": "NAT gateways permitem tráfego de saída à internet para sub-redes privadas."
       },
       "services": [
         "Amazon CloudFront"
@@ -1205,20 +1205,20 @@
       "difficulty": "medium",
       "text": "A team wants to run containerized applications on Amazon ECS without provisioning or managing underlying EC2 instances. Which launch type should they choose?",
       "options": {
-        "A": "AWS Fargate",
-        "B": "Amazon EC2 Dedicated Hosts",
-        "C": "AWS Batch on-premises",
-        "D": "Amazon Elastic Block Store"
+        "A": "Amazon EC2 launch type",
+        "B": "AWS Fargate",
+        "C": "Amazon Lightsail",
+        "D": "AWS Elastic Beanstalk"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O AWS Fargate é o mecanismo de computação serverless para contêineres no Amazon ECS e EKS, eliminando a gestão dos servidores EC2 subjacentes.",
       "why_wrong": {
-        "B": "Dedicated Hosts são servidores físicos dedicados gerenciados no nível de EC2.",
-        "C": "AWS Batch executa jobs em lote, não é o tipo de inicialização serverless do ECS.",
-        "D": "Amazon EBS é um serviço de armazenamento em blocos, não de execução de contêineres."
+        "A": "O tipo de inicialização Amazon EC2 no ECS exige que o cliente provisione e gerencie as instâncias EC2 subjacentes.",
+        "C": "Amazon Lightsail é um serviço simplificado de VPS/contêineres, não um launch type do Amazon ECS.",
+        "D": "AWS Elastic Beanstalk é uma plataforma PaaS separada, não o launch type serverless do ECS."
       },
       "services": [
         "AWS Fargate",
@@ -1234,20 +1234,20 @@
       "difficulty": "medium",
       "text": "Which combination of AWS services automatically adjusts the number of Amazon EC2 instances and distributes incoming HTTP traffic across healthy targets?",
       "options": {
-        "A": "Amazon EC2 Auto Scaling and Elastic Load Balancing",
-        "B": "Amazon S3 and AWS Glacier",
-        "C": "AWS CloudTrail and AWS Config",
+        "A": "Amazon Route 53 and AWS CloudTrail",
+        "B": "Amazon S3 and Amazon S3 Glacier",
+        "C": "Amazon EC2 Auto Scaling and Elastic Load Balancing",
         "D": "Amazon Athena and AWS Glue"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O Amazon EC2 Auto Scaling adiciona ou remove instâncias conforme a demanda, enquanto o Elastic Load Balancing distribui o tráfego de entrada entre instâncias saudáveis.",
       "why_wrong": {
-        "B": "S3 e Glacier são serviços de armazenamento de objetos, não de balanceamento nem escala de EC2.",
-        "C": "CloudTrail e Config são serviços de auditoria e conformidade.",
-        "D": "Athena e Glue são serviços de análise e ETL de dados."
+        "A": "Route 53 é DNS e CloudTrail registra auditoria de chamadas de API, sem escalar instâncias EC2.",
+        "B": "Amazon S3 e Amazon S3 Glacier são serviços de armazenamento de objetos e arquivamento, não de escala nem balanceamento de EC2.",
+        "D": "Athena e Glue são serviços de consulta e ETL de dados."
       },
       "services": [
         "Amazon EC2 Auto Scaling",
@@ -1263,20 +1263,20 @@
       "difficulty": "easy",
       "text": "Which AWS service is a fully managed, serverless NoSQL key-value and document database designed for single-digit millisecond performance at any scale?",
       "options": {
-        "A": "Amazon DynamoDB",
+        "A": "Amazon EFS",
         "B": "Amazon RDS",
         "C": "Amazon Redshift",
-        "D": "Amazon EFS"
+        "D": "Amazon DynamoDB"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O Amazon DynamoDB é um banco de dados NoSQL chave-valor e documento totalmente gerenciado e serverless, projetado para baixa latência em qualquer escala.",
       "why_wrong": {
+        "A": "Amazon EFS é um sistema de arquivos compartilhado NFS, não um banco de dados.",
         "B": "Amazon RDS é voltado a bancos de dados relacionais (PostgreSQL, MySQL, etc.).",
-        "C": "Amazon Redshift é um data warehouse analítico colunar (OLAP).",
-        "D": "Amazon EFS é um sistema de arquivos compartilhado NFS, não um banco de dados."
+        "C": "Amazon Redshift é um data warehouse analítico colunar (OLAP)."
       },
       "services": [
         "Amazon DynamoDB"
@@ -1319,18 +1319,18 @@
       "difficulty": "medium",
       "text": "Which feature of Amazon RDS provides high availability and automatic failover by synchronously replicating data to a standby instance in another Availability Zone?",
       "options": {
-        "A": "Multi-AZ deployment",
-        "B": "Read Replicas only",
+        "A": "Read Replicas only",
+        "B": "Multi-AZ deployment",
         "C": "Manual snapshots",
         "D": "Security group peering"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "A implantação Multi-AZ no Amazon RDS mantém uma instância standby com replicação síncrona em outra Zona de Disponibilidade, realizando failover automático em caso de falha.",
       "why_wrong": {
-        "B": "Read Replicas usam replicação assíncrona voltada a escalar leituras, não failover síncrono automático primário.",
+        "A": "Read Replicas usam replicação assíncrona voltada a escalar leituras, não failover síncrono automático primário.",
         "C": "Snapshots manuais servem para backup e restauração, não oferecem failover automático imediato.",
         "D": "Security groups controlam regras de firewall, não replicação de banco de dados."
       },
@@ -1347,19 +1347,19 @@
       "difficulty": "easy",
       "text": "Which AWS service lets customers provision a logically isolated section of the AWS Cloud where they can launch resources in a virtual network they define?",
       "options": {
-        "A": "Amazon VPC",
+        "A": "Amazon CloudFront",
         "B": "Amazon Route 53",
-        "C": "Amazon CloudFront",
+        "C": "Amazon VPC",
         "D": "AWS Global Accelerator"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O Amazon Virtual Private Cloud (Amazon VPC) permite definir uma rede virtual isolada na AWS com controle de faixas IP, sub-redes, tabelas de rotas e gateways.",
       "why_wrong": {
+        "A": "Amazon CloudFront é a rede de entrega de conteúdo (CDN).",
         "B": "Amazon Route 53 é o serviço gerenciado de DNS.",
-        "C": "Amazon CloudFront é a rede de entrega de conteúdo (CDN).",
         "D": "AWS Global Accelerator otimiza rotas de rede global com IPs estáticos anycast."
       },
       "services": [
@@ -1375,20 +1375,20 @@
       "difficulty": "medium",
       "text": "How does a VPC Security Group differ from a Network Access Control List (Network ACL)?",
       "options": {
-        "A": "Security Groups are stateful and operate at the instance level, while Network ACLs are stateless and operate at the subnet level",
+        "A": "Both operate exclusively at the AWS Region level",
         "B": "Security Groups support explicit deny rules, while Network ACLs only support allow rules",
         "C": "Security Groups are stateless, while Network ACLs are stateful",
-        "D": "Both operate exclusively at the AWS Region level"
+        "D": "Security Groups are stateful and operate at the instance level, while Network ACLs are stateless and operate at the subnet level"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "Security Groups são stateful (tráfego de retorno é permitido automaticamente) e atuam na interface da instância; Network ACLs são stateless e atuam no nível da sub-rede, aceitando regras de permissão e negação.",
       "why_wrong": {
+        "A": "Nenhum dos dois opera no nível de Região; operam na instância/ENI e na sub-rede da VPC.",
         "B": "É o inverso: Security Groups suportam apenas regras de permissão; Network ACLs suportam permitir e negar.",
-        "C": "Os papéis stateful/stateless estão invertidos nesta alternativa.",
-        "D": "Nenhum dos dois opera no nível de Região; operam na instância/ENI e na sub-rede da VPC."
+        "C": "Os papéis stateful/stateless estão invertidos nesta alternativa."
       },
       "services": [
         "Amazon VPC"
@@ -1431,18 +1431,18 @@
       "difficulty": "easy",
       "text": "Which Amazon S3 storage class automatically moves objects between access tiers to optimize costs when access patterns are unknown or changing?",
       "options": {
-        "A": "Amazon S3 Intelligent-Tiering",
-        "B": "Amazon S3 Glacier Deep Archive",
+        "A": "Amazon S3 Glacier Deep Archive",
+        "B": "Amazon S3 Intelligent-Tiering",
         "C": "Amazon S3 Standard",
         "D": "Amazon S3 One Zone-IA"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O Amazon S3 Intelligent-Tiering monitora padrões de acesso e move objetos automaticamente para a camada mais econômica quando a frequência de acesso é imprevisível.",
       "why_wrong": {
-        "B": "S3 Glacier Deep Archive é voltado a arquivamento de longuíssimo prazo com acesso raríssimo.",
+        "A": "S3 Glacier Deep Archive é voltado a arquivamento de longuíssimo prazo com acesso raríssimo.",
         "C": "S3 Standard mantém todos os objetos na camada de acesso frequente sem transição automática.",
         "D": "S3 One Zone-IA é indicado para dados de acesso infrequente recriáveis armazenados em uma única AZ."
       },
@@ -1459,19 +1459,19 @@
       "difficulty": "medium",
       "text": "Multiple Linux Amazon EC2 instances across different Availability Zones need simultaneous read/write access to the same shared file system. Which AWS storage service meets this requirement?",
       "options": {
-        "A": "Amazon EFS",
+        "A": "Amazon S3 Glacier Flexible Retrieval",
         "B": "Amazon EBS",
-        "C": "Amazon S3 Glacier Flexible Retrieval",
+        "C": "Amazon EFS",
         "D": "EC2 Instance Store"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O Amazon Elastic File System (EFS) é um sistema de arquivos NFS gerenciado e elástico que pode ser montado simultaneamente por múltiplas instâncias EC2 Linux em diferentes Zonas de Disponibilidade.",
       "why_wrong": {
+        "A": "S3 Glacier é armazenamento de objetos para arquivamento, não sistema de arquivos compartilhado POSIX.",
         "B": "Amazon EBS fornece volumes de bloco vinculados a uma única AZ (e tipicamente a uma instância).",
-        "C": "S3 Glacier é armazenamento de objetos para arquivamento, não sistema de arquivos compartilhado POSIX.",
         "D": "EC2 Instance Store é armazenamento efêmero local no host físico da instância."
       },
       "services": [
@@ -1488,22 +1488,22 @@
       "difficulty": "medium",
       "text": "Which TWO statements accurately describe Amazon EBS? (Select TWO.)",
       "options": {
-        "A": "It provides persistent block-level storage volumes for Amazon EC2 instances",
-        "B": "Volumes can be backed up incrementally using snapshots stored in Amazon S3",
-        "C": "It is a serverless object storage service accessed via HTTP URLs",
-        "D": "Data on an EBS volume is automatically lost whenever an EC2 instance stops",
-        "E": "A single standard EBS volume spans multiple AWS Regions automatically"
+        "A": "It is a serverless object storage service accessed via HTTP URLs",
+        "B": "Data on an EBS volume is automatically lost whenever an EC2 instance stops",
+        "C": "A single standard EBS volume spans multiple AWS Regions automatically",
+        "D": "It provides persistent block-level storage volumes for Amazon EC2 instances",
+        "E": "Volumes can be backed up incrementally using snapshots stored in Amazon S3"
       },
       "correct_keys": [
-        "A",
-        "B"
+        "D",
+        "E"
       ],
       "multi_select": true,
       "explanation": "O Amazon EBS fornece volumes persistentes de armazenamento em blocos para o EC2, e seus snapshots são incrementais e armazenados de forma durável no Amazon S3.",
       "why_wrong": {
-        "C": "Armazenamento de objetos acessado via HTTP é o Amazon S3, não o EBS.",
-        "D": "Volumes EBS são persistentes e mantêm os dados quando a instância EC2 é parada (diferente do Instance Store).",
-        "E": "Volumes EBS pertencem a uma única Zona de Disponibilidade, não abrangem várias Regiões."
+        "A": "Armazenamento de objetos acessado via HTTP é o Amazon S3, não o EBS.",
+        "B": "Volumes EBS são persistentes e mantêm os dados quando a instância EC2 é parada (diferente do Instance Store).",
+        "C": "Volumes EBS pertencem a uma única Zona de Disponibilidade, não abrangem várias Regiões."
       },
       "services": [
         "Amazon EBS",
@@ -1519,20 +1519,20 @@
       "difficulty": "easy",
       "text": "Which AWS service makes foundation models from leading AI companies available through a unified API to build generative AI applications without managing infrastructure?",
       "options": {
-        "A": "Amazon Bedrock",
+        "A": "Amazon Rekognition",
         "B": "Amazon Athena",
         "C": "AWS Glue",
-        "D": "Amazon Rekognition"
+        "D": "Amazon Bedrock"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O Amazon Bedrock é o serviço totalmente gerenciado que disponibiliza modelos fundacionais (FMs) via API para criar aplicações de IA generativa sem gerenciar servidores.",
       "why_wrong": {
+        "A": "Amazon Rekognition é especializado em análise de imagens e vídeos, não em API geral de modelos fundacionais.",
         "B": "Amazon Athena executa consultas SQL serverless sobre dados armazenados no Amazon S3.",
-        "C": "AWS Glue é um serviço serverless de integração e ETL de dados.",
-        "D": "Amazon Rekognition é especializado em análise de imagens e vídeos, não em API geral de modelos fundacionais."
+        "C": "AWS Glue é um serviço serverless de integração e ETL de dados."
       },
       "services": [
         "Amazon Bedrock"
@@ -1576,18 +1576,18 @@
       "difficulty": "easy",
       "text": "Which AWS messaging service implements a publish/subscribe (pub/sub) model to fan out notifications to multiple subscribers such as email, SMS, and SQS queues?",
       "options": {
-        "A": "Amazon SNS",
-        "B": "Amazon SQS",
+        "A": "Amazon SQS",
+        "B": "Amazon SNS",
         "C": "AWS Step Functions",
         "D": "Amazon EventBridge Pipes"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O Amazon Simple Notification Service (SNS) é o serviço pub/sub gerenciado que distribui mensagens em fan-out para múltiplos assinantes simultaneamente.",
       "why_wrong": {
-        "B": "Amazon SQS é um serviço de filas ponto a ponto (pull), não pub/sub com envio de e-mail/SMS.",
+        "A": "Amazon SQS é um serviço de filas ponto a ponto (pull), não pub/sub com envio de e-mail/SMS.",
         "C": "AWS Step Functions orquestra fluxos de trabalho (máquinas de estado), não é um tópico pub/sub.",
         "D": "EventBridge Pipes conecta produtores ponto a ponto a consumidores com filtragem/enriquecimento."
       },
@@ -1604,19 +1604,19 @@
       "difficulty": "medium",
       "text": "Which AWS service lets developers create, publish, maintain, monitor, and secure REST, HTTP, and WebSocket APIs at scale?",
       "options": {
-        "A": "Amazon API Gateway",
+        "A": "AWS CloudTrail",
         "B": "Amazon SQS",
-        "C": "AWS CloudTrail",
+        "C": "Amazon API Gateway",
         "D": "Amazon EBS"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O Amazon API Gateway é o serviço totalmente gerenciado para expor, proteger, limitar taxa e monitorar APIs REST, HTTP e WebSocket.",
       "why_wrong": {
+        "A": "AWS CloudTrail registra chamadas de API de gerenciamento na conta AWS.",
         "B": "Amazon SQS é um serviço de enfileiramento de mensagens.",
-        "C": "AWS CloudTrail registra chamadas de API de gerenciamento na conta AWS.",
         "D": "Amazon EBS é armazenamento em blocos para EC2."
       },
       "services": [
@@ -1632,20 +1632,20 @@
       "difficulty": "easy",
       "text": "Which Amazon EC2 purchasing option offers the steepest discounts for fault-tolerant, stateless workloads that can handle interruptions?",
       "options": {
-        "A": "Spot Instances",
+        "A": "Capacity Reservations",
         "B": "On-Demand Instances",
         "C": "Dedicated Hosts",
-        "D": "Capacity Reservations"
+        "D": "Spot Instances"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "Spot Instances aproveitam capacidade ociosa da AWS com grandes descontos em troca da possibilidade de interrupção quando a AWS precisar retomar a capacidade.",
       "why_wrong": {
+        "A": "Capacity Reservations garantem capacidade em uma AZ sem desconto automático de Spot.",
         "B": "On-Demand oferece flexibilidade sem compromisso, mas não os maiores descontos.",
-        "C": "Dedicated Hosts reservam servidores físicos inteiros (ex.: licenciamento BYOL), com custo maior.",
-        "D": "Capacity Reservations garantem capacidade em uma AZ sem desconto automático de Spot."
+        "C": "Dedicated Hosts reservam servidores físicos inteiros (ex.: licenciamento BYOL), com custo maior."
       },
       "services": [
         "Amazon EC2"
@@ -1689,21 +1689,21 @@
       "text": "Which TWO statements about AWS data transfer pricing are generally true? (Select TWO.)",
       "options": {
         "A": "Inbound data transfer from the internet into AWS is generally free",
-        "B": "Outbound data transfer from AWS to the internet is typically charged based on volume",
-        "C": "Cross-Region data transfer is always free for all services",
-        "D": "Customers are charged a fixed monthly fee regardless of outbound traffic volume",
-        "E": "Inbound data transfer is always more expensive than outbound data transfer"
+        "B": "Cross-Region data transfer is always free for all AWS services",
+        "C": "Outbound internet data transfer is billed at a flat monthly rate regardless of volume",
+        "D": "Outbound data transfer from AWS to the internet is typically charged based on volume",
+        "E": "Data transfer from Amazon S3 to Amazon CloudFront is billed at standard internet egress rates"
       },
       "correct_keys": [
         "A",
-        "B"
+        "D"
       ],
       "multi_select": true,
       "explanation": "Na AWS, a transferência de dados de entrada (da internet para a AWS) é geralmente gratuita, enquanto a transferência de saída (da AWS para a internet) é cobrada conforme o volume.",
       "why_wrong": {
-        "C": "Transferência de dados entre Regiões diferentes normalmente gera cobrança.",
-        "D": "A cobrança de saída é proporcional ao volume trafegado, não uma taxa fixa fixa independente de uso.",
-        "E": "É o oposto: a entrada é geralmente gratuita e a saída é cobrada."
+        "B": "Transferência de dados entre Regiões diferentes normalmente gera cobrança.",
+        "C": "A cobrança de saída para a internet é proporcional ao volume trafegado, não uma taxa fixa mensal.",
+        "E": "A transferência de origem do Amazon S3 para o Amazon CloudFront não tem taxa de saída de internet do S3."
       },
       "services": [
         "AWS Billing"
@@ -1718,18 +1718,18 @@
       "difficulty": "easy",
       "text": "Which AWS tool sends automated alerts when actual or forecasted cloud spending exceeds a defined threshold?",
       "options": {
-        "A": "AWS Budgets",
-        "B": "AWS Pricing Calculator",
+        "A": "AWS Pricing Calculator",
+        "B": "AWS Budgets",
         "C": "AWS Artifact",
         "D": "AWS CloudFormation"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "O AWS Budgets permite definir limites de custo ou uso e disparar alertas automáticos (por e-mail ou SNS) quando o gasto real ou previsto ultrapassar o patamar configurado.",
       "why_wrong": {
-        "B": "AWS Pricing Calculator estima custos antes do uso, mas não monitora nem alerta sobre gastos reais.",
+        "A": "AWS Pricing Calculator estima custos antes do uso, mas não monitora nem alerta sobre gastos reais.",
         "C": "AWS Artifact entrega documentos de conformidade.",
         "D": "AWS CloudFormation provisiona infraestrutura como código."
       },
@@ -1746,19 +1746,19 @@
       "difficulty": "easy",
       "text": "Which AWS service lets finance and engineering teams visualize historical cloud spending, filter by service or tag, and forecast future costs?",
       "options": {
-        "A": "AWS Cost Explorer",
+        "A": "Amazon GuardDuty",
         "B": "AWS CloudTrail",
-        "C": "Amazon GuardDuty",
+        "C": "AWS Cost Explorer",
         "D": "AWS Systems Manager"
       },
       "correct_keys": [
-        "A"
+        "C"
       ],
       "multi_select": false,
       "explanation": "O AWS Cost Explorer oferece interface visual para analisar custos e uso históricos, filtrar por serviço/conta/tags e projetar gastos futuros.",
       "why_wrong": {
+        "A": "Amazon GuardDuty detecta ameaças de segurança.",
         "B": "AWS CloudTrail registra trilha de auditoria de APIs, não gráficos financeiros.",
-        "C": "Amazon GuardDuty detecta ameaças de segurança.",
         "D": "AWS Systems Manager gerencia operações de instâncias e automação."
       },
       "services": [
@@ -1774,20 +1774,20 @@
       "difficulty": "medium",
       "text": "How does Consolidated Billing in AWS Organizations benefit a company with multiple AWS accounts?",
       "options": {
-        "A": "It combines usage across accounts into one bill and can unlock volume pricing discounts",
-        "B": "It automatically merges all VPCs across accounts into a single public subnet",
-        "C": "It eliminates all charges for Amazon EC2 instances in member accounts",
-        "D": "It disables IAM isolation between member accounts"
+        "A": "It merges all member account VPCs into a single shared network automatically",
+        "B": "It automatically shares IAM roles and KMS keys across all member accounts",
+        "C": "It waives AWS Support fees for every member account in the organization",
+        "D": "It combines usage across accounts into one bill and can unlock volume pricing discounts"
       },
       "correct_keys": [
-        "A"
+        "D"
       ],
       "multi_select": false,
       "explanation": "O Consolidated Billing do AWS Organizations unifica o faturamento de todas as contas-membro em uma só fatura e agrega o consumo para aproveitar faixas de desconto por volume.",
       "why_wrong": {
-        "B": "Faturamento consolidado não altera nem mistura a topologia de rede das VPCs.",
-        "C": "O consumo continua sendo cobrado normalmente, apenas consolidado com possíveis descontos de volume.",
-        "D": "As contas continuam completamente isoladas em termos de segurança e IAM."
+        "A": "Faturamento consolidado não altera nem mescla a topologia de rede das VPCs.",
+        "B": "Faturamento consolidado não compartilha automaticamente IAM roles nem chaves KMS entre contas.",
+        "C": "Planos de suporte continuam sendo cobrados conforme o plano contratado nas contas."
       },
       "services": [
         "AWS Organizations",
@@ -1831,18 +1831,18 @@
       "difficulty": "medium",
       "text": "Which AWS Support plan includes a dedicated Technical Account Manager (TAM) to provide proactive architectural guidance and operational reviews?",
       "options": {
-        "A": "AWS Enterprise Support",
-        "B": "AWS Basic Support",
+        "A": "AWS Basic Support",
+        "B": "AWS Enterprise Support",
         "C": "AWS Developer Support",
         "D": "AWS Business Support"
       },
       "correct_keys": [
-        "A"
+        "B"
       ],
       "multi_select": false,
       "explanation": "Um Technical Account Manager (TAM) dedicado é recurso incluído no plano AWS Enterprise Support (e Enterprise On-Ramp conta com pool de TAMs, não dedicado exclusivamente como no Enterprise).",
       "why_wrong": {
-        "B": "Basic Support cobre apenas suporte de conta/faturamento e documentação, sem TAM.",
+        "A": "Basic Support cobre apenas suporte de conta/faturamento e documentação, sem TAM.",
         "C": "Developer Support oferece orientação técnica em horário comercial via web, sem TAM.",
         "D": "Business Support oferece suporte técnico contínuo e acesso total ao Trusted Advisor, mas não inclui TAM dedicado."
       },

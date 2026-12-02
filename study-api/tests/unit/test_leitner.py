@@ -4,6 +4,7 @@ Cobre INV-18, INV-19, INV-20, INV-21 e a primeira resposta sem estado anterior.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -48,13 +49,13 @@ def test_d_04_primeira_resposta_sem_estado_anterior_parte_de_caixa_inicial() -> 
     assert next_due(box_erro, NOW) == NOW + timedelta(days=1)
 
 
-@pytest.mark.parametrize("invalid_box", [0, -1, 6, 99, True, False])
-def test_inv_20_box_fora_de_1_a_5_lanca_erro_claro(invalid_box: int) -> None:
-    with pytest.raises(ValidationError):
+@pytest.mark.parametrize("invalid_box", [0, -1, 6, 99, True, False, 1.0, 2.5, "2"])
+def test_inv_20_box_fora_de_1_a_5_lanca_erro_claro(invalid_box: Any) -> None:
+    with pytest.raises(ValidationError, match="Caixa de Leitner inválida"):
         update_leitner(invalid_box, correct=True)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="Caixa de Leitner inválida"):
         update_leitner(invalid_box, correct=False)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="Caixa de Leitner inválida"):
         next_due(invalid_box, NOW)
 
 
