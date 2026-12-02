@@ -100,16 +100,23 @@ def test_fluxo_completo_anti_vazamento_tempo_leitner_e_fila_de_revisao(
         assert raw_keys.isdisjoint(FORBIDDEN_UNSCORED_FIELDS)
         qid = questions[0]["id"]
 
+        # O gabarito vem do banco, não de uma suposição: a questão sorteada depende da
+        # ordenação de `pick_next_questions`, que não é contrato deste teste.
+        with create_session_factory(db_engine)() as session:
+            stored = SQLAlchemyQuestionRepository(session).get_by_id(qid)
+            assert stored is not None
+            correct_keys = list(stored.correct_keys)
+
         # 2. Avançar relógio 45 segundos e responder certo (INV-11, INV-14, INV-23, INV-66)
         clock.advance(timedelta(seconds=45))
         resp_ans = client.post(
             f"/users/{user_id}/answers",
-            json={"question_id": qid, "selected": ["A"]},
+            json={"question_id": qid, "selected": correct_keys},
         )
         assert resp_ans.status_code == 200
         ans = resp_ans.json()
         assert ans["correct"] is True
-        assert ans["correct_keys"] == ["A"]
+        assert ans["correct_keys"] == correct_keys
         assert ans["explanation"]
         assert ans["why_wrong"]
         assert ans["source_ref"].startswith("https://")
