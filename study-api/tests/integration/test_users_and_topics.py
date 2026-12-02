@@ -1,6 +1,6 @@
 """Testes de integração de `/users` e `/topics` (issue #19; RF-01, RF-02, INV-01 a 03)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,13 +22,10 @@ class _FakeClock:
 def _client_with_clock(
     settings: Settings,
     db_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
-    fixed_date: date,
+    fixed_now: datetime,
     *,
     load_seed_on_startup: bool = False,
 ) -> TestClient:
-    fixed_now = datetime(fixed_date.year, fixed_date.month, fixed_date.day, 15, 0, tzinfo=UTC)
-    monkeypatch.setattr("app.api.schemas.today_sao_paulo", lambda: fixed_date)
     app = create_app(
         settings=settings,
         engine=db_engine,
@@ -38,13 +35,15 @@ def _client_with_clock(
     return TestClient(app)
 
 
+NOW = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)  # 12:00 em America/Sao_Paulo
+PAST_DATE_DETAIL = "A data da prova deve ser hoje ou uma data futura (America/Sao_Paulo)."
+
+
 def test_users_criar_ler_e_alterar_perfil_com_now_injetado(
     settings: Settings,
     db_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    today = date(2026, 12, 10)
-    with _client_with_clock(settings, db_engine, monkeypatch, today) as client:
+    with _client_with_clock(settings, db_engine, NOW) as client:
         # Criar com data = hoje (INV-03, D-02)
         resp_create = client.post(
             "/users",
@@ -84,9 +83,8 @@ def test_users_criar_ler_e_alterar_perfil_com_now_injetado(
 def test_users_404_para_id_inexistente(
     settings: Settings,
     db_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    with _client_with_clock(settings, db_engine, monkeypatch, date(2026, 12, 10)) as client:
+    with _client_with_clock(settings, db_engine, NOW) as client:
         assert client.get("/users/nao-existe").status_code == 404
         assert client.patch("/users/nao-existe", json={"name": "Outro"}).status_code == 404
 
@@ -94,10 +92,8 @@ def test_users_404_para_id_inexistente(
 def test_inv_01_02_03_validacoes_422_no_cadastro_e_na_alteracao(
     settings: Settings,
     db_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    today = date(2026, 12, 10)
-    with _client_with_clock(settings, db_engine, monkeypatch, today) as client:
+    with _client_with_clock(settings, db_engine, NOW) as client:
         # INV-01: nível inválido
         assert client.post("/users", json={"name": "Ana", "level": "avancado"}).status_code == 422
 
@@ -142,14 +138,12 @@ def test_inv_01_02_03_validacoes_422_no_cadastro_e_na_alteracao(
 def test_topics_lista_fechada_com_banco_vazio_e_com_seed(
     settings: Settings,
     db_engine: Engine,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Banco vazio: todos os 4 domínios e 19 tópicos aparecem com contagem 0 (RF-02, D-12)
     with _client_with_clock(
         settings,
         db_engine,
-        monkeypatch,
-        date(2026, 12, 10),
+        NOW,
         load_seed_on_startup=False,
     ) as client:
         resp_empty = client.get("/topics")
@@ -165,8 +159,7 @@ def test_topics_lista_fechada_com_banco_vazio_e_com_seed(
     with _client_with_clock(
         settings,
         db_engine,
-        monkeypatch,
-        date(2026, 12, 10),
+        NOW,
         load_seed_on_startup=True,
     ) as client_seeded:
         resp_seeded = client_seeded.get("/topics")
@@ -176,3 +169,180 @@ def test_topics_lista_fechada_com_banco_vazio_e_com_seed(
         for dom in seeded_body["domains"]:
             assert sum(t["question_count"] for t in dom["topics"]) == dom["question_count"]
             assert all(t["question_count"] >= 2 for t in dom["topics"])
+
+
+# --- Data da prova: fonte única no caso de uso, com Clock injetado (RNF-15, INV-03) -----
+
+
+@pytest.mark.parametrize(
+    ("now_utc", "accepted", "rejected"),
+    [
+        # 12:00 em SP: mesmo dia em UTC e em SP.
+        (datetime(2026, 12, 10, 15, 0, tzinfo=UTC), "2026-12-10", "2026-12-09"),
+        # 02:00 UTC de 10/12 ainda é 23:00 de 09/12 em SP: hoje em SP é 09/12.
+        (datetime(2026, 12, 10, 2, 0, tzinfo=UTC), "2026-12-09", "2026-12-08"),
+        # 21:00 em SP (00:00 UTC do dia seguinte): hoje em SP continua 10/12.
+        (datetime(2026, 12, 11, 0, 0, tzinfo=UTC), "2026-12-10", "2026-12-09"),
+        # 23:59 em SP (02:59 UTC do dia seguinte).
+        (datetime(2026, 12, 11, 2, 59, tzinfo=UTC), "2026-12-10", "2026-12-09"),
+        # 00:00 em SP (03:00 UTC): vira o dia.
+        (datetime(2026, 12, 11, 3, 0, tzinfo=UTC), "2026-12-11", "2026-12-10"),
+    ],
+)
+def test_data_da_prova_usa_o_dia_de_sao_paulo_do_clock_no_post_e_no_patch(
+    settings: Settings,
+    db_engine: Engine,
+    now_utc: datetime,
+    accepted: str,
+    rejected: str,
+) -> None:
+    with _client_with_clock(settings, db_engine, now_utc) as client:
+        ok = client.post(
+            "/users", json={"name": "Ana", "level": "iniciante", "exam_date": accepted}
+        )
+        assert ok.status_code == 201
+        assert ok.json()["exam_date"] == accepted
+
+        bad = client.post(
+            "/users", json={"name": "Ana", "level": "iniciante", "exam_date": rejected}
+        )
+        assert bad.status_code == 422
+        assert bad.json() == {"detail": PAST_DATE_DETAIL}
+
+        uid = ok.json()["id"]
+        patch_ok = client.patch(f"/users/{uid}", json={"exam_date": accepted})
+        assert patch_ok.status_code == 200
+        patch_bad = client.patch(f"/users/{uid}", json={"exam_date": rejected})
+        assert patch_bad.status_code == 422
+        assert patch_bad.json() == {"detail": PAST_DATE_DETAIL}
+        assert client.get(f"/users/{uid}").json()["exam_date"] == accepted
+
+
+# --- Caracteres de controle no nome ----------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_name", ["a\u0000b", "a\nb", "a\tb", "a\x7fb", "a\x1bb"])
+def test_nome_com_caractere_de_controle_vira_422_padronizado_no_post_e_no_patch(
+    settings: Settings, db_engine: Engine, bad_name: str
+) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        resp = client.post("/users", json={"name": bad_name, "level": "iniciante"})
+        assert resp.status_code == 422
+        assert resp.headers["content-type"].startswith("application/json")
+        assert resp.json() == {
+            "detail": "Campo `name`: O nome do aluno não pode conter caracteres de controle."
+        }
+
+        uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
+        resp_patch = client.patch(f"/users/{uid}", json={"name": bad_name})
+        assert resp_patch.status_code == 422
+        assert resp_patch.headers["content-type"].startswith("application/json")
+        assert "caracteres de controle" in resp_patch.json()["detail"]
+        assert client.get(f"/users/{uid}").json()["name"] == "Ana"
+
+
+# --- 404 padronizado, PATCH parcial, null e campos extras -------------------------------
+
+
+def test_404_tem_corpo_padronizado_sem_stack_trace(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        for resp in (
+            client.get("/users/nao-existe"),
+            client.patch("/users/nao-existe", json={"name": "Outro"}),
+        ):
+            assert resp.status_code == 404
+            assert resp.headers["content-type"].startswith("application/json")
+            assert resp.json() == {"detail": "Aluno não encontrado: nao-existe"}
+            assert "Traceback" not in resp.text
+
+
+def _create(client: TestClient, **extra: object) -> dict[str, object]:
+    payload = {"name": "Ana", "level": "iniciante", **extra}
+    resp = client.post("/users", json=payload)
+    assert resp.status_code == 201
+    return dict(resp.json())
+
+
+def test_patch_vazio_devolve_200_sem_alterar(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        created = _create(client, exam_date="2026-12-20")
+        resp = client.patch(f"/users/{created['id']}", json={})
+        assert resp.status_code == 200
+        assert resp.json() == created
+        assert client.get(f"/users/{created['id']}").json() == created
+
+
+def test_patch_so_nome_mantem_data_e_nivel(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        created = _create(client, exam_date="2026-12-20")
+        resp = client.patch(f"/users/{created['id']}", json={"name": "x"})
+        assert resp.status_code == 200
+        assert resp.json() == {**created, "name": "x"}
+        assert client.get(f"/users/{created['id']}").json()["exam_date"] == "2026-12-20"
+
+
+def test_patch_so_data_mantem_nome_e_nivel(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        created = _create(client, exam_date="2026-12-20")
+        resp = client.patch(f"/users/{created['id']}", json={"exam_date": "2027-02-01"})
+        assert resp.status_code == 200
+        assert resp.json() == {**created, "exam_date": "2027-02-01"}
+        assert client.get(f"/users/{created['id']}").json()["name"] == "Ana"
+
+
+def test_patch_exam_date_null_remove_a_data(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        created = _create(client, exam_date="2026-12-20")
+        resp = client.patch(f"/users/{created['id']}", json={"exam_date": None})
+        assert resp.status_code == 200
+        assert resp.json() == {**created, "exam_date": None}
+        assert client.get(f"/users/{created['id']}").json()["exam_date"] is None
+
+
+def test_patch_name_null_e_campo_extra_dao_422(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        created = _create(client)
+        uid = created["id"]
+        null_name = client.patch(f"/users/{uid}", json={"name": None})
+        assert null_name.status_code == 422
+        assert "detail" in null_name.json()
+        extra_patch = client.patch(f"/users/{uid}", json={"id": "outro"})
+        assert extra_patch.status_code == 422
+        assert extra_patch.json() == {"detail": "Campo `id`: campo não permitido."}
+        extra_post = client.post("/users", json={"name": "Ana", "level": "iniciante", "x": 1})
+        assert extra_post.status_code == 422
+        assert client.get(f"/users/{uid}").json() == created
+
+
+def test_get_health_responde_ok(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW) as client:
+        resp = client.get("/health")
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok", "database": "ok"}
+
+
+# --- Anti-vazamento em GET /topics (INV-10) ---------------------------------------------
+
+_TOPICS_KEYS = {"exam_code", "exam_name", "domains"}
+_DOMAIN_KEYS = {"id", "name_pt", "name_en", "weight", "question_count", "topics"}
+_TOPIC_KEYS = {"id", "domain_id", "task_statement", "name_pt", "name_en", "question_count"}
+
+
+def _all_keys(node: object) -> set[str]:
+    if isinstance(node, dict):
+        return set(node) | {k for v in node.values() for k in _all_keys(v)}
+    if isinstance(node, list):
+        return {k for v in node for k in _all_keys(v)}
+    return set()
+
+
+def test_topics_nao_vaza_gabarito_nem_alternativas(settings: Settings, db_engine: Engine) -> None:
+    with _client_with_clock(settings, db_engine, NOW, load_seed_on_startup=True) as client:
+        body = client.get("/topics").json()
+    assert set(body) == _TOPICS_KEYS
+    for domain in body["domains"]:
+        assert set(domain) == _DOMAIN_KEYS
+        for topic in domain["topics"]:
+            assert set(topic) == _TOPIC_KEYS
+    leaked = {"correct_keys", "explanation", "why_wrong", "options"}
+    assert not leaked & _all_keys(body)

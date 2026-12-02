@@ -46,12 +46,6 @@ def error_client() -> TestClient:
         ),
         (
             "post",
-            {"name": "Ana", "level": "iniciante", "exam_date": "2000-01-01"},
-            "Campo `exam_date`: A data da prova deve ser hoje ou uma data futura "
-            "(America/Sao_Paulo).",
-        ),
-        (
-            "post",
             {"name": "Ana", "level": "iniciante", "correct_keys": ["A"]},
             "Campo `correct_keys`: campo não permitido.",
         ),

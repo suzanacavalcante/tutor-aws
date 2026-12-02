@@ -91,7 +91,7 @@ Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em 
 | Contrato / Schema | Papel | Garantia anti-vazamento (`INV-10`, `INV-69`) |
 |---|---|---|
 | `GET /health` → `HealthResponse` | Saúde do serviço e do banco (`200` / `503`) | n/a |
-| `UserCreate`, `UserUpdate`, `UserOut` | Cadastro e alteração de nome (≤50 chars, trim), nível (`iniciante`/`intermediario`) e `exam_date` (hoje ou futura em `America/Sao_Paulo`, `D-02`, `D-47`) | n/a |
+| `UserCreate`, `UserUpdate`, `UserOut` | Cadastro e alteração de nome (≤50 chars, trim, sem caracteres de controle como ` `, validado no schema e em `User`), nível (`iniciante`/`intermediario`) e `exam_date` (o schema só valida o formato; a regra "hoje ou futura" tem fonte única nos casos de uso `CreateUser`/`UpdateUser`, com o `Clock` injetado (`RNF-15`) e o dia em `America/Sao_Paulo`; data passada vira 422 padronizado, `D-02`, `D-47`) | n/a |
 | `TopicsOut` (`DomainTopicsOut`, `TopicOut`) | Catálogo fechado de domínios e 19 tópicos (`exam_spec`, `D-12`) | n/a |
 | `NextQuestionsRequest` → `list[QuestionPublic]` | Entrega de questões por filtro de domínio/tópico (`exam_spec`) | `extra="forbid"`, sem `correct_keys`, `explanation`, `why_wrong` nem `scored` |
 | `AnswerRequest` → `AnswerResult` | Submissão de resposta avulsa | Campos proibidos liberados **somente aqui** (`INV-11`) |

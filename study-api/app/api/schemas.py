@@ -11,7 +11,6 @@ Regra de ouro (INV-10, INV-69):
 import re
 from datetime import date, datetime
 from typing import Literal
-from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
@@ -22,11 +21,10 @@ from app.domain.entities import (
     MockExamStatus,
     QuestionDifficulty,
     UserLevel,
+    has_control_characters,
 )
 from app.domain.exam_spec import TOTAL_QUESTIONS, UNSCORED_QUESTIONS, DomainId, TopicId
 from app.domain.rules import REPEATED_SCORED_THRESHOLD, REPEATED_WARNING_MESSAGE
-
-SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
 
 ESTIMATE_WARNING_TEXT = (
     "Nota estimada (escala 100-1000, cálculo linear sobre as 50 questões pontuadas). "
@@ -66,17 +64,14 @@ ReadinessLevel = Literal["inicial", "em_progresso", "quase_pronto"]
 MockExamRefusedReason = Literal["bank_too_small", "domain_short"]
 
 
-def today_sao_paulo() -> date:
-    """Data atual no fuso America/Sao_Paulo (D-02, D-47, INV-03)."""
-    return datetime.now(tz=SAO_PAULO_TZ).date()
-
-
 def _validate_user_name(value: str) -> str:
     cleaned = value.strip()
     if not cleaned:
         raise ValueError("O nome do aluno não pode ser vazio ou conter apenas espaços.")
     if len(cleaned) > MAX_USER_NAME_LENGTH:
         raise ValueError(f"O nome do aluno deve ter no máximo {MAX_USER_NAME_LENGTH} caracteres.")
+    if has_control_characters(cleaned):
+        raise ValueError("O nome do aluno não pode conter caracteres de controle.")
     return cleaned
 
 
@@ -110,16 +105,6 @@ def _check_repeated_contract(kind: MockExamKind, count: int | None, warning: str
             "`repeated_warning` deve ser o rótulo de repetidas somente a partir de "
             f"{REPEATED_WARNING_THRESHOLD} questões repetidas (D-59)."
         )
-
-
-def _validate_exam_date(value: date | None, info: ValidationInfo) -> date | None:
-    if value is None:
-        return None
-    ctx = info.context or {}
-    reference_today: date = ctx.get("today", today_sao_paulo())
-    if value < reference_today:
-        raise ValueError("A data da prova deve ser hoje ou uma data futura (America/Sao_Paulo).")
-    return value
 
 
 # --- Saúde e erros padronizados (RNF-19, RF-13, RF-31) --------------------------------
@@ -170,11 +155,6 @@ class UserCreate(BaseModel):
     def check_name(cls, value: str) -> str:
         return _validate_user_name(value)
 
-    @field_validator("exam_date")
-    @classmethod
-    def check_exam_date(cls, value: date | None, info: ValidationInfo) -> date | None:
-        return _validate_exam_date(value, info)
-
 
 class UserUpdate(BaseModel):
     """Entrada de `PATCH /users/{id}`: nome, nível e data da prova alteráveis (D-47)."""
@@ -200,11 +180,6 @@ class UserUpdate(BaseModel):
         if value is None:
             return None
         return _validate_user_name(value)
-
-    @field_validator("exam_date")
-    @classmethod
-    def check_exam_date(cls, value: date | None, info: ValidationInfo) -> date | None:
-        return _validate_exam_date(value, info)
 
 
 class UserOut(BaseModel):
