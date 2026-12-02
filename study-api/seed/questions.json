@@ -367,7 +367,7 @@
       "services": [
         "AWS Compute Optimizer"
       ],
-      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/select-the-correct-resource-type-size-and-number.html",
+      "source_ref": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/what-is-compute-optimizer.html",
       "is_active": true
     },
     {

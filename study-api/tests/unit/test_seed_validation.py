@@ -43,7 +43,7 @@ PRICE_PATTERN = re.compile(
 #: Vazamento de gabarito dentro do enunciado (heurística; o gabarito só vive em `correct_keys`).
 ANSWER_LEAK_PATTERN = re.compile(
     r"(correct\s+answer|right\s+answer|the\s+answer\s+is|\banswer\s*:\s*\(?[A-E]\b"
-    r"|resposta\s+(correta|certa)|gabarito)",
+    r"|\bresposta\s*:\s*\(?[A-E]\b|resposta\s+(correta|certa)|gabarito)",
     re.IGNORECASE,
 )
 
@@ -935,6 +935,9 @@ def test_services_do_seed_real_estao_na_allowlist() -> None:
         " The answer is B.",
         " Resposta correta: C",
         " Gabarito: D",
+        " Resposta: A",
+        " Gabarito: B",
+        " A resposta correta é C.",
         " Answer: A",
     ],
 )
