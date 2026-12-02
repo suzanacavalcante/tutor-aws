@@ -32,7 +32,7 @@ Como ler as colunas:
 | RF-10 | Must | F1-04 (#14), F1-07 (#17), F1-10 (#20), F1-11 (#21), F2-02 (#27) | ADR-0009, ADR-0014 | D-03, D-07, D-08, D-09, D-10, D-13, D-49, D-51 | study-api (`rules.py`: `score_exam`), mcp-server | parcial: `study-api/tests/unit/test_exam_rules.py` (#17); demais a definir | planejado |
 | RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | parcial: `study-api/tests/integration/test_progress_endpoint.py` (#22); tool `get_progress` na #27 | planejado |
 | RF-12 | Must | F1-07 (#17), F1-12 (#22) | -- | D-52 | study-api (`rules.py`: `readiness`, `GET /progress`) | `test_exam_rules.py`, `test_progress_endpoint.py` | verificado |
-| RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20), `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
+| RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | `test_schemas.py`, `test_users_and_topics.py`, `test_study_endpoints.py`, `test_mock_exam_endpoints.py`, `test_dependencies.py` | verificado |
 | RF-14 | Must | F2-01 (#26), F2-02 (#27), F2-03 (#28) | ADR-0001, ADR-0002, ADR-0012, ADR-0013, ADR-0014, RFC-0001 | D-20, D-61 | mcp-server | a definir | planejado |
 | RF-15 | Must | F3-05 (#33), F3-06 (#34) | ADR-0006, ADR-0013 | D-01, D-44 | agent-api | a definir | planejado |
 | RF-16 | Must | F3-05 (#33), F4-01 (#36), F4-03 (#38) | ADR-0001, ADR-0006, RFC-0001 | D-15 | agent-api, eval | a definir | planejado |
@@ -63,7 +63,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 
 | Requisito | Prioridade | Fase / issue | ADR / RFC | Outras decisões | Componente | Teste (cenário) | Status |
 |---|---|---|---|---|---|---|---|
-| RNF-01 | Must | F1-04 (#14), F1-14 (#24), F2-03 (#28), F4-01 (#36) | ADR-0001, ADR-0005, ADR-0008, RFC-0001 | -- | study-api, mcp-server, eval | parcial: `study-api/tests/unit/test_schemas.py` (#14); demais a definir (QA-05) | planejado |
+| RNF-01 | Must | F1-04 (#14), F1-14 (#24), F2-03 (#28), F4-01 (#36) | ADR-0001, ADR-0005, ADR-0008, RFC-0001 | -- | study-api, mcp-server, eval | parcial: `test_schemas.py` (#14), `test_anti_leak.py` (#24); `mcp-server` (#28) e `eval` (#36) a definir (QA-05) | planejado |
 | RNF-02 | Must | F3-05 (#33), F4-01 (#36) | ADR-0001, ADR-0010, ADR-0013, ADR-0015, RFC-0001 | -- | agent-api, eval | a definir (QA-12) | planejado |
 | RNF-03 | Must | F6-03 (#45), F6-04 (#46), F3-03 (#31) | ADR-0007, ADR-0011 | D-25 | agent-api, Compose e configuração, segurança (análise estática e auditoria) | a definir (QA-14) | planejado |
 | RNF-04 | Must | F1-04 (#14), F3-06 (#34), F5-02 (#40), F5-04 (#42), F6-04 (#46) | RFC-0001 | -- | study-api, agent-api, frontend, segurança (análise estática e auditoria) | a definir (QA-01, QA-08, QA-17) | planejado |
@@ -77,14 +77,14 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-12 | Must | F3-06 (#34), F3-07 (#35) | -- | P-02, [system design, seções 4 e 5](arquitetura/system-design.md#5-falhas-e-degradação) | agent-api | a definir (QA-08) | planejado |
 | RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | a definir (QA-09) | planejado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
-| RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | parcial: `study-api/tests/architecture/test_dependencies.py` (#12); demais a definir | planejado |
+| RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | `test_dependencies.py` (#12, #24), `test_pick_next_questions.py`, `test_leitner.py`, `test_exam_rules.py` | verificado |
 | RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
 | RNF-20 | Must | F6-01 (#43), F6-02 (#44), F6-03 (#45) | ADR-0005, ADR-0007, ADR-0011 | -- | Compose e configuração | a definir (QA-14) | planejado |
 | RNF-21 | Must | F1-01 (#11), F6-03 (#45) | ADR-0011 | -- | study-api (`exam_spec.py`, `.env.example`), Compose e configuração | `study-api/tests/unit/test_exam_spec.py` (parte de `exam_spec`); demais a definir (QA-14) | planejado |
-| RNF-22 | Should | F1-02 (#12), F1-14 (#24), F1-15 (#25), F2-03 (#28), F3-02 (#30), F3-07 (#35), F5-04 (#42), F6-04 (#46) | ADR-0004, ADR-0008, ADR-0010 | D-24, D-39 | study-api, mcp-server, agent-api, frontend, segurança (análise estática e auditoria) | parcial: `study-api/tests/architecture/test_dependencies.py` (#12); demais a definir | planejado |
+| RNF-22 | Should | F1-02 (#12), F1-14 (#24), F1-15 (#25), F2-03 (#28), F3-02 (#30), F3-07 (#35), F5-04 (#42), F6-04 (#46) | ADR-0004, ADR-0008, ADR-0010 | D-24, D-39 | study-api, mcp-server, agent-api, frontend, segurança (análise estática e auditoria) | parcial: `study-api/tests/architecture/test_dependencies.py` (#12, #24 — regras 1 a 3); demais serviços a definir | planejado |
 | RNF-23 | Should | F6-04 (#46) | -- | -- | segurança (análise estática e auditoria) | a definir | planejado |
 | RNF-24 | Should | F3-01 (#29), F3-02 (#30), F3-05 (#33) | ADR-0003, ADR-0004, ADR-0006, ADR-0014, RFC-0001 | D-48, Q-06 | agent-api | a definir (QA-13) | planejado |
 | RNF-25 | Must | F1-08 (#18), F3-05 (#33), F4-01 (#36), F6-03 (#45) | ADR-0010 | -- | study-api, agent-api, eval, Compose e configuração | a definir (QA-15) | planejado |
