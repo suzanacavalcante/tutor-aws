@@ -1,5 +1,5 @@
 {
-  "bank_version": "1.0.0",
+  "bank_version": "1.0.1",
   "questions": [
     {
       "id": "cc-001",
@@ -96,14 +96,14 @@
       "options": {
         "A": "AWS removes all charges for data transfer between Regions",
         "B": "Customers must pool their AWS accounts into a single shared root user",
-        "C": "Aggregated usage from hundreds of thousands of customers enables lower pay-as-you-go prices",
+        "C": "Aggregated usage from a very large number of customers enables lower pay-as-you-go prices",
         "D": "Customers purchase hardware directly from AWS factories"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O uso agregado de milhares de clientes gera economias de escala massivas, que a AWS repassa na forma de preços menores no modelo sob demanda.",
+      "explanation": "O uso agregado de um enorme número de clientes gera economias de escala massivas, que a AWS repassa na forma de preços menores no modelo sob demanda.",
       "why_wrong": {
         "A": "Transferência de dados entre Regiões possui cobrança conforme uso.",
         "B": "Cada cliente mantém contas isoladas; compartilhar usuário root violaria segurança básica.",
@@ -281,7 +281,7 @@
       "services": [
         "AWS Application Migration Service"
       ],
-      "source_ref": "https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-retiring-applications/welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/prescriptive-guidance/latest/large-migration-guide/migration-strategies.html",
       "is_active": true
     },
     {
@@ -367,7 +367,7 @@
       "services": [
         "AWS Compute Optimizer"
       ],
-      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/select-the-best-pricing-model.html",
+      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/cost-optimization-pillar/select-the-correct-resource-type-size-and-number.html",
       "is_active": true
     },
     {

@@ -7,8 +7,12 @@ Não faz chamadas de rede (RNF-17): a verificação HTTP dos links `source_ref` 
 """
 
 import copy
+import difflib
 import json
+import random
 import re
+import string
+import unicodedata
 import warnings
 from collections import Counter
 from typing import Any
@@ -29,9 +33,209 @@ from app.infrastructure.seed import DEFAULT_SEED_PATH
 
 SEMVER_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 VALID_DIFFICULTIES = frozenset({"easy", "medium", "hard"})
+#: RN-08: nenhum valor monetário em NENHUM campo de texto (enunciado, alternativas, explicações).
 PRICE_PATTERN = re.compile(
-    r"(\$|USD\b|R\$|\b\d+\s*(dollars?|cents?)\b|\bper\s+(hour|month|gb|tb)\b)",
+    r"(\$|€|£|\bUSD\b|\bEUR\b|\bBRL\b|\b\d+([.,]\d+)?\s*(dollars?|cents?|euros?|reais|real)\b"
+    r"|\bper\s+(hour|month|gb|tb)\b)",
     re.IGNORECASE,
+)
+
+#: Vazamento de gabarito dentro do enunciado (heurística; o gabarito só vive em `correct_keys`).
+ANSWER_LEAK_PATTERN = re.compile(
+    r"(correct\s+answer|right\s+answer|the\s+answer\s+is|\banswer\s*:\s*\(?[A-E]\b"
+    r"|resposta\s+(correta|certa)|gabarito)",
+    re.IGNORECASE,
+)
+
+#: Invisíveis e de substituição proibidos (BOM, zero-width, U+FFFD).
+FORBIDDEN_CHARS = frozenset(chr(c) for c in (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0xFFFD))
+#: Mojibake típico de UTF-8 lido como Latin-1/CP1252 ("Ã§", "Ã£", "â€"...).
+MOJIBAKE_PATTERN = re.compile(f"{chr(0xC3)}[{chr(0x80)}-{chr(0xBF)}]|{chr(0xE2)}{chr(0x20AC)}")
+
+#: Id: minúsculas, dígitos e hífens, sem espaços (o seed real usa `cc-001`; D-37 permite sufixos).
+QUESTION_ID_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+VALID_OPTION_KEYS = frozenset("ABCDE")
+ALLOWED_FIELDS = frozenset(
+    {
+        "id",
+        "domain",
+        "topic",
+        "difficulty",
+        "text",
+        "options",
+        "correct_keys",
+        "multi_select",
+        "explanation",
+        "why_wrong",
+        "services",
+        "source_ref",
+        "is_active",
+        "draft",  # fiscalizado à parte (INV-74)
+    }
+)
+#: Limites de tamanho por campo (o real tem no máximo 220/128/210/151 caracteres).
+MAX_LEN_TEXT = 1000
+MAX_LEN_OPTION = 500
+MAX_LEN_EXPLANATION = 2000
+MAX_LEN_WHY_WRONG = 1000
+MAX_LEN_SOURCE_REF = 500
+MAX_LEN_SERVICE = 100
+
+#: Similaridade mínima do `text` normalizado (difflib) para acusar duplicata. O par real mais
+#: parecido (sc-001/sc-002) tem 0,73; alternativas parcialmente compartilhadas (cc-006/cc-008)
+#: são legítimas, por isso só acusa conjunto de alternativas IDÊNTICO ou enunciado >= 0,9.
+DUPLICATE_TEXT_SIMILARITY = 0.9
+
+#: Hosts aceitos em `source_ref`: documentação oficial da AWS.
+AWS_ROOT_HOST = "aws.amazon.com"
+
+#: Allowlist estática (sem rede) de serviços/conceitos do escopo do CLF-C02: união dos `services`
+#: do seed real (lote 1) com os serviços citados no guia oficial do exame. Ao adicionar serviço
+#: novo num lote, inclua-o aqui conscientemente (revisão humana no PR do lote, D-54).
+CLF_C02_SERVICES = frozenset(
+    {
+        # Conceitos transversais usados como "serviço" no seed
+        "AWS Cloud",
+        "AWS Global Infrastructure",
+        "AWS Shared Responsibility Model",
+        "AWS Well-Architected Framework",
+        "AWS Well-Architected Tool",
+        "AWS Cloud Adoption Framework",
+        # Computação e contêineres
+        "Amazon EC2",
+        "Amazon EC2 Auto Scaling",
+        "AWS Auto Scaling",
+        "AWS Lambda",
+        "AWS Elastic Beanstalk",
+        "AWS Batch",
+        "Amazon Lightsail",
+        "AWS Outposts",
+        "AWS App Runner",
+        "AWS Fargate",
+        "Amazon ECS",
+        "Amazon EKS",
+        "Amazon ECR",
+        # Armazenamento
+        "Amazon S3",
+        "Amazon S3 Glacier",
+        "Amazon EBS",
+        "Amazon EFS",
+        "Amazon FSx",
+        "AWS Backup",
+        "AWS Storage Gateway",
+        "AWS Elastic Disaster Recovery",
+        # Banco de dados
+        "Amazon RDS",
+        "Amazon Aurora",
+        "Amazon DynamoDB",
+        "Amazon ElastiCache",
+        "Amazon Neptune",
+        "Amazon DocumentDB",
+        "Amazon Redshift",
+        "AWS Database Migration Service",
+        # Rede e entrega de conteúdo
+        "Amazon VPC",
+        "Amazon CloudFront",
+        "Amazon Route 53",
+        "AWS Direct Connect",
+        "AWS Global Accelerator",
+        "AWS Transit Gateway",
+        "AWS VPN",
+        "AWS PrivateLink",
+        "Elastic Load Balancing",
+        "Amazon API Gateway",
+        # Segurança, identidade e conformidade
+        "AWS IAM",
+        "AWS IAM Identity Center",
+        "AWS Organizations",
+        "AWS Artifact",
+        "AWS Audit Manager",
+        "AWS Certificate Manager",
+        "AWS CloudHSM",
+        "Amazon Cognito",
+        "Amazon Detective",
+        "AWS Directory Service",
+        "AWS Firewall Manager",
+        "Amazon GuardDuty",
+        "Amazon Inspector",
+        "AWS KMS",
+        "Amazon Macie",
+        "AWS Network Firewall",
+        "AWS Resource Access Manager",
+        "AWS Secrets Manager",
+        "AWS Security Hub",
+        "AWS Shield",
+        "AWS WAF",
+        # Gerenciamento e governança
+        "AWS CloudFormation",
+        "AWS CDK",
+        "AWS CLI",
+        "AWS CloudTrail",
+        "Amazon CloudWatch",
+        "AWS Config",
+        "AWS Control Tower",
+        "AWS Health Dashboard",
+        "AWS License Manager",
+        "AWS Management Console",
+        "AWS Service Catalog",
+        "AWS Systems Manager",
+        "AWS Trusted Advisor",
+        "AWS Support",
+        "AWS Compute Optimizer",
+        # Custos e faturamento
+        "AWS Billing",
+        "AWS Budgets",
+        "AWS Cost Explorer",
+        "AWS Cost and Usage Report",
+        "AWS Pricing Calculator",
+        "AWS Savings Plans",
+        "AWS Marketplace",
+        # Migração e transferência
+        "AWS Application Migration Service",
+        "AWS Application Discovery Service",
+        "AWS Migration Hub",
+        "AWS Migration Evaluator",
+        "AWS Snowball Edge",
+        "AWS Snowcone",
+        "AWS Snowmobile",
+        "AWS DataSync",
+        "AWS Transfer Family",
+        # Integração de aplicações, analytics e IA/ML
+        "Amazon SQS",
+        "Amazon SNS",
+        "Amazon EventBridge",
+        "AWS Step Functions",
+        "Amazon Athena",
+        "Amazon EMR",
+        "AWS Glue",
+        "Amazon Kinesis",
+        "Amazon OpenSearch Service",
+        "Amazon QuickSight",
+        "Amazon Bedrock",
+        "Amazon SageMaker",
+        "Amazon Comprehend",
+        "Amazon Kendra",
+        "Amazon Lex",
+        "Amazon Polly",
+        "Amazon Rekognition",
+        "Amazon Textract",
+        "Amazon Transcribe",
+        "Amazon Translate",
+        "Amazon Q",
+        # Outros do guia (aplicações, desenvolvedor, usuário final, IoT)
+        "Amazon Connect",
+        "Amazon SES",
+        "AWS Amplify",
+        "AWS AppSync",
+        "AWS IoT Core",
+        "AWS CodeBuild",
+        "AWS CodeCommit",
+        "AWS CodeDeploy",
+        "AWS CodePipeline",
+        "AWS X-Ray",
+        "Amazon AppStream 2.0",
+        "Amazon WorkSpaces",
+    }
 )
 
 #: Tolerância documentada de distribuição por domínio em relação aos pesos oficiais do `exam_spec`.
@@ -45,10 +249,126 @@ def _load_raw_seed() -> dict[str, Any]:
 
 
 def _is_valid_https_url(value: Any) -> bool:
+    """HTTPS em host oficial da AWS, sem credenciais e sem porta fora do padrão."""
     if not isinstance(value, str) or not value.strip():
         return False
-    parsed = urlparse(value.strip())
-    return parsed.scheme == "https" and bool(parsed.netloc)
+    try:
+        parsed = urlparse(value.strip())
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not host:
+        return False
+    if parsed.username is not None or parsed.password is not None or port not in (None, 443):
+        return False
+    return host == AWS_ROOT_HOST or host.endswith("." + AWS_ROOT_HOST)
+
+
+def _normalize(value: str) -> str:
+    """Minúsculas, sem pontuação e com espaços colapsados (comparação de duplicatas)."""
+    return " ".join(re.sub(r"[^\w\s]", " ", value.lower()).split())
+
+
+def _text_fields(q: dict[str, Any]) -> list[tuple[str, str]]:
+    """Todos os campos de texto livre da questão, como pares (nome, valor)."""
+    fields: list[tuple[str, Any]] = [
+        ("text", q.get("text")),
+        ("explanation", q.get("explanation")),
+        ("source_ref", q.get("source_ref")),
+    ]
+    for container, name in (("options", "options"), ("why_wrong", "why_wrong")):
+        values = q.get(container)
+        if isinstance(values, dict):
+            fields.extend((f"{name}[{k!r}]", v) for k, v in values.items())
+    return [(name, value) for name, value in fields if isinstance(value, str)]
+
+
+def _bad_chars(value: str) -> list[str]:
+    """Classes de caracteres proibidos presentes em `value` (vazio se estiver limpo)."""
+    found: list[str] = []
+    if any(unicodedata.category(c) == "Cc" and c not in "\n\t" for c in value):
+        found.append("caractere de controle")
+    if any(c in FORBIDDEN_CHARS for c in value):
+        found.append("zero-width/BOM/U+FFFD")
+    if MOJIBAKE_PATTERN.search(value):
+        found.append("mojibake")
+    return found
+
+
+def _check_text_hygiene(label: str, q: dict[str, Any], errors: list[str]) -> None:
+    for name, value in _text_fields(q):
+        for kind in _bad_chars(value):
+            errors.append(f"questão {label}: {kind} em {name}")
+        if name != "source_ref" and PRICE_PATTERN.search(value):
+            errors.append(f"questão {label}: possível padrão de preço em {name} (RN-08, INV-08)")
+    text = q.get("text")
+    if isinstance(text, str) and ANSWER_LEAK_PATTERN.search(text):
+        errors.append(f"questão {label}: possível vazamento de gabarito em text (RN-11)")
+
+
+def _check_lengths(label: str, q: dict[str, Any], errors: list[str]) -> None:
+    limits = (
+        ("text", q.get("text"), MAX_LEN_TEXT),
+        ("explanation", q.get("explanation"), MAX_LEN_EXPLANATION),
+        ("source_ref", q.get("source_ref"), MAX_LEN_SOURCE_REF),
+    )
+    checks = [(n, v, m) for n, v, m in limits if isinstance(v, str)]
+    for container, limit in (("options", MAX_LEN_OPTION), ("why_wrong", MAX_LEN_WHY_WRONG)):
+        values = q.get(container)
+        if isinstance(values, dict):
+            checks.extend((f"{container}[{k!r}]", v, limit) for k, v in values.items())
+    for name, value, limit in checks:
+        if isinstance(value, str) and len(value) > limit:
+            errors.append(f"questão {label}: {name} excede {limit} caracteres ({len(value)})")
+
+
+def _check_services(label: str, services: Any, errors: list[str]) -> None:
+    if (
+        not isinstance(services, list)
+        or not services
+        or any(not isinstance(s, str) or not s.strip() for s in services)
+    ):
+        errors.append(f"questão {label}: services deve ser lista não vazia de strings")
+        return
+    for s in services:
+        if len(s) > MAX_LEN_SERVICE:
+            errors.append(f"questão {label}: service excede {MAX_LEN_SERVICE} caracteres")
+        elif s not in CLF_C02_SERVICES:
+            errors.append(f"questão {label}: service {s!r} fora da allowlist do CLF-C02")
+
+
+def _find_duplicate_questions(active: list[dict[str, Any]]) -> list[str]:
+    """Pares de questões ATIVAS com ids diferentes e conteúdo idêntico ou quase (RN-11)."""
+    prepared: list[tuple[str, str, frozenset[str]]] = []
+    for q in active:
+        text, options = q.get("text"), q.get("options")
+        if isinstance(text, str) and isinstance(options, dict):
+            opts = frozenset(_normalize(v) for v in options.values() if isinstance(v, str))
+            # trunca: texto gigante já falha no limite de tamanho e difflib é quadrático
+            prepared.append((str(q.get("id")), _normalize(text[:MAX_LEN_TEXT]), opts))
+    errors: list[str] = []
+    matcher = difflib.SequenceMatcher(autojunk=False)
+    for i, (id_b, text_b, opts_b) in enumerate(prepared):
+        matcher.set_seq2(text_b)  # o seq2 é indexado uma vez e reaproveitado nas comparações
+        for id_a, text_a, opts_a in prepared[:i]:
+            if id_a == id_b:
+                continue  # id duplicado já é reportado à parte (INV-04)
+            same_options = opts_a == opts_b
+            matcher.set_seq1(text_a)
+            # limites superiores baratos evitam o ratio() completo (quadrático) na maioria dos pares
+            similar = (
+                matcher.real_quick_ratio() >= DUPLICATE_TEXT_SIMILARITY
+                and matcher.quick_ratio() >= DUPLICATE_TEXT_SIMILARITY
+                and matcher.ratio() >= DUPLICATE_TEXT_SIMILARITY
+            )
+            if similar or same_options:
+                errors.append(
+                    f"questões {id_a} e {id_b}: duplicadas ou quase (text "
+                    f"{'similar' if similar else 'distinto'}, alternativas "
+                    f"{'idênticas' if same_options else 'distintas'}; RN-11)"
+                )
+    return errors
 
 
 def validate_seed_document(raw: dict[str, Any]) -> list[str]:
@@ -80,6 +400,15 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
             errors.append(f"questão {qid}: id duplicado no seed (INV-04)")
         else:
             seen_ids.add(qid)
+            if not QUESTION_ID_PATTERN.match(qid):
+                errors.append(f"questão {label}: id fora do padrão (minúsculas, dígitos, hífens)")
+
+        unknown = sorted(set(q) - ALLOWED_FIELDS)
+        if unknown:
+            errors.append(f"questão {label}: campos desconhecidos {unknown}")
+
+        _check_text_hygiene(label, q, errors)
+        _check_lengths(label, q, errors)
 
         # INV-74 / RN-12: marcador draft: true nunca pode estar no seed publicado
         if q.get("draft") is True:
@@ -107,8 +436,6 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
         text = q.get("text")
         if not isinstance(text, str) or not text.strip():
             errors.append(f"questão {label}: text obrigatório e não vazio")
-        elif PRICE_PATTERN.search(text):
-            errors.append(f"questão {label}: possível padrão de preço em text (RN-08, INV-08)")
 
         explanation = q.get("explanation")
         if not isinstance(explanation, str) or not explanation.strip():
@@ -118,13 +445,7 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
         if not _is_valid_https_url(source_ref):
             errors.append(f"questão {label}: source_ref deve ser URL HTTPS válida ({source_ref!r})")
 
-        services = q.get("services")
-        if (
-            not isinstance(services, list)
-            or not services
-            or any(not isinstance(s, str) or not s.strip() for s in services)
-        ):
-            errors.append(f"questão {label}: services deve ser lista não vazia de strings")
+        _check_services(label, q.get("services"), errors)
 
         options = q.get("options")
         correct_keys = q.get("correct_keys")
@@ -135,11 +456,14 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
             errors.append(f"questão {label}: options deve ter pelo menos 4 alternativas")
         else:
             seen_opt_texts: set[str] = set()
+            invalid_keys = sorted(str(k) for k in options if k not in VALID_OPTION_KEYS)
+            if invalid_keys:
+                errors.append(f"questão {label}: chaves de options fora de A-E {invalid_keys}")
             for opt_k, opt_v in options.items():
                 if not isinstance(opt_v, str) or not opt_v.strip():
                     errors.append(f"questão {label}: alternativa {opt_k!r} com texto vazio")
                     continue
-                norm = opt_v.strip().lower()
+                norm = _normalize(opt_v)
                 if norm in seen_opt_texts:
                     errors.append(f"questão {label}: alternativa {opt_k!r} duplicada")
                 seen_opt_texts.add(norm)
@@ -181,6 +505,7 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
             active_questions.append(q)
 
     # Regras agregadas sobre as questões ATIVAS (INV-64: inativas não contam)
+    errors.extend(_find_duplicate_questions(active_questions))
     if len(active_questions) < TOTAL_QUESTIONS:
         errors.append(
             f"total de questões ativas insuficiente: {len(active_questions)} < {TOTAL_QUESTIONS} "
@@ -263,11 +588,29 @@ def test_seed_real_valido_e_avisa_abaixo_da_meta_de_130() -> None:
         warnings.simplefilter("always")
         warn_messages = validate_seed_document(raw)
 
-    # No lote 1 (65 questões), todos os 4 domínios estão entre o mínimo (65) e a meta (130)
-    assert len(warn_messages) == 4
-    assert len(caught) == 4
-    for dom in DOMAIN_IDS:
+    # Um aviso por domínio ainda abaixo da meta de 130; derivado do próprio seed, não fixo no lote
+    below_target = _domains_below_target(raw)
+    assert len(warn_messages) == len(below_target)
+    assert len(caught) == len(below_target)
+    for dom in below_target:
         assert any(dom in msg for msg in warn_messages)
+
+
+def _active_count_by_domain(raw: dict[str, Any]) -> dict[str, int]:
+    counts = Counter(q["domain"] for q in raw["questions"] if q.get("is_active", True))
+    return {dom: counts.get(dom, 0) for dom in DOMAIN_IDS}
+
+
+def _domains_below_target(raw: dict[str, Any]) -> list[str]:
+    """Domínios com ativas abaixo da meta de 130 (2x a composição de `full_mock_exam_targets`)."""
+    _, _, min_by_domain = full_mock_exam_targets()
+    counts = _active_count_by_domain(raw)
+    return [dom for dom in DOMAIN_IDS if counts[dom] < min_by_domain[dom] * 2]
+
+
+def _min_for(dom: str) -> int:
+    _, _, min_by_domain = full_mock_exam_targets()
+    return int(min_by_domain[dom])  # type: ignore[index]  # DomainId é str em runtime
 
 
 # --- Provas negativas: cada violação falha apontando o `id` ou o domínio --------------
@@ -370,48 +713,96 @@ def test_falha_quando_alternativa_duplicada_vazia_preco_ou_url_invalida() -> Non
 
 
 def test_inv_72_e_inv_64_dominio_abaixo_do_minimo_e_inativa_nao_conta() -> None:
-    # 1) Remover 1 questão de cloud_concepts -> falha apontando domínio e "faltam 1"
+    # 1) Deixar cloud_concepts 1 questão abaixo do mínimo -> falha apontando domínio e "faltam 1"
     raw_short = _load_raw_seed()
-    idx_cc = next(
-        i for i, q in enumerate(raw_short["questions"]) if q["domain"] == "cloud_concepts"
-    )
-    raw_short["questions"].pop(idx_cc)
+    min_cc = _min_for("cloud_concepts")
+    excess = _active_count_by_domain(raw_short)["cloud_concepts"] - min_cc + 1
+    for _ in range(excess):
+        idx = next(
+            i for i, q in enumerate(raw_short["questions"]) if q["domain"] == "cloud_concepts"
+        )
+        raw_short["questions"].pop(idx)
     with pytest.raises(
         AssertionError,
-        match=r"domínio cloud_concepts abaixo do mínimo do lote 1: 15/16 \(faltam 1 ativas",
+        match=rf"domínio cloud_concepts abaixo do mínimo do lote 1: {min_cc - 1}/{min_cc} "
+        r"\(faltam 1 ativas",
     ):
         validate_seed_document(raw_short)
 
-    # 2) Marcar 1 questão de billing_pricing_support como inativa (INV-64):
-    # ela continua no seed com o mesmo id, mas NÃO conta nos mínimos por domínio!
+    # 2) Inativar questões de billing_pricing_support até ficar 1 abaixo do mínimo (INV-64):
+    # elas continuam no seed com o mesmo id, mas NÃO contam nos mínimos por domínio!
     raw_inactive = _load_raw_seed()
-    bp_q = next(q for q in raw_inactive["questions"] if q["domain"] == "billing_pricing_support")
-    bp_q["is_active"] = False
+    min_bp = _min_for("billing_pricing_support")
+    to_deactivate = _active_count_by_domain(raw_inactive)["billing_pricing_support"] - min_bp + 1
+    bp_qs = [q for q in raw_inactive["questions"] if q["domain"] == "billing_pricing_support"]
+    inactivated = bp_qs[:to_deactivate]
+    for q in inactivated:
+        q["is_active"] = False
     with pytest.raises(
         AssertionError,
-        match=r"domínio billing_pricing_support abaixo do mínimo do lote 1: 7/8 \(faltam 1 ativas",
+        match=rf"domínio billing_pricing_support abaixo do mínimo do lote 1: {min_bp - 1}/{min_bp} "
+        r"\(faltam 1 ativas",
     ):
         validate_seed_document(raw_inactive)
 
-    # 3) Se houver 1 questão inativa + 1 ativa substituta com novo id (D-37), passa normalmente!
-    replacement = copy.deepcopy(bp_q)
-    replacement["id"] = f"{bp_q['id']}-v2"
-    replacement["is_active"] = True
-    raw_inactive["questions"].append(replacement)
+    # 3) Com substitutas ativas de novo id (D-37), passa normalmente (clone de INATIVA não é
+    # duplicata: a regra de quase-duplicadas só olha questões ativas)
+    for q in inactivated:
+        replacement = copy.deepcopy(q)
+        replacement["id"] = f"{q['id']}-v2"
+        replacement["is_active"] = True
+        raw_inactive["questions"].append(replacement)
     with warnings.catch_warnings(record=True):
         warnings.simplefilter("always")
         validate_seed_document(raw_inactive)
 
 
+def _random_word(rng: random.Random) -> str:
+    return "".join(rng.choices(string.ascii_lowercase, k=12))
+
+
+def _synthetic_question(rng: random.Random, n: int, domain: str, topic: str) -> dict[str, Any]:
+    """Questão sintética VÁLIDA e distinta das demais (textos e alternativas aleatórios)."""
+    letters = "ABCD"
+    correct = letters[n % 4]  # gabarito rotativo: nenhuma letra passa de 40%
+    options = {k: " ".join(_random_word(rng) for _ in range(4)) for k in letters}
+    return {
+        "id": f"sy-{n:03d}",
+        "domain": domain,
+        "topic": topic,
+        "difficulty": "medium",
+        "text": "Which " + " ".join(_random_word(rng) for _ in range(8)) + "?",
+        "options": options,
+        "correct_keys": [correct],
+        "multi_select": False,
+        "explanation": " ".join(_random_word(rng) for _ in range(10)),
+        "why_wrong": {
+            k: " ".join(_random_word(rng) for _ in range(6)) for k in letters if k != correct
+        },
+        "services": ["Amazon S3"],
+        "source_ref": "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/introduction.html",
+        "is_active": True,
+    }
+
+
+def _synthetic_seed_at_target_130() -> dict[str, Any]:
+    """Banco sintético com exatamente a meta de 130 por domínio (2x a composição das 65)."""
+    _, _, min_by_domain = full_mock_exam_targets()
+    rng = random.Random(23)
+    questions: list[dict[str, Any]] = []
+    for dom in DOMAIN_IDS:
+        topics = [t for t, spec in TOPICS_BY_ID.items() if spec.domain_id == dom]
+        for i in range(min_by_domain[dom] * 2):
+            questions.append(
+                _synthetic_question(rng, len(questions) + 1, dom, topics[i % len(topics)])
+            )
+    return {"bank_version": "9.9.9", "questions": questions}
+
+
 def test_inv_72_meta_130_atingida_nao_emite_aviso() -> None:
-    # Duplica o lote 1 com novos ids -> 130 ativas (32, 38, 44, 16) -> 0 avisos!
-    raw = _load_raw_seed()
-    clones = []
-    for q in raw["questions"]:
-        c = copy.deepcopy(q)
-        c["id"] = f"{q['id']}-batch2"
-        clones.append(c)
-    raw["questions"].extend(clones)
+    # Banco sintético distinto no meta de 130 (32, 38, 44, 16) -> 0 avisos
+    raw = _synthetic_seed_at_target_130()
+    assert _domains_below_target(raw) == []
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -419,3 +810,191 @@ def test_inv_72_meta_130_atingida_nao_emite_aviso() -> None:
 
     assert warn_messages == []
     assert caught == []
+
+
+# --- Rigor adicional (revisão do PR #100): host, duplicatas, higiene, allowlist ---------
+
+
+def _seed_with(index: int, **changes: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    raw = _load_raw_seed()
+    q = raw["questions"][index]
+    q.update(changes)
+    return raw, q
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example.com/x",
+        "https://blog.medium.com/aws",
+        "https://docs.aws.amazon.com.evil.com/x",
+        "https://evilaws.amazon.com.evil.com/",
+        "https://user:pass@docs.aws.amazon.com/x",
+        "https://docs.aws.amazon.com:8443/x",
+        "https://notaws.amazon.com/",
+        "http://docs.aws.amazon.com/x",
+    ],
+)
+def test_falha_quando_source_ref_fora_do_host_oficial_da_aws(url: str) -> None:
+    raw, q = _seed_with(0, source_ref=url)
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: source_ref deve ser URL HTTPS"):
+        validate_seed_document(raw)
+
+
+def test_source_ref_aceita_hosts_oficiais_da_aws() -> None:
+    assert _is_valid_https_url("https://aws.amazon.com/pt/blogs/x")
+    assert _is_valid_https_url("https://docs.aws.amazon.com/x")
+    assert _is_valid_https_url("https://docs.aws.amazon.com:443/x")
+
+
+def test_falha_quando_questao_clone_com_id_novo() -> None:
+    raw = _load_raw_seed()
+    clone = copy.deepcopy(raw["questions"][5])
+    clone["id"] = "xx-999"
+    raw["questions"].append(clone)
+    with pytest.raises(AssertionError, match=rf"questões {raw['questions'][5]['id']} e xx-999"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_enunciado_quase_duplicado_com_alternativas_diferentes() -> None:
+    raw = _load_raw_seed()
+    near = copy.deepcopy(raw["questions"][5])
+    near["id"] = "xx-998"
+    near["text"] = near["text"].rstrip("?. ").upper() + " ??"
+    near["options"] = {k: f"{v} (alt)" for k, v in near["options"].items()}
+    raw["questions"].append(near)
+    with pytest.raises(AssertionError, match="xx-998: duplicadas ou quase"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_conjunto_de_alternativas_identico_com_enunciado_diferente() -> None:
+    raw = _load_raw_seed()
+    other = copy.deepcopy(raw["questions"][5])
+    other["id"] = "xx-997"
+    other["text"] = "Completely different wording about another subject entirely?"
+    # mesmas alternativas, só mudando caixa/pontuação
+    other["options"] = {k: v.upper() + "!" for k, v in other["options"].items()}
+    raw["questions"].append(other)
+    with pytest.raises(AssertionError, match="xx-997: duplicadas ou quase"):
+        validate_seed_document(raw)
+
+
+def test_seed_real_nao_tem_questoes_duplicadas() -> None:
+    assert _find_duplicate_questions(_load_raw_seed()["questions"]) == []
+
+
+@pytest.mark.parametrize(
+    ("bad", "kind"),
+    [
+        ("texto com controle \x07 aqui", "caractere de controle"),
+        ("texto com nulo \x00 aqui", "caractere de controle"),
+        ("zero" + chr(0x200B) + "width", "zero-width"),
+        ("com bom" + chr(0xFEFF) + " no meio", "zero-width"),
+        ("substituto " + chr(0xFFFD) + " aqui", "zero-width"),
+        ("explicaÃ§Ã£o quebrada", "mojibake"),
+    ],
+)
+@pytest.mark.parametrize("field", ["text", "option", "explanation", "why_wrong", "source_ref"])
+def test_falha_quando_caractere_proibido_em_qualquer_campo(field: str, bad: str, kind: str) -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    wrong_key = next(iter(q["why_wrong"]))
+    if field == "text":
+        q["text"] += " " + bad
+    elif field == "option":
+        q["options"]["A"] += " " + bad
+    elif field == "explanation":
+        q["explanation"] += " " + bad
+    elif field == "why_wrong":
+        q["why_wrong"][wrong_key] += " " + bad
+    else:
+        q["source_ref"] += "#" + bad
+    with pytest.raises(AssertionError, match=rf"questão {q['id']}: .*{kind}"):
+        validate_seed_document(raw)
+
+
+def test_quebra_de_linha_e_tab_sao_permitidos() -> None:
+    assert _bad_chars("linha 1\n\tlinha 2") == []
+
+
+def test_falha_quando_service_fora_da_allowlist_do_clf_c02() -> None:
+    raw, q = _seed_with(0, services=["Amazon Inventado"])
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: service 'Amazon Inventado'"):
+        validate_seed_document(raw)
+
+
+def test_services_do_seed_real_estao_na_allowlist() -> None:
+    used = {s for q in _load_raw_seed()["questions"] for s in q["services"]}
+    assert used <= CLF_C02_SERVICES
+
+
+@pytest.mark.parametrize(
+    "leak",
+    [
+        " (The correct answer is A.)",
+        " The answer is B.",
+        " Resposta correta: C",
+        " Gabarito: D",
+        " Answer: A",
+    ],
+)
+def test_falha_quando_enunciado_vaza_gabarito(leak: str) -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    q["text"] += leak
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: possível vazamento de gabarito"):
+        validate_seed_document(raw)
+
+
+@pytest.mark.parametrize(
+    "price", ["$0.05 per hour", "US$ 5", "5 euros", "R$ 10", "costs 3 dollars"]
+)
+@pytest.mark.parametrize("field", ["option", "explanation", "why_wrong"])
+def test_falha_quando_preco_em_alternativa_explicacao_ou_why_wrong(field: str, price: str) -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    if field == "option":
+        q["options"]["A"] += f" at {price}"
+    elif field == "explanation":
+        q["explanation"] += f" Custa {price}."
+    else:
+        q["why_wrong"][next(iter(q["why_wrong"]))] += f" Custa {price}."
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: possível padrão de preço"):
+        validate_seed_document(raw)
+
+
+@pytest.mark.parametrize("bad_id", ["CC 001", "cc 001", "CC-001", "cc_001", "cc-001 "])
+def test_falha_quando_id_com_espaco_ou_maiuscula(bad_id: str) -> None:
+    raw, _ = _seed_with(0, id=bad_id)
+    with pytest.raises(AssertionError, match="id fora do padrão"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_alternativas_duplicadas_apenas_por_pontuacao_ou_caixa() -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    q["options"]["B"] = q["options"]["A"].upper() + "."
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: alternativa 'B' duplicada"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_campo_extra_desconhecido() -> None:
+    raw, q = _seed_with(0, correct_answer="A")
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: campos desconhecidos"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_chave_de_opcao_fora_de_a_e() -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    q["options"]["Z"] = "Alternativa extra qualquer"
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: chaves de options fora de A-E"):
+        validate_seed_document(raw)
+
+
+def test_falha_quando_campo_gigante_excede_limite() -> None:
+    raw = _load_raw_seed()
+    q = raw["questions"][0]
+    q["text"] = "x " * 25_000  # 50 mil caracteres
+    with pytest.raises(AssertionError, match=f"questão {q['id']}: text excede"):
+        validate_seed_document(raw)
