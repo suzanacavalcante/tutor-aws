@@ -19,6 +19,15 @@ class ConflictError(DomainError):
     """Conflito de estado (ex.: questão não servida, simulado finalizado; mapeado para 409)."""
 
 
+FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE = (
+    "Já existe um simulado completo em andamento para este aluno (INV-54)."
+)
+MOCK_EXAM_ALREADY_CLOSED_MESSAGE = "Este simulado já foi finalizado ou abandonado (INV-27)."
+TOO_MANY_CONCURRENT_REQUESTS_MESSAGE = (
+    "Muitas requisições simultâneas para este aluno; tente novamente."
+)
+
+
 class MockExamRefusedDomainError(ConflictError):
     """Recusa explicada do simulado completo por banco insuficiente (RF-31, INV-71)."""
 

@@ -8,7 +8,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, Update, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.domain.entities import (
@@ -26,9 +26,16 @@ from app.domain.entities import (
     User,
     UserLevel,
 )
-from app.domain.errors import ConflictError, NotFoundError, TransientConflictError
+from app.domain.errors import (
+    FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE,
+    MOCK_EXAM_ALREADY_CLOSED_MESSAGE,
+    ConflictError,
+    NotFoundError,
+    TransientConflictError,
+)
 from app.domain.exam_spec import DomainId, TopicId
 from app.infrastructure.models import (
+    UQ_FULL_IN_PROGRESS,
     AttemptORM,
     MockExamItemORM,
     MockExamORM,
@@ -129,7 +136,8 @@ def _conditional_update(session: Session, stmt: Update) -> int:
     `UPDATE ... RETURNING` (estratégia "fetch"), cujo `rowcount` não é confiável no
     SQLite; quem chama recarrega a linha (`populate_existing`) depois do UPDATE.
     """
-    result = session.execute(stmt.execution_options(synchronize_session=False))
+    with translate_transient_errors():
+        result = session.execute(stmt.execution_options(synchronize_session=False))
     return cast(CursorResult[Any], result).rowcount
 
 
@@ -149,6 +157,15 @@ def translate_transient_errors() -> Iterator[None]:
         if getattr(exc.orig, "sqlstate", None) in _TRANSIENT_SQLSTATES:
             raise TransientConflictError("Conflito transitório de concorrência.") from None
         raise
+
+
+def _violates_index(exc: IntegrityError, index_name: str) -> bool:
+    """Diz se a violação de unicidade veio do índice `index_name` (Postgres ou SQLite)."""
+    diag = getattr(exc.orig, "diag", None)
+    if getattr(diag, "constraint_name", None) == index_name:
+        return True
+    # SQLite não nomeia o índice: informa as colunas ("UNIQUE constraint failed: ...").
+    return "mock_exams.user_id" in str(exc.orig)
 
 
 # --- Repositórios ---------------------------------------------------------------------
@@ -286,7 +303,8 @@ class SQLAlchemyAttemptRepository:
             for a in attempts
         ]
         self._session.add_all(rows)
-        self._session.flush()
+        with translate_transient_errors():
+            self._session.flush()
         return [_to_attempt(row) for row in rows]
 
     def list_by_user(self, user_id: str) -> list[Attempt]:
@@ -320,25 +338,64 @@ class SQLAlchemyReviewStateRepository:
         row = self._session.scalar(stmt)
         return _to_review_state(row) if row is not None else None
 
-    def upsert(self, state: ReviewState) -> ReviewState:
-        stmt = select(ReviewStateORM).where(
-            ReviewStateORM.user_id == state.user_id,
-            ReviewStateORM.question_id == state.question_id,
-        )
-        row = self._session.scalar(stmt)
-        if row is None:
-            row = ReviewStateORM(
-                user_id=state.user_id,
-                question_id=state.question_id,
-                box=state.box,
-                due_at=state.due_at,
+    def get_many_locked(self, user_id: str, question_ids: Sequence[str]) -> dict[str, ReviewState]:
+        """Lê e trava (`FOR UPDATE`, ignorado no SQLite) os estados existentes, por `question_id`.
+
+        A ordem fixa evita deadlock entre dois envios do mesmo aluno com questões em comum, e
+        o lock impede que os dois calculem a nova caixa a partir do mesmo valor antigo.
+        """
+        stmt = (
+            select(ReviewStateORM)
+            .where(
+                ReviewStateORM.user_id == user_id,
+                ReviewStateORM.question_id.in_(list(question_ids)),
             )
-            self._session.add(row)
-        else:
-            row.box = state.box
-            row.due_at = state.due_at
-        self._session.flush()
-        return _to_review_state(row)
+            .order_by(ReviewStateORM.question_id)
+            .with_for_update()
+        )
+        with translate_transient_errors():
+            rows = self._session.scalars(stmt).all()
+        return {row.question_id: _to_review_state(row) for row in rows}
+
+    def upsert(self, state: ReviewState) -> ReviewState:
+        self.upsert_many([state])
+        saved = self.get(state.user_id, state.question_id)
+        if saved is None:  # pragma: no cover - acabou de ser gravado na mesma transação
+            raise RuntimeError("Estado de revisão não encontrado após o upsert.")
+        return saved
+
+    def upsert_many(self, states: Sequence[ReviewState]) -> None:
+        """Grava os estados num `INSERT ... ON CONFLICT DO UPDATE`, em ordem de `question_id`.
+
+        O banco decide a corrida pela unicidade `(user_id, question_id)` em vez de um
+        select-then-insert (dois envios de aluno sem histórico estouravam a unicidade), e a
+        ordem fixa faz toda transação travar as linhas na mesma sequência (sem deadlock cruzado).
+        """
+        by_question = {s.question_id: s for s in states}
+        if not by_question:
+            return
+        insert = (
+            postgresql_insert
+            if self._session.get_bind().dialect.name == "postgresql"
+            else sqlite_insert
+        )
+        stmt = insert(ReviewStateORM).values(
+            [
+                {
+                    "user_id": by_question[qid].user_id,
+                    "question_id": qid,
+                    "box": by_question[qid].box,
+                    "due_at": by_question[qid].due_at,
+                }
+                for qid in sorted(by_question)
+            ]
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["user_id", "question_id"],
+            set_={"box": stmt.excluded.box, "due_at": stmt.excluded.due_at},
+        )
+        with translate_transient_errors():
+            self._session.execute(stmt)
 
     def list_due(self, user_id: str, now: datetime) -> list[ReviewState]:
         stmt = (
@@ -394,7 +451,14 @@ class SQLAlchemyMockExamRepository:
             ],
         )
         self._session.add(row)
-        self._session.flush()
+        try:
+            with translate_transient_errors():
+                self._session.flush()
+        except IntegrityError as exc:
+            if mock_exam.kind == "full" and _violates_index(exc, UQ_FULL_IN_PROGRESS):
+                # INV-54: perdeu a corrida contra outra criação do mesmo aluno
+                raise ConflictError(FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE) from None
+            raise
         return _to_mock_exam(row)
 
     def get_by_id(self, mock_exam_id: str) -> MockExam | None:
@@ -423,7 +487,7 @@ class SQLAlchemyMockExamRepository:
                 MockExamORM.user_id == user_id,
                 MockExamORM.status == "in_progress",
             )
-            .order_by(MockExamORM.started_at.desc())
+            .order_by(MockExamORM.started_at.desc(), MockExamORM.id.desc())
         )
         return [_to_mock_exam(row) for row in self._session.scalars(stmt).all()]
 
@@ -475,7 +539,7 @@ class SQLAlchemyMockExamRepository:
             )
         )
         if _conditional_update(self._session, stmt) == 0:
-            raise ConflictError(f"Simulado {exam.id} não está em andamento.")
+            raise ConflictError(MOCK_EXAM_ALREADY_CLOSED_MESSAGE)
         self._session.get(MockExamORM, exam.id, populate_existing=True)
 
 

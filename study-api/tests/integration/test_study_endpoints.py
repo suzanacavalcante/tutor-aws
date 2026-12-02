@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.api.schemas import FORBIDDEN_PUBLIC_FIELDS, FORBIDDEN_UNSCORED_FIELDS
-from app.application.use_cases import next_questions as next_questions_module
+from app.application import retry as retry_module
 from app.application.use_cases import submit_answer as submit_answer_module
 from app.config import Settings
 from app.domain.entities import MockExam, MockExamItem, Question
@@ -409,7 +409,7 @@ def test_next_deadlock_transitorio_e_refeito_e_esgotado_vira_409(
         return real(self, user_id, question_ids, served_at)
 
     monkeypatch.setattr(SQLAlchemyServedQuestionRepository, "serve_many", _serve_many)
-    monkeypatch.setattr(next_questions_module.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(retry_module.time, "sleep", lambda _s: None)
     with TestClient(app, raise_server_exceptions=False) as client:
         uid = client.post("/users", json={"name": "Ana", "level": "iniciante"}).json()["id"]
         ok = client.post(f"/users/{uid}/questions/next", json={"n": 3})

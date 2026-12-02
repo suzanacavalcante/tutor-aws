@@ -13,6 +13,7 @@ from typing import Literal
 from uuid import uuid4
 
 from app.application.ports import Clock, UnitOfWork
+from app.application.retry import run_with_retry
 from app.domain.entities import (
     Attempt,
     MockExam,
@@ -21,9 +22,12 @@ from app.domain.entities import (
     ReviewState,
 )
 from app.domain.errors import (
+    FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE,
+    MOCK_EXAM_ALREADY_CLOSED_MESSAGE,
     ConflictError,
     MockExamRefusedDomainError,
     NotFoundError,
+    TransientConflictError,
     ValidationError,
 )
 from app.domain.exam_spec import (
@@ -100,19 +104,39 @@ def expire_abandoned_mock_exams(
     abandoned_any = False
 
     for exam in in_progress:
-        if exam.kind == "full" and exam.deadline_at is not None:
-            if now > exam.deadline_at + timedelta(minutes=AUTOMATIC_GRACE_MINUTES):
+        if _is_expired(exam, now):
+            try:
                 uow.mock_exams.mark_abandoned(exam.id, finished_at=now)
-                abandoned_any = True
+            except TransientConflictError:
+                raise
+            except ConflictError:
+                # Outra requisição já encerrou este simulado: ele deixou de estar em andamento.
                 continue
-        elif exam.kind == "domain":
-            if now > exam.started_at + timedelta(days=DOMAIN_MOCK_ABANDON_DAYS):
-                uow.mock_exams.mark_abandoned(exam.id, finished_at=now)
-                abandoned_any = True
-                continue
+            abandoned_any = True
+            continue
         still_open.append(exam)
 
     return still_open, abandoned_any
+
+
+def _is_expired(exam: MockExam, now: datetime) -> bool:
+    if exam.kind == "full" and exam.deadline_at is not None:
+        return now > exam.deadline_at + timedelta(minutes=AUTOMATIC_GRACE_MINUTES)
+    if exam.kind == "domain":
+        return now > exam.started_at + timedelta(days=DOMAIN_MOCK_ABANDON_DAYS)
+    return False
+
+
+def release_expired_mock_exams(uow: UnitOfWork, user_id: str, now: datetime) -> list[MockExam]:
+    """Abandona os simulados vencidos, confirma a transição e devolve os que seguem abertos.
+
+    Abandono é sob demanda (D-50): roda em todo endpoint que depende de saber se há simulado
+    em andamento (criar simulado, `/next`, `/answers`), para o vencido liberar o estudo avulso.
+    """
+    still_open, abandoned_any = expire_abandoned_mock_exams(uow, user_id, now)
+    if abandoned_any:
+        uow.commit()
+    return still_open
 
 
 class StartMockExamUseCase:
@@ -137,6 +161,18 @@ class StartMockExamUseCase:
         domain: DomainId | None = None,
         seed: int | None = None,
     ) -> tuple[MockExam, list[Question]]:
+        return run_with_retry(
+            lambda: self._execute_once(user_id, kind=kind, domain=domain, seed=seed)
+        )
+
+    def _execute_once(
+        self,
+        user_id: str,
+        *,
+        kind: MockExamKind,
+        domain: DomainId | None,
+        seed: int | None,
+    ) -> tuple[MockExam, list[Question]]:
         now = self._clock.now()
         effective_seed = int(now.timestamp() * 1_000_000) if seed is None else seed
 
@@ -144,9 +180,7 @@ class StartMockExamUseCase:
             if uow.users.get_by_id(user_id) is None:
                 raise NotFoundError(f"Aluno não encontrado: {user_id}")
 
-            in_progress, abandoned_any = expire_abandoned_mock_exams(uow, user_id, now)
-            if abandoned_any:
-                uow.commit()
+            in_progress = release_expired_mock_exams(uow, user_id, now)
 
             active_questions = uow.questions.list_active()
             attempts = uow.attempts.list_by_user(user_id)
@@ -154,9 +188,7 @@ class StartMockExamUseCase:
 
             if kind == "full":
                 if any(exam.kind == "full" for exam in in_progress):
-                    raise ConflictError(
-                        "Já existe um simulado completo em andamento para este aluno (INV-54)."
-                    )
+                    raise ConflictError(FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE)
 
                 self._ensure_bank_sufficient_for_full(active_questions)
 
@@ -343,6 +375,20 @@ class SubmitMockExamUseCase:
         answers: Mapping[str, Sequence[str]],
         finish_mode: Literal["manual", "automatic"] = "manual",
     ) -> MockExamResultData:
+        return run_with_retry(
+            lambda: self._execute_once(
+                user_id, mock_exam_id, answers=answers, finish_mode=finish_mode
+            )
+        )
+
+    def _execute_once(
+        self,
+        user_id: str,
+        mock_exam_id: str,
+        *,
+        answers: Mapping[str, Sequence[str]],
+        finish_mode: Literal["manual", "automatic"],
+    ) -> MockExamResultData:
         now = self._clock.now()
 
         with self._uow_factory() as uow:
@@ -354,7 +400,7 @@ class SubmitMockExamUseCase:
                 raise NotFoundError(f"Simulado não encontrado para este aluno: {mock_exam_id}")
 
             if exam.status != "in_progress":
-                raise ConflictError("Este simulado já foi finalizado ou abandonado (INV-27).")
+                raise ConflictError(MOCK_EXAM_ALREADY_CLOSED_MESSAGE)
 
             # Prazo e abandono sob demanda (D-07, D-49, D-50, INV-53)
             if exam.kind == "full" and exam.deadline_at is not None:
@@ -395,7 +441,6 @@ class SubmitMockExamUseCase:
             questions_by_qid: dict[str, Question] = {}
             graded_by_qid: dict[str, bool] = {}
             domain_by_qid: dict[str, DomainId] = {}
-            new_attempts: list[Attempt] = []
             attempts_by_qid: dict[str, Attempt] = {}
 
             for item in sorted(exam.items, key=lambda i: i.position):
@@ -420,25 +465,7 @@ class SubmitMockExamUseCase:
                     scored=item.scored,
                     response_time_seconds=None,
                 )
-                new_attempts.append(attempt)
                 attempts_by_qid[q.id] = attempt
-
-                # INV-23 / INV-70: todas as questões (inclusive não pontuadas) atualizam Leitner
-                existing_review = uow.review_states.get(user_id, q.id)
-                new_box = update_leitner(
-                    existing_review.box if existing_review is not None else None,
-                    is_correct,
-                )
-                uow.review_states.upsert(
-                    ReviewState(
-                        user_id=user_id,
-                        question_id=q.id,
-                        box=new_box,
-                        due_at=next_due(new_box, now),
-                    )
-                )
-
-            uow.attempts.add_many(new_attempts)
 
             if exam.kind == "full":
                 exam_score, _ = evaluate_full_mock_exam(exam.items, graded_by_qid, domain_by_qid)
@@ -450,6 +477,9 @@ class SubmitMockExamUseCase:
                 score_pct = band_res.accuracy_pct
                 estimated_scaled_score = None
 
+            # A transição em andamento -> finalizado é reivindicada ANTES de qualquer gravação de
+            # tentativa e de estado de revisão: o UPDATE condicional deixa só um envio concorrente
+            # passar (os demais recebem 409) e os perdedores nunca chegam a gravar.
             finished_exam = uow.mock_exams.finish(
                 exam.id,
                 finish_mode=finish_mode,
@@ -458,6 +488,30 @@ class SubmitMockExamUseCase:
                 estimated_scaled_score=estimated_scaled_score,
                 repeated_scored_count=repeated_scored_count,
             )
+
+            # Gravações em ordem de question_id: dois envios do mesmo aluno com questões em
+            # comum (completo + domínio) travam as mesmas linhas na mesma sequência.
+            ordered_qids = sorted(attempts_by_qid)
+            uow.attempts.add_many([attempts_by_qid[qid] for qid in ordered_qids])
+
+            # INV-23 / INV-70: todas as questões (inclusive não pontuadas) atualizam Leitner
+            existing_reviews = uow.review_states.get_many_locked(user_id, ordered_qids)
+            new_states: list[ReviewState] = []
+            for qid in ordered_qids:
+                previous = existing_reviews.get(qid)
+                new_box = update_leitner(
+                    previous.box if previous is not None else None,
+                    attempts_by_qid[qid].correct,
+                )
+                new_states.append(
+                    ReviewState(
+                        user_id=user_id,
+                        question_id=qid,
+                        box=new_box,
+                        due_at=next_due(new_box, now),
+                    )
+                )
+            uow.review_states.upsert_many(new_states)
             uow.commit()
 
         return _build_result_data(finished_exam, attempts_by_qid, questions_by_qid)
