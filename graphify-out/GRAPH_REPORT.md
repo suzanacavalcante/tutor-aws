@@ -51,13 +51,13 @@
 - Criação de simulado
 - Fixtures de teste
 - Agregados e invariantes
-- Outros: Persistência de AG-01 Aluno.
+- Aluno: persistência
 - DAS (aprovação)
 - HLD e C4
 - Router de estudo (/next, /answers)
-- Outros: _build_result_data()
+- Resultado do simulado
 - Processo do banco de questões
-- Outros: DomainId
+- Repositório de questões
 - Invariantes e concorrência (D-52, INV-63)
 - Logging estruturado
 - Dívida técnica
@@ -65,23 +65,23 @@
 - Decisões D-03, D-07 e D-08
 - Abandono de simulado vencido
 - Aluno, simulado e decisões D-15 e D-47
-- Outros: test_path_ids.py
-- Outros: ADR-0011 AWS cloud alvo, Terraform nao a
-- Outros: Upsert de Leitner em envios simultaneos 
-- Outros: AG-06 e AG-07 Conversa e Memoria longa (
-- Outros: GET /users/{id}/progress (GetProgressUse
-- Outros: AttemptRepository
+- Testes de ids de caminho
+- Dívida técnica e infra AWS
+- Fluxo de resposta e Leitner
+- Agregados de Conversa e Memória
+- Fluxos do estudo: next, answers e progress
+- Repositório de tentativas
 - Middleware de correlação
-- Outros: Campos proibidos (correct_keys, explanat
-- Outros: ADR-0014 Rascunho do simulado no Redis e
-- Outros: DAS: Design Approval Sheet
-- Outros: ADR-0009 Nota do simulado como estimativ
+- Campos proibidos e fronteira de confiança
+- Simulado: decisões e pendências do lote 1
+- DAS: aprovação por fase
+- exam_spec, nota e seed
 - Base ORM e itens de simulado
-- Outros: E2 user_id vem do codigo
-- Outros: Dúvidas de domínio em aberto e premissas
-- Outros: Documentation conventions (ADR/RFC numbe
-- Outros: study-api
-- Outros: Latency target p95 <= 10 s per turn (D-2
+- Threat model: user_id do código
+- Domínio: dúvidas e event storming
+- Convenções de documentação
+- study-api
+- Meta de latência p95 (D-28)
 
 ## God Nodes (most connected - your core abstractions)
 1. `Requisitos` - 63 edges
@@ -289,7 +289,7 @@ Nodes (5): app(), client(), db_engine(), db_session(), settings()
 Cohesion: 0.15
 Nodes (12): Agregados candidatos e invariantes, AG-02 Questao (Question), AG-03 Tentativa (Attempt), AG-04 Estado de revisao (ReviewState), Invariantes por issue da Fase 1, EV-05 QuestaoApresentada, EV-06 QuestaoRespondida, EV-07 RespostaCorrigida (+4 more)
 
-### Community 41 - "Outros: Persistência de AG-01 Aluno."
+### Community 41 - "Aluno: persistência"
 Cohesion: 0.25
 Nodes (6): UserRepository, User, UserORM, SQLAlchemyUserRepository, _to_user(), test_user_criar_ler_e_alterar_perfil()
 
@@ -305,7 +305,7 @@ Nodes (15): HLD: visao de alto nivel, agent-api (BC-02 Conversa, porta 8000), C4
 Cohesion: 0.14
 Nodes (5): next_questions(), review_queue(), submit_answer(), DueReviewEntry, GetReviewQueueUseCase
 
-### Community 45 - "Outros: _build_result_data()"
+### Community 45 - "Resultado do simulado"
 Cohesion: 0.22
 Nodes (8): _build_result_data(), MockExamResultData, QuestionFeedbackItem, DomainBandResult, evaluate_domain_band(), evaluate_full_mock_exam(), test_inv_55_faixa_por_dominio_nos_limites(), test_inv_70_nao_pontuadas_nunca_alteram_nota_nem_resultado_por_dominio()
 
@@ -313,7 +313,7 @@ Nodes (8): _build_result_data(), MockExamResultData, QuestionFeedbackItem, Domai
 Cohesion: 0.21
 Nodes (9): Como adicionar e corrigir questoes no banco, bank_version (SemVer por lote), Processo de adicao por lote (RN-11), Rascunhos gerados por LLM com revisao humana (ADR-0015), Sinais de cobertura e banco gasto, Banco que cresce com qualidade (relatorio, reporte, rascunhos), Banco de questoes (seed/questions.json), Rascunho de questao (LLM, nunca carregado pelo seed) (+1 more)
 
-### Community 47 - "Outros: DomainId"
+### Community 47 - "Repositório de questões"
 Cohesion: 0.23
 Nodes (4): SQLAlchemyQuestionRepository, _to_question(), test_rf_31_inv_71_recusa_explicada_e_log_estruturado(), test_inv_64_questao_inativa_sai_da_selecao_mas_mantem_tentativas()
 
@@ -333,47 +333,47 @@ Nodes (8): Invariantes de arquitetura INV-41 a INV-43 (fitness functions), BC-01
 Cohesion: 0.28
 Nodes (5): AG-01 Aluno (User), EV-04 AlunoCadastrado, EV-12 FatoMemorizado, EV-13 PerfilAlterado, História 1: o aluno se cadastra e define a data da prova
 
-### Community 55 - "Outros: test_path_ids.py"
+### Community 55 - "Testes de ids de caminho"
 Cohesion: 0.33
 Nodes (3): _forbid_database(), test_id_de_caminho_invalido_devolve_404_padronizado(), test_is_valid_path_id()
 
-### Community 56 - "Outros: ADR-0011 AWS cloud alvo, Terraform nao a"
+### Community 56 - "Dívida técnica e infra AWS"
 Cohesion: 0.25
 Nodes (8): ADR-0011 AWS cloud alvo, Terraform nao aplicada, Debito tecnico (registro vivo), Dados pessoais sem retencao automatica (RA-05), Dependencias transitivas da study-api nao fixadas, Embedder bge-small-en para fatos em pt-BR, Infraestrutura AWS nao aplicada (RA-06), Injecao de prompt sem prevencao infalivel (RA-09), Sem limite de taxa nem cota (RA-04)
 
-### Community 57 - "Outros: Upsert de Leitner em envios simultaneos "
+### Community 57 - "Fluxo de resposta e Leitner"
 Cohesion: 0.25
 Nodes (6): Upsert de Leitner em envios simultaneos sobrescreve caixa, Caixa de Leitner (revisao espacada), Abandono sob demanda de simulados vencidos (D-50), POST /users/{id}/answers (SubmitAnswerUseCase, guarda A3), GET /users/{id}/review-queue, Revisao espacada Leitner (update_leitner, next_due)
 
-### Community 58 - "Outros: AG-06 e AG-07 Conversa e Memoria longa ("
+### Community 58 - "Agregados de Conversa e Memória"
 Cohesion: 0.29
 Nodes (6): AG-06 e AG-07 Conversa e Memoria longa (candidatos fracos, portas), Glossario (linguagem ubiqua), Gabarito (correct_keys), Memoria curta (Redis) e memoria longa (Mem0), Termos ambiguos (dominio, resposta, gabarito, historico, nivel, nota, sessao, memoria, rascunho), Tutor (agente LLM, grafo recall-agent-remember)
 
-### Community 59 - "Outros: GET /users/{id}/progress (GetProgressUse"
+### Community 59 - "Fluxos do estudo: next, answers e progress"
 Cohesion: 0.29
 Nodes (8): GET /users/{id}/progress (GetProgressUseCase, 10 SELECT), POST /users/{id}/questions/next (serve_many, upsert, deadlock), Regras das nao pontuadas (RN-10, D-52), pick_next_questions (selecao de questoes), Pontos fracos, repetidas e prontidao (readiness), Retry e translate_transient_errors (deadlock 40P01, 40001), rules.py (regras puras de dominio), Snapshot unico REPEATABLE READ no progresso
 
-### Community 62 - "Outros: Campos proibidos (correct_keys, explanat"
+### Community 62 - "Campos proibidos e fronteira de confiança"
 Cohesion: 0.33
 Nodes (5): Campos proibidos (correct_keys, explanation, why_wrong), Fluxo pedir questao, S1 Schemas sem campos proibidos, Fronteira de confianca (campos proibidos so na study-api e postgres), AM-12 Campos proibidos chegam ao LLM, log ou trace
 
-### Community 63 - "Outros: ADR-0014 Rascunho do simulado no Redis e"
+### Community 63 - "Simulado: decisões e pendências do lote 1"
 Cohesion: 0.33
 Nodes (7): ADR-0014 Rascunho do simulado no Redis e envio automatico, RF-31 Recusa do simulado completo com banco insuficiente, Threat model (riscos aceitos RA-01 a RA-11), finish_mode do submit vem do cliente, Lote 1 do banco: questoes obsoletas, dificuldade e vies de formato, Sem autenticacao: user_id nao prova o aluno (RA-01), Endpoints de simulado (/mock-exams, submit, GET)
 
-### Community 64 - "Outros: DAS: Design Approval Sheet"
+### Community 64 - "DAS: aprovação por fase"
 Cohesion: 0.33
 Nodes (6): DAS: Design Approval Sheet, Aprovacao por fase, Fase 0.5 Arquitetura e Dominio (aprovada 2026-11-26), Fases 0 a 8 do projeto (status por fase), Regra de atualizacao do DAS, requisitos.md (fonte unica dos requisitos)
 
-### Community 65 - "Outros: ADR-0009 Nota do simulado como estimativ"
+### Community 65 - "exam_spec, nota e seed"
 Cohesion: 0.33
 Nodes (6): ADR-0009 Nota do simulado como estimativa linear, Allowlist de services do teste do seed estatica, exam_spec.py (valores do CLF-C02, fonte unica), grade, score_exam e faixas por dominio, Composicao e selecao do simulado (maior resto), Seed do banco de questoes e carregador idempotente (load_seed)
 
-### Community 67 - "Outros: E2 user_id vem do codigo"
+### Community 67 - "Threat model: user_id do código"
 Cohesion: 0.67
 Nodes (3): E2 user_id vem do codigo, RNF-05 Resistencia a prompt injection e abuso de tools, AM-06 Abuso de tools com user_id ou question_id alheio
 
-### Community 68 - "Outros: Dúvidas de domínio em aberto e premissas"
+### Community 68 - "Domínio: dúvidas e event storming"
 Cohesion: 1.00
 Nodes (3): Dúvidas de domínio em aberto e premissas, Event Storming (simplificado), Domain Storytelling
 
@@ -385,7 +385,7 @@ Nodes (3): Dúvidas de domínio em aberto e premissas, Event Storming (simplific
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MockExam` connect `Repositório de simulados` to `Simulado: não pontuadas e tempo`, `Camada de aplicação e portas`, `Portas, retry e stdlib`, `Item de simulado e testes de progresso`, `Criação de simulado`, `Modelos ORM`, `Health e protocolos`, `Regras de simulado, nota e faixas`, `Outros: _build_result_data()`, `Dependências SQLAlchemy`?**
+- **Why does `MockExam` connect `Repositório de simulados` to `Simulado: não pontuadas e tempo`, `Camada de aplicação e portas`, `Portas, retry e stdlib`, `Item de simulado e testes de progresso`, `Criação de simulado`, `Modelos ORM`, `Health e protocolos`, `Regras de simulado, nota e faixas`, `Resultado do simulado`, `Dependências SQLAlchemy`?**
   _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 28 inferred relationships involving `ValidationError` (e.g. with `register_exception_handlers()` and `StartMockExamUseCase`) actually correct?**
   _`ValidationError` has 28 INFERRED edges - model-reasoned connections that need verification._
@@ -393,7 +393,7 @@ _Questions this graph is uniquely positioned to answer:_
   _105 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Simulado: não pontuadas e tempo` be split into smaller, more focused modules?**
   _Cohesion score 0.05938375350140056 - nodes in this community are weakly interconnected._
-- **Why does `Requisitos` connect `Requisitos e cenários de qualidade` to `Outros: DAS: Design Approval Sheet`, `Estilo arquitetural`, `Outros: E2 user_id vem do codigo`, `HLD e C4`, `Cloud AWS e custo`, `System design e campos proibidos`, `Threat model e riscos`?**
+- **Why does `Requisitos` connect `Requisitos e cenários de qualidade` to `DAS: aprovação por fase`, `Estilo arquitetural`, `Threat model: user_id do código`, `HLD e C4`, `Cloud AWS e custo`, `System design e campos proibidos`, `Threat model e riscos`?**
   _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `Question` (e.g. with `to_question_public()` and `QuestionRepository`) actually correct?**
   _`Question` has 21 INFERRED edges - model-reasoned connections that need verification._
