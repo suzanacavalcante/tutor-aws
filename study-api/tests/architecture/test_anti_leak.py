@@ -13,6 +13,10 @@ Cobre INV-10, INV-62, INV-69, RNF-01, RF-04 e RF-09:
 Limitações conhecidas: `GET /mock-exams/{id}` em andamento e `/topics` não entram na varredura
 de JSON bruto (só o contrato dos schemas); a checagem de listas iguais a `correct_keys` só vê
 listas inteiras de letras, não respostas codificadas ou reordenadas em texto.
+A varredura de letras marcaria como vazamento um campo legítimo como `selected: ["A"]` ou
+`scored` de simulado finalizado; por isso `POST /mock-exams/{id}/submit` e
+`GET /mock-exams/{id}` finalizado não entram na varredura e, se entrarem, exigirão uma lista
+de campos permitidos.
 """
 
 import re

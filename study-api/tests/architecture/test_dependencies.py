@@ -13,6 +13,10 @@ Limitações conhecidas da análise estática com `ast` (registradas também no 
   infere o `response_model` da anotação (comportamento correto, coberto por autoteste).
 - `GET /mock-exams/{id}` em andamento e `/topics` não entram na varredura de JSON bruto de
   `test_anti_leak.py`; ficam cobertos só pelo contrato dos schemas.
+- A pureza de `rules.py` é análise estática de nomes: proíbe `import *`, atribuir módulo importado
+  a outro nome e `Random(None)`, mas não segue atribuições indiretas além de módulo (por exemplo,
+  `f = obj.metodo` ou guardar um módulo em lista/dicionário/atributo); `getattr` já é proibido.
+- Varredura anti-vazamento de letras: ver as limitações em `test_anti_leak.py`.
 """
 
 import ast
@@ -186,12 +190,33 @@ def _dotted(node: ast.expr, aliases: dict[str, str]) -> str | None:
     return None
 
 
+def _seed_e_none(call: ast.Call) -> bool:
+    """True se a seed passada ao construtor é a constante `None` (posicional ou por keyword)."""
+    valores = [*call.args[:1], *(kw.value for kw in call.keywords if kw.arg in ("x", "seed"))]
+    return any(isinstance(v, ast.Constant) and v.value is None for v in valores)
+
+
 def find_rules_purity_violations(source: str) -> list[str]:
     """Pureza de `rules.py` (INV-42, RNF-15): sem I/O, relógio global, `random` global ou
     imports dinâmicos. Resolve aliases e cadeias de atributo antes de comparar."""
     tree = ast.parse(source)
     aliases = _import_aliases(tree)
     violations: list[str] = []
+    modulos = {
+        a.asname or a.name.split(".")[0]
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Import)
+        for a in n.names
+    }
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
+            violations.append(f"import com curinga proibido: from {node.module} import *")
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            valor = node.value
+            if isinstance(valor, ast.Name) and valor.id in modulos:
+                # `r = random; r.shuffle(x)` esconderia o módulo atrás de um nome novo.
+                violations.append(f"atribuição de módulo importado a outro nome: {valor.id}")
 
     for mod in sorted(_imports_in_source(source, ["app", "domain"])):
         if mod.split(".")[0] in _FORBIDDEN_RULES_IO_MODULES:
@@ -216,6 +241,8 @@ def find_rules_purity_violations(source: str) -> list[str]:
         elif name == "random.Random":
             if sem_args:
                 violations.append("random.Random() sem seed explícita")
+            elif _seed_e_none(node):
+                violations.append("random.Random(None) equivale a sem seed")
         elif name.startswith("random.") and name.split(".")[-1] in _FORBIDDEN_GLOBAL_RANDOM_FUNCS:
             violations.append(f"chamada global de random proibida: {name}()")
 
@@ -374,6 +401,15 @@ def test_autoteste_regra_3_detecta_acoplamento_api_e_infrastructure() -> None:
         "from random import Random as R\nrng = R()\n",
         "import random\nrng = random.Random()\n",
         "import random\nrng = random.SystemRandom()\n",
+        "from os import *\n",
+        "from random import *\n",
+        "import random\nr = random\nr.shuffle([1, 2])\n",
+        "import random as rnd\nr = rnd\n",
+        "import random\nr: object = random\n",
+        "import random\nrng = random.Random(None)\n",
+        "import random\nrng = random.Random(seed=None)\n",
+        "import random\nrng = random.Random(x=None)\n",
+        "from random import Random\nrng = Random(None)\n",
         "from random import choice\nchoice([1, 2])\n",
         "from random import choice as c\nc([1, 2])\n",
         "import secrets\n",
