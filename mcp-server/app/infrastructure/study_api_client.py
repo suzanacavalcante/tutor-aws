@@ -1,16 +1,18 @@
 """Cliente HTTP resiliente da Study API sobre `httpx` (D-38, P-03, Q-02, issue #26).
 
 Único módulo do `mcp-server` que importa `httpx`.
-- Prazo TOTAL por tentativa (default 1,5 s): o timeout do `httpx` é por fase, então o corpo é
-  lido em streaming com checagem de `time.monotonic` (servidor gotejante vira `timeout`).
-- Timeout curto (default 1,5 s por tentativa) e 1 retry com backoff apenas para métodos
-  seguros (`GET`) e para a exceção explícita `POST /users/{id}/questions/next` (D-26, P-03).
+- Prazo total aproximado por tentativa (default 1,5 s): o timeout do `httpx` é por fase, então o
+  corpo é lido em streaming com checagem de `time.monotonic` a cada pedaço recebido. Corpo
+  gotejado pode passar de 1,5 s e cabeçalhos gotejados não têm limite (prazo real: #27).
+- 1 retry com backoff apenas para métodos seguros (`GET`) e para a exceção explícita
+  `POST /users/{id}/questions/next` (D-26, P-03).
 - Nunca repete `POST /users`, `PATCH /users/{id}`, `POST /answers`, `POST /mock-exams` nem
   `POST /mock-exams/{id}/submit`.
 - Traduz qualquer erro para `{"ok": False, "error": ..., "message": ..., "status": ...}` sem
   vazar URL interna, headers ou traceback; nunca levanta exceção não tratada.
 """
 
+import functools
 import http
 import json
 import logging
@@ -91,8 +93,30 @@ def _valid_shortages(raw: Any) -> list[dict[str, Any]]:
     return valid
 
 
+class _InvalidIdError(ValueError):
+    """Id vazio, `.` ou `..`: o httpx normalizaria o caminho e chegaria a outra rota."""
+
+
+_INVALID_ID_MSG = "Identificador inválido para o serviço de estudo."
+
+
 def _encode_segment(value: str) -> str:
+    # `quote(safe="")` cobre `/`, `?`, `#` e `%`, mas não os dot-segments, que o httpx colapsa
+    # (`/users/..` viraria `/`); por isso são rejeitados localmente, sem chamar a API.
+    if value in ("", ".", ".."):
+        raise _InvalidIdError(value)
     return quote(value, safe="")
+
+
+def _guard_ids(method: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(method)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return method(*args, **kwargs)
+        except _InvalidIdError:
+            return make_error_dict("validation_error", _INVALID_ID_MSG, status=None)
+
+    return wrapper
 
 
 class HttpxStudyApiClient:
@@ -145,10 +169,12 @@ class HttpxStudyApiClient:
             payload["exam_date"] = exam_date
         return self._request_dict("POST", "/users", json_body=payload, retryable=False)
 
+    @_guard_ids
     def get_user(self, user_id: str) -> dict[str, Any]:
         path = f"/users/{_encode_segment(user_id)}"
         return self._request_dict("GET", path, retryable=True)
 
+    @_guard_ids
     def update_user(
         self,
         user_id: str,
@@ -170,6 +196,7 @@ class HttpxStudyApiClient:
         path = f"/users/{_encode_segment(user_id)}"
         return self._request_dict("PATCH", path, json_body=payload, retryable=False)
 
+    @_guard_ids
     def next_questions(
         self,
         user_id: str,
@@ -187,6 +214,7 @@ class HttpxStudyApiClient:
         # Exceção explícita da P-03/D-26: repetir apenas renova `served_at`
         return self._request("POST", path, json_body=payload, retryable=True)
 
+    @_guard_ids
     def submit_answer(
         self,
         user_id: str,
@@ -198,10 +226,12 @@ class HttpxStudyApiClient:
         payload = {"question_id": question_id, "selected": selected}
         return self._request_dict("POST", path, json_body=payload, retryable=False)
 
+    @_guard_ids
     def get_review_queue(self, user_id: str) -> dict[str, Any]:
         path = f"/users/{_encode_segment(user_id)}/review-queue"
         return self._request_dict("GET", path, retryable=True)
 
+    @_guard_ids
     def start_mock_exam(
         self,
         user_id: str,
@@ -215,6 +245,7 @@ class HttpxStudyApiClient:
         path = f"/users/{_encode_segment(user_id)}/mock-exams"
         return self._request_dict("POST", path, json_body=payload, retryable=False)
 
+    @_guard_ids
     def submit_mock_exam(
         self,
         user_id: str,
@@ -229,10 +260,12 @@ class HttpxStudyApiClient:
         payload = {"answers": answers, "finish_mode": finish_mode}
         return self._request_dict("POST", path, json_body=payload, retryable=False)
 
+    @_guard_ids
     def get_mock_exam_result(self, user_id: str, mock_exam_id: str) -> dict[str, Any]:
         path = f"/users/{_encode_segment(user_id)}/mock-exams/{_encode_segment(mock_exam_id)}"
         return self._request_dict("GET", path, retryable=True)
 
+    @_guard_ids
     def get_progress(self, user_id: str) -> dict[str, Any]:
         path = f"/users/{_encode_segment(user_id)}/progress"
         return self._request_dict("GET", path, retryable=True)

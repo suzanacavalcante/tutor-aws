@@ -133,10 +133,17 @@ def test_resposta_que_termina_apos_o_prazo_vira_timeout() -> None:
         assert client.health()["error"] == "timeout"
 
 
-def test_corpo_gigante_vira_erro_inesperado_sem_excecao() -> None:
-    big = httpx.Response(200, content=b"x" * 1_100_000)
-    with _client(lambda req: big) as client:
+def test_corpo_json_valido_acima_de_1_mib_vira_erro_inesperado() -> None:
+    big = b'{"a":"' + b"x" * 1_100_000 + b'"}'
+    with _client(lambda req: httpx.Response(200, content=big)) as client:
         assert client.health()["error"] == "unexpected_error"
+
+
+def test_corpo_json_valido_de_exatamente_1_mib_e_aceito() -> None:
+    exato = b'{"a":"' + b"x" * (1_048_576 - len(b'{"a":""}')) + b'"}'
+    assert len(exato) == 1_048_576
+    with _client(lambda req: httpx.Response(200, content=exato)) as client:
+        assert len(client.health()["a"]) == 1_048_576 - len(b'{"a":""}')
 
 
 def test_json_aninhado_demais_vira_erro_inesperado() -> None:
@@ -359,6 +366,11 @@ def test_409_valida_reason_e_shortages() -> None:
     assert res["reason"] == "domain_short"
     assert res["shortages"] == [{"domain": "billing", "missing": 2}]
 
+    muitos = {"detail": "x", "shortages": [{"domain": "d", "missing": i} for i in range(25)]}
+    with _client(lambda req: httpx.Response(409, json=muitos)) as client:
+        res = client.start_mock_exam("u1")
+    assert [item["missing"] for item in res["shortages"]] == list(range(20))
+
     hostil = {"detail": "x", "reason": "falha em http://db:5432", "shortages": "nada"}
     with _client(lambda req: httpx.Response(409, json=hostil)) as client:
         res = client.start_mock_exam("u1")
@@ -479,3 +491,51 @@ def test_make_error_dict_nao_sobrescreve_campos_padrao() -> None:
 
     res = make_error_dict("conflict", "m", status=409, extra={"ok": True, "reason": "r"})
     assert res == {"ok": False, "error": "conflict", "message": "m", "status": 409, "reason": "r"}
+
+
+# --- Dot-segments e ids vazios: rejeitados localmente, nunca chegam a outra rota ------
+
+IDS_PERIGOSOS = [".", "..", ""]
+IDS_CODIFICAVEIS = {"%2e%2e": "%252e%252e", "..%2f": "..%252f", "a..": "a..", "...": "..."}
+METODOS_COM_ID: list[tuple[str, Callable[[HttpxStudyApiClient, str], Any]]] = [
+    ("get_user", lambda c, i: c.get_user(i)),
+    ("update_user", lambda c, i: c.update_user(i, name="B")),
+    ("next_questions", lambda c, i: c.next_questions(i)),
+    ("submit_answer", lambda c, i: c.submit_answer(i, question_id="q", selected=["A"])),
+    ("get_review_queue", lambda c, i: c.get_review_queue(i)),
+    ("start_mock_exam", lambda c, i: c.start_mock_exam(i)),
+    ("submit_mock_exam_user", lambda c, i: c.submit_mock_exam(i, "m1", answers={})),
+    ("submit_mock_exam_mid", lambda c, i: c.submit_mock_exam("u1", i, answers={})),
+    ("get_mock_exam_result_user", lambda c, i: c.get_mock_exam_result(i, "m1")),
+    ("get_mock_exam_result_mid", lambda c, i: c.get_mock_exam_result("u1", i)),
+    ("get_progress", lambda c, i: c.get_progress(i)),
+]
+
+
+@pytest.mark.parametrize(("nome", "chamada"), METODOS_COM_ID, ids=[n for n, _ in METODOS_COM_ID])
+def test_ids_dot_segment_ou_vazio_sao_rejeitados_sem_chamar_a_api(
+    nome: str, chamada: Callable[[HttpxStudyApiClient, str], Any]
+) -> None:
+    paths: list[bytes] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.raw_path)
+        return httpx.Response(200, json={})
+
+    with _client(handler) as client:
+        for hostil in IDS_PERIGOSOS:
+            res = chamada(client, hostil)
+            assert res == {
+                "ok": False,
+                "error": "validation_error",
+                "message": "Identificador inválido para o serviço de estudo.",
+                "status": None,
+            }
+        assert paths == []  # nenhuma requisição saiu
+
+        for hostil in IDS_CODIFICAVEIS:
+            chamada(client, hostil)
+    assert len(paths) == len(IDS_CODIFICAVEIS)
+    for path, codificado in zip(paths, IDS_CODIFICAVEIS.values(), strict=True):
+        assert codificado.encode() in path  # id literal e codificado, nunca normalizado
+        assert path.startswith(b"/users/")
