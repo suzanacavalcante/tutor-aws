@@ -66,15 +66,15 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - [x] `grade` (inclui multi-select; #17)
   - [x] `score_exam`, faixas por domínio, ponto fraco e limiar de repetidas (no completo, só sobre as 50 pontuadas: RN-10, ADR-0009; #17)
   - [x] `readiness` (#17)
-- [ ] **1.5 Seed.** Lote 1 (#18 — concluído, aguardando revisão factual no PR): 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Lote 2 (#76): ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
-- [ ] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
-- [ ] **1.7 Testes.**
+- [ ] **1.5 Seed.** Lote 1 (#18) entregue: 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Segue aberto: a **revisão factual das 65 questões por quem responde pelo projeto** (depende de aprovação) e o **lote 2 (#76)**, fase futura: ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
+- [x] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
+- [x] **1.7 Testes.**
   - Unitários das regras.
   - Integração da API com o banco.
   - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos e mínimo por domínio (falha abaixo de 16, 19, 22 e 8; avisa abaixo de 32, 38, 44 e 16: D-58, #23).
   - Anti-vazamento: varredura do JSON bruto de `questions/next`, `review-queue` e da criação de simulado (RNF-01); o marcador de questão não pontuada também não aparece na criação de simulado nem no `progress` (RN-10, INV-69).
   - **Fitness functions (teste de arquitetura):** o domínio não importa FastAPI nem SQLAlchemy, e os schemas públicos nunca contêm `correct_keys`.
-- [ ] **1.8 Docs:** LLD da study-api, ADRs do serviço, DAS atualizado.
+- [x] **1.8 Docs:** LLD da study-api (fechado na #25), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e DAS atualizado. A **aprovação do fechamento da Fase 1** é de quem responde pelo projeto e segue pendente. Fora do escopo da Fase 1: p95 < 300 ms sob carga (RNF-13, QA-09, não medido) e CI com Postgres (ver [débito técnico](docs/debito-tecnico.md)).
 
 **Entrega:** resultado do `pytest`. O usuário revisa as questões do seed.
 

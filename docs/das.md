@@ -75,10 +75,10 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-10 | Must | F3-04 (#32), F3-07 (#35), F6-02 (#44) | ADR-0002, ADR-0005, ADR-0012 | D-20 | agent-api, Compose e configuração | a definir (QA-04) | planejado |
 | RNF-11 | Must | F3-01 (#29), F3-07 (#35) | ADR-0003, ADR-0014 | D-03, D-27, D-48, Q-03 | agent-api | a definir (QA-07) | planejado |
 | RNF-12 | Must | F3-06 (#34), F3-07 (#35) | -- | P-02, [system design, seções 4 e 5](arquitetura/system-design.md#5-falhas-e-degradação) | agent-api | a definir (QA-08) | planejado |
-| RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | a definir (QA-09) | planejado |
+| RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (parcial: sem N+1 comprovado: 10 SELECT fixos com 3000 tentativas); p95 < 300 ms sob carga (QA-09) **não medido** | implementado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
 | RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | `test_dependencies.py` (#12, #24), `test_pick_next_questions.py`, `test_leitner.py`, `test_exam_rules.py` | verificado |
-| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | a definir | planejado |
+| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global (510 passed, 8 skipped), 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
@@ -90,7 +90,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-25 | Must | F1-08 (#18), F3-05 (#33), F4-01 (#36), F6-03 (#45) | ADR-0010 | -- | study-api, agent-api, eval, Compose e configuração | a definir (QA-15) | planejado |
 | RNF-26 | Should | F6-01 (#43), F6-02 (#44) | ADR-0003, ADR-0005, ADR-0011 | -- | Compose e configuração | a definir (QA-16) | planejado |
 | RNF-27 | Must | F7-01 (#48) | ADR-0005, ADR-0009 | -- | README | a definir | planejado |
-| RNF-28 | Must | F1-15 (#25), F2-03 (#28), F3-07 (#35), F5-04 (#42), F7-01 (#48) | -- | [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases) | study-api, mcp-server, agent-api, frontend, README | a definir | planejado |
+| RNF-28 | Must | F1-15 (#25), F2-03 (#28), F3-07 (#35), F5-04 (#42), F7-01 (#48) | -- | [DoD do ROADMAP](../ROADMAP.md#definition-of-done-dod-comum-a-todas-as-fases) | study-api, mcp-server, agent-api, frontend, README | parcial: DoD da Fase 1 (`study-api`) cumprido na #25; demais fases a definir | planejado |
 | RNF-29 | Should | F6-05 (#47), F8-01 (#49), F8-03 (#51) | -- | -- | docs | a definir | planejado |
 | RNF-30 | Should | F6-04 (#46), F7-01 (#48) | -- | D-43, D-53 | segurança (análise estática e auditoria), README | a definir | planejado |
 
@@ -147,6 +147,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) | RC-04, RF-07, RF-15, RNF-02, RNF-05, RNF-06 | agent-api (nó de guarda) | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 | [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) | RF-10, RF-29, RNF-11, RNF-24 | agent-api, Redis | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 | [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | aceito (2026-11-26) | RC-02, RC-04, RF-03, RF-32, RF-33, RF-36, RN-08, RN-11, RN-12, RNF-02, RNF-17 | ferramenta de rascunhos (fora dos serviços), study-api (seed) | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
+| [ADR-0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1 | RF-10, RF-12, RF-13, RNF-13, RNF-28, INV-54 | study-api | não |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md) | aceita por delegação em 2026-11-25 (aprovada por quem responde pelo projeto em 2026-11-25); registro no ADR-0013 | (citados) RC-02, RC-04, RF-04, RF-06, RF-07, RF-14, RF-16, RF-18, RNF-01, RNF-02, RNF-04, RNF-05, RNF-07, RNF-15, RNF-24 | agent-api, mcp-server, study-api | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 
 ### 1.6 Issues
@@ -227,7 +228,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | Critério (issue #10) | Resultado |
 |---|---|
 | Nenhum requisito Must sem decisão ou componente | Atendido: todo Must tem ADR, D/Q/P ou documento de desenho e ao menos um componente. Sem ADR, só com D/Q/P ou documento: RF-01, RF-02, RF-05, RF-08, RF-11, RF-12, RF-13, RF-19, RF-21, RNF-09, RNF-12, RNF-13 e RNF-28 (nenhum exige ADR: são regras de domínio, contratos ou critérios de fase) |
-| Todo ADR (0001 a 0015) em ao menos uma linha, com status vigente | Atendido: [seção 1.5](#15-adrs-e-rfc); cada ADR também aparece nas linhas dos requisitos da sua linha "Requisitos" |
+| Todo ADR (0001 a 0016) em ao menos uma linha, com status vigente | Atendido: [seção 1.5](#15-adrs-e-rfc); cada ADR também aparece nas linhas dos requisitos da sua linha "Requisitos" |
 | P-10 com desfecho | [Seção 2](#2-trade-offs-t-01-a-t-08-p-10) |
 | Fase 0.5 aprovada antes de qualquer issue da Fase 1 | Pendente: [seção 7](#7-aprovação-por-fase) |
 
