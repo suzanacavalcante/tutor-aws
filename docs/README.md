@@ -14,7 +14,9 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [arquitetura/system-design.md](arquitetura/system-design.md) | Fluxos críticos, orçamento de latência, falhas, consistência, dados, capacidade, observabilidade e guardrails |
 | [arquitetura/cloud-aws.md](arquitetura/cloud-aws.md) | Implantação na AWS: mapa de serviços (com alternativas), segurança, região, Bedrock, custo por ambiente (proposta; não aplicada) |
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
-| [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`) |
+| [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`); existe o [LLD da study-api](lld/study-api.md) (LLD concluído; fechamento da fase aguarda aprovação) |
+| [banco-de-questoes.md](banco-de-questoes.md) | Guia para adicionar e corrigir questões em `study-api/seed/questions.json` |
+| [../study-api/README.md](../study-api/README.md) | Como instalar, configurar, rodar e testar a study-api (único serviço implementado) |
 | [adr/](adr/0000-template.md) | Decisões de arquitetura (template em `0000-template.md`; lista dos ADRs na seção [ADRs](#adrs)) |
 | [rfc/](rfc/0000-template.md) | Propostas para discussão (template em `0000-template.md`; lista das RFCs na seção [RFCs](#rfcs)) |
 | [seguranca/](seguranca/README.md) | Threat model e documentos de segurança; [threat-model.md](seguranca/threat-model.md) é o threat model v1 (OWASP Top 10, ameaças de LLM, riscos aceitos) |
