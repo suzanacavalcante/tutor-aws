@@ -40,13 +40,19 @@ flowchart TB
 
 ## 3. Política de resiliência e tradução de erros (P-03, Q-02, RNF-09)
 
-- **Timeout por tentativa:** `1.5 s` (`STUDY_API_TIMEOUT_SECONDS`).
-- **Retry com backoff (`STUDY_API_MAX_RETRIES = 1`, `STUDY_API_RETRY_BACKOFF_SECONDS = 0.2`):**
-  - **Permitido** apenas em erros transitórios (`5xx`, `TimeoutException`, `ConnectError`/`NetworkError`) para métodos `GET` e para a exceção explícita `POST /users/{id}/questions/next` (desde a `D-26`, repetir apenas renova `served_at` em `served_questions`).
-  - **Proibido** em `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/answers`, `POST /users/{id}/mock-exams`, `POST /users/{id}/mock-exams/{mid}/submit` e em qualquer erro `4xx` (`404`, `409`, `422`).
-- **Formato padronizado de erro:** `{"ok": False, "error": "<tipo>", "message": "<mensagem em pt-BR>", "status": <http ou null>}` (no `409` do `RF-31`, preserva `reason` e `shortages`).
-- **Anti-vazamento operacional:** `sanitize_message` bloqueia URLs internas (`http://`, `https://`), headers e tracebacks antes de devolver a mensagem ao LLM.
-- **Observabilidade:** `X-Request-ID` propagado a partir do `ContextVar` (`correlation_id_ctx`) ou gerado por UUID, registrado em log JSON estruturado.
+- **Prazo por tentativa:** `1.5 s` (`STUDY_API_TIMEOUT_SECONDS`). O timeout do `httpx` vale por fase (um servidor que goteja bytes o contornava: 35 s medidos pelo QA), então o cliente lê o corpo em streaming e confere `time.monotonic` a cada pedaço; passado o prazo total, a tentativa vira `timeout`. Corpo acima de 1 MiB ou JSON aninhado demais vira `unexpected_error`. Limite conhecido: gotejar os cabeçalhos ainda só é limitado pelo timeout por leitura do `httpx`.
+- **Retry com backoff linear (`STUDY_API_MAX_RETRIES = 1`, `STUDY_API_RETRY_BACKOFF_SECONDS = 0.2`; espera = backoff x nº da tentativa):**
+  - **Permitido** apenas em erros transitórios (`5xx`, timeout, `ConnectError`/`NetworkError`/`RemoteProtocolError`) para métodos `GET` e para a exceção explícita `POST /users/{id}/questions/next` (desde a `D-26`, repetir apenas renova `served_at` em `served_questions`).
+  - **Proibido** em `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/answers`, `POST /users/{id}/mock-exams`, `POST /users/{id}/mock-exams/{mid}/submit` e em qualquer `4xx`.
+  - **Pior caso de uma tool com retry:** 2 x 1,5 s + 0,2 s = **3,2 s** (a P-03 e o RNF-09 contam 3 s; observação registrada no [DAS](../das.md#6-riscos-aceitos-e-pendências), requisito inalterado).
+- **Formato padronizado de erro:** `{"ok": False, "error": "<tipo>", "message": "<mensagem em pt-BR>", "status": <http ou null>}`; o `409` do `RF-31` preserva `reason` (só `[a-z_]` até 40 caracteres) e `shortages` (só itens com `domain` texto e `missing` inteiro).
+- **Códigos:** `404` `not_found`; `409` `conflict`; `422` `validation_error`; `429` `rate_limited`; demais `4xx` (400, 401, 403, 405...) `request_rejected` ("Requisição não aceita pela API de estudo."); `5xx` `upstream_error`; timeout `timeout`; conexão `unavailable`. Viram `unexpected_error`: resposta `2xx` com JSON inválido ou fora do formato, corpo grande demais, `3xx`/`1xx`, e qualquer exceção não prevista do cliente.
+- **Anti-vazamento operacional:** `sanitize_message` é uma **lista de bloqueio com teto de 300 caracteres** (não uma lista de permissão): barra qualquer `esquema://`, `//host`, `www.`, host:porta, IPv4/IPv6, caminhos Windows/POSIX e arquivos internos (`.py`, `.db`...), `bearer`, `x-request-id`, `api_key`, nomes de módulo/exceção (`sqlalchemy`, `psycopg`, `app.x`, `X.Error`) e traceback; o resto devolve o fallback pt-BR. Além disso, o `detail` genérico do framework em inglês (ex.: "Not Found") cai no fallback. Texto novo e inesperado fora da lista passa se tiver até 300 caracteres: por isso a lista cresce com os casos do QA.
+- **`X-Request-ID`:** o valor do `ContextVar` só vai ao header se casar `^[A-Za-z0-9._-]{1,128}$` (regra da study-api); vazio, longo ou com `
+` gera `uuid4`.
+- **Observabilidade:** `X-Request-ID` validado (acima) e registrado em log JSON estruturado, sem corpo, nome, gabarito nem URL base.
+- **Pendências para a #27:** `time.sleep` e `httpx.Client` são síncronos e podem bloquear o loop do FastMCP assíncrono (decidir entre `AsyncClient` ou `run_in_threadpool`); o sucesso devolve o corpo da Study API sem `"ok": true` (decidir o envelope na #27).
+- **Testes:** só `httpx.MockTransport`, sem rede; a integração real com a `study-api` fica para a #28.
 
 ## 4. Decisões relacionadas
 

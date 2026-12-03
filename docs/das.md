@@ -294,6 +294,7 @@ Proposta da #10, em vigor desde a aprovação da Fase 0.5 em 2026-11-26 (seção
 
 - **Riscos aceitos:** todos no [débito técnico](debito-tecnico.md): RA-01 a RA-11 do [threat model](seguranca/threat-model.md#10-riscos-aceitos), Langfuse v2 em fim de vida (ADR-0007), domínio sem oficina nem aluno real (PD-01, D-18), `user_id` perdido (D-55) e embedder voltado ao inglês (Q-05).
 - **Pendência que passa ao débito técnico:** as decisões da Fase 0.5 marcadas como "encaminhamento pendente" ainda não estão no corpo das issues de destino (linha nova no [débito técnico](debito-tecnico.md)).
+- **Observação da #26 sobre a P-03 e o RNF-09 (requisito inalterado):** o timeout do `httpx` é por fase, então o cliente impõe também um prazo total de 1,5 s por tentativa na leitura do corpo. O pior caso de uma tool com retry é 2 x 1,5 s + 0,2 s de backoff = 3,2 s, contra os 3 s da conta do RNF-09 (a sobra de 0,2 s fica dentro da sobrecarga de 0,5 s da conta, sem mudar o total de 10 s). A fase de cabeçalhos ainda depende só do timeout por leitura do `httpx`; a integração real e a medição ficam para a #28 e a #35. Detalhes no [LLD do mcp-server](lld/mcp-server.md#3-política-de-resiliência-e-tradução-de-erros-p-03-q-02-rnf-09).
 - **Premissas que seguem:** T-06 e T-08 (seção 2); P-01 a P-11 de [requisitos.md](requisitos.md#91-premissas-assumidas).
 
 ## 7. Aprovação por fase
