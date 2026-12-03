@@ -56,6 +56,8 @@ As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/
 ## Fase 1: study-api (porta 8001)
 Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de uso), `infrastructure` (SQLAlchemy, HTTP).
 
+**Status (2026-12-02):** implementada (PRs #88 a #103 no `main`); 510 testes passando e 8 de PostgreSQL pulados no SQLite, cobertura de 96% (ver [LLD, seção 9](docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). **Fechamento pendente da aprovação de quem responde pelo projeto**; itens 1.5 (revisão factual das 65 questões; lote 2, #76) seguem abertos. Como rodar: [README da study-api](study-api/README.md).
+
 - [x] **1.1 Verificação do exame** (#11, conferido em 2026-11-27: CLF-C02 segue vigente, guia v1.3). Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
 - [x] **1.2 Esqueleto** (#12). `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
 - [x] **1.3 Modelos e schemas** (#13 e #14). `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` (`mock_exam_items` com `scored`), `ServedQuestion` com SQLAlchemy 2, repositórios e `UnitOfWork` (#13); schemas Pydantic públicos anti-vazamento com `Literal` e tratamento padronizado de erros (#14).
@@ -74,7 +76,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - Validação do seed: ids únicos, domínios válidos, `correct_keys` dentro das opções, `why_wrong` cobrindo as erradas, distribuição próxima dos pesos e mínimo por domínio (falha abaixo de 16, 19, 22 e 8; avisa abaixo de 32, 38, 44 e 16: D-58, #23).
   - Anti-vazamento: varredura do JSON bruto de `questions/next`, `review-queue` e da criação de simulado (RNF-01); o marcador de questão não pontuada também não aparece na criação de simulado nem no `progress` (RN-10, INV-69).
   - **Fitness functions (teste de arquitetura):** o domínio não importa FastAPI nem SQLAlchemy, e os schemas públicos nunca contêm `correct_keys`.
-- [x] **1.8 Docs:** LLD da study-api (fechado na #25), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e DAS atualizado. A **aprovação do fechamento da Fase 1** é de quem responde pelo projeto e segue pendente. Fora do escopo da Fase 1: p95 < 300 ms sob carga (RNF-13, QA-09, não medido) e CI com Postgres (ver [débito técnico](docs/debito-tecnico.md)).
+- [x] **1.8 Docs:** [README da study-api](study-api/README.md) (instalação, configuração, endpoints, testes), LLD da study-api (fechado na #25), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e DAS atualizado. A **aprovação do fechamento da Fase 1** é de quem responde pelo projeto e segue pendente. Fora do escopo da Fase 1: p95 < 300 ms sob carga (RNF-13, QA-09, não medido) e CI com Postgres (ver [débito técnico](docs/debito-tecnico.md)).
 
 **Entrega:** resultado do `pytest`. O usuário revisa as questões do seed.
 

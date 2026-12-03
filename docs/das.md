@@ -257,7 +257,7 @@ O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi co
 |---|---|---|---|---|
 | 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
 | 0.5 | Arquitetura e Domínio | aprovada | 2026-11-26 | DAS v1 (#10); aprovada por quem responde pelo projeto ([seção 7](#7-aprovação-por-fase)) |
-| 1 | study-api | não iniciada | | |
+| 1 | study-api | concluída (aguardando aprovação) | 2026-12-02 | Implementada e testada: 510 testes passando, 8 de PostgreSQL pulados no SQLite, cobertura de 96% ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 65 questões e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
 | 2 | mcp-server | não iniciada | | |
 | 3 | agent-api | não iniciada | | |
 | 4 | eval (E2E com BDD) | não iniciada | | |
