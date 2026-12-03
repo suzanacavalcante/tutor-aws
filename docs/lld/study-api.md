@@ -87,6 +87,8 @@ erDiagram
 
 ## 4. Contratos
 
+**Limitações conhecidas dos testes de arquitetura e anti-vazamento (#24):** a análise por `ast` só vê `import` explícito, então `importlib` e `__import__` não são detectados nas regras 1 a 3 (são proibidos em `rules.py` pela regra de pureza); `GET /mock-exams/{id}` em andamento e `/topics` não entram na varredura de JSON bruto de `test_anti_leak.py` (só têm o contrato de schema verificado); a varredura detecta chaves proibidas normalizadas (`correctKeys`, `correct-keys`), textos de explicação e listas de letras iguais ao `correct_keys` de alguma questão, mas não respostas codificadas ou reordenadas em texto; rota sem `response_model=` com anotação de retorno Pydantic é aceita, porque o FastAPI infere o contrato da anotação (comportamento correto, coberto por autoteste).
+
 Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em `tests/architecture/test_dependencies.py`). Os contratos completos vivem em `app/api/schemas.py` (`F1-04`, #14):
 
 | Contrato / Schema | Papel | Garantia anti-vazamento (`INV-10`, `INV-69`) |

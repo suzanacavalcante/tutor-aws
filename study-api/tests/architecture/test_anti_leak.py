@@ -9,8 +9,13 @@ Cobre INV-10, INV-62, INV-69, RNF-01, RF-04 e RF-09:
 - Verifica nos schemas Pydantic públicos (`model_fields` e `model_json_schema()`) que nenhum
   campo proibido é declarado.
 - Autotestes provam que introduzir um vazamento proposital faz a varredura falhar.
+
+Limitações conhecidas: `GET /mock-exams/{id}` em andamento e `/topics` não entram na varredura
+de JSON bruto (só o contrato dos schemas); a checagem de listas iguais a `correct_keys` só vê
+listas inteiras de letras, não respostas codificadas ou reordenadas em texto.
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -38,6 +43,13 @@ from app.infrastructure.db import create_db_engine
 from app.infrastructure.seed import DEFAULT_SEED_PATH
 from app.main import create_app
 
+# Literais próprios do teste: se a constante de produção encolher, o teste acusa.
+EXPECTED_PUBLIC_FIELDS: frozenset[str] = frozenset({"correct_keys", "explanation", "why_wrong"})
+EXPECTED_UNSCORED_FIELDS: frozenset[str] = frozenset(
+    {"scored", "unscored", "unscored_question_ids", "is_scored"}
+)
+EXPECTED_FORBIDDEN: frozenset[str] = EXPECTED_PUBLIC_FIELDS | EXPECTED_UNSCORED_FIELDS
+
 PUBLIC_SCHEMAS: tuple[type[BaseModel], ...] = (
     QuestionPublic,
     ReviewQueueItem,
@@ -60,42 +72,57 @@ class _FixedClock:
         return self.current
 
 
+def _normalize_key(key: object) -> str:
+    """`correctKeys`, `correct-keys` e `Correct_Keys` viram `correctkeys`."""
+    return re.sub(r"[_\-\s]", "", str(key).lower())
+
+
 def find_leaks_in_payload(
     payload: Any,
     *,
     forbidden_keys: frozenset[str],
     forbidden_substrings: tuple[str, ...] = (),
+    forbidden_lists: frozenset[tuple[str, ...]] = frozenset(),
     path: str = "$",
 ) -> list[str]:
-    """Varre recursivamente um JSON bruto procurando chaves proibidas ou textos vazados."""
+    """Varre recursivamente um JSON bruto procurando chaves proibidas (normalizadas), textos
+    vazados e listas de letras iguais ao `correct_keys` de uma questão (sob qualquer chave).
+
+    A mensagem nunca inclui o texto vazado: só índice e comprimento."""
     leaks: list[str] = []
+    normalized_forbidden = {_normalize_key(k) for k in forbidden_keys}
     if isinstance(payload, dict):
         for key, value in payload.items():
             current_path = f"{path}.{key}"
-            if key in forbidden_keys:
+            if _normalize_key(key) in normalized_forbidden:
                 leaks.append(f"chave proibida {key!r} em {current_path}")
             leaks.extend(
                 find_leaks_in_payload(
                     value,
                     forbidden_keys=forbidden_keys,
                     forbidden_substrings=forbidden_substrings,
+                    forbidden_lists=forbidden_lists,
                     path=current_path,
                 )
             )
     elif isinstance(payload, list):
+        if forbidden_lists and payload and all(isinstance(i, str) for i in payload):
+            if tuple(sorted(payload)) in forbidden_lists:
+                leaks.append(f"lista igual a correct_keys de uma questão em {path}")
         for idx, item in enumerate(payload):
             leaks.extend(
                 find_leaks_in_payload(
                     item,
                     forbidden_keys=forbidden_keys,
                     forbidden_substrings=forbidden_substrings,
+                    forbidden_lists=forbidden_lists,
                     path=f"{path}[{idx}]",
                 )
             )
     elif isinstance(payload, str) and forbidden_substrings:
-        for secret in forbidden_substrings:
+        for idx, secret in enumerate(forbidden_substrings):
             if secret and secret in payload:
-                leaks.append(f"texto proibido vazado em {path}: {secret[:40]!r}")
+                leaks.append(f"texto proibido #{idx} (comprimento {len(secret)}) vazado em {path}")
     return leaks
 
 
@@ -119,7 +146,7 @@ def _collect_schema_properties(json_schema: dict[str, Any]) -> set[str]:
 def test_schemas_publicos_nao_declaram_campos_proibidos_nem_marcador_nao_pontuada(
     schema_cls: type[BaseModel],
 ) -> None:
-    all_forbidden = FORBIDDEN_PUBLIC_FIELDS | FORBIDDEN_UNSCORED_FIELDS
+    all_forbidden = EXPECTED_FORBIDDEN
     direct_fields = set(schema_cls.model_fields.keys())
     assert direct_fields.isdisjoint(all_forbidden), (
         f"{schema_cls.__name__} declarou campos proibidos: {direct_fields & all_forbidden}"
@@ -130,6 +157,11 @@ def test_schemas_publicos_nao_declaram_campos_proibidos_nem_marcador_nao_pontuad
         f"JSON Schema de {schema_cls.__name__} expôs campos proibidos: "
         f"{schema_props & all_forbidden}"
     )
+
+
+def test_constantes_de_producao_cobrem_os_literais_do_teste() -> None:
+    assert EXPECTED_PUBLIC_FIELDS <= FORBIDDEN_PUBLIC_FIELDS
+    assert EXPECTED_UNSCORED_FIELDS <= FORBIDDEN_UNSCORED_FIELDS
 
 
 def test_review_queue_preview_nao_declara_texto_nem_alternativas_inv_62() -> None:
@@ -152,7 +184,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
         load_seed_on_startup=True,
     )
 
-    all_forbidden_keys = FORBIDDEN_PUBLIC_FIELDS | FORBIDDEN_UNSCORED_FIELDS
+    all_forbidden_keys = EXPECTED_FORBIDDEN
 
     with TestClient(app) as client:
         # Coleta textos secretos reais (explicações, why_wrong e enunciados) do banco
@@ -162,6 +194,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             why_wrongs = tuple(v for q in all_questions for v in q.why_wrong.values())
             question_texts = tuple(q.text for q in all_questions)
             correct_map = {q.id: list(q.correct_keys) for q in all_questions}
+            correct_lists = frozenset(tuple(sorted(v)) for v in correct_map.values())
 
         secret_texts = explanations + why_wrongs
 
@@ -190,6 +223,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             resp_next.json(),
             forbidden_keys=all_forbidden_keys,
             forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
         )
         assert not leaks_next, leaks_next
 
@@ -201,6 +235,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             resp_queue.json(),
             forbidden_keys=all_forbidden_keys,
             forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
         )
         assert not leaks_queue, leaks_queue
 
@@ -214,6 +249,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             resp_dom_mock.json(),
             forbidden_keys=all_forbidden_keys,
             forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
         )
         assert not leaks_dom_mock, leaks_dom_mock
 
@@ -237,6 +273,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             resp_full_mock.json(),
             forbidden_keys=all_forbidden_keys,
             forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
         )
         assert not leaks_full_mock, leaks_full_mock
 
@@ -252,6 +289,7 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             progress_json,
             forbidden_keys=all_forbidden_keys,
             forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
         )
         assert not leaks_progress, leaks_progress
 
@@ -275,12 +313,15 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
         {"questions": [{"id": "q1", "why_wrong": {"B": "Motivo"}}]},
         {"id": "m1", "questions": [{"id": "q1", "scored": False}]},
         {"id": "m1", "unscored_question_ids": ["q1"]},
+        {"questions": [{"id": "q1", "correctKeys": ["A"]}]},
+        {"questions": [{"id": "q1", "correct-keys": ["A"]}]},
+        {"questions": [{"id": "q1", "Why_Wrong": {"B": "Motivo"}}]},
     ],
 )
 def test_autoteste_varredura_falha_com_chave_proibida(leaky_payload: dict[str, Any]) -> None:
     leaks = find_leaks_in_payload(
         leaky_payload,
-        forbidden_keys=FORBIDDEN_PUBLIC_FIELDS | FORBIDDEN_UNSCORED_FIELDS,
+        forbidden_keys=EXPECTED_FORBIDDEN,
     )
     assert leaks
 
@@ -299,3 +340,23 @@ def test_autoteste_varredura_falha_com_texto_de_explicacao_ou_questao_na_previa(
         forbidden_substrings=("Which benefit of the AWS Cloud allows...",),
     )
     assert leaks_preview
+
+
+def test_autoteste_varredura_falha_com_lista_igual_a_correct_keys_sob_chave_inocente() -> None:
+    leaks = find_leaks_in_payload(
+        {"questions": [{"id": "q1", "dica": ["C", "A"]}]},
+        forbidden_keys=EXPECTED_FORBIDDEN,
+        forbidden_lists=frozenset({("A", "C")}),
+    )
+    assert leaks == ["lista igual a correct_keys de uma questão em $.questions[0].dica"]
+
+
+def test_autoteste_mensagem_de_falha_nao_imprime_texto_vazado() -> None:
+    segredo = "Explicação confidencial da questão"
+    leaks = find_leaks_in_payload(
+        {"nota": f"x {segredo} y"},
+        forbidden_keys=EXPECTED_FORBIDDEN,
+        forbidden_substrings=(segredo,),
+    )
+    assert leaks == [f"texto proibido #0 (comprimento {len(segredo)}) vazado em $.nota"]
+    assert "confidencial" not in leaks[0]
