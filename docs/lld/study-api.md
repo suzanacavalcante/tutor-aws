@@ -4,10 +4,11 @@
 - **Data:** 2026-12-02
 - **Bounded context:** Estudo (BC-01; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
 - **Requisitos atendidos:** RN-01 a RN-12 (parte de `study-api`), RF-01 a RF-13, RF-28 a RF-32, RNF-01, RNF-06, RNF-13, RNF-15, RNF-16, RNF-19, RNF-21, RNF-22, RNF-25, RNF-28 (issues #11 a #25).
+- **Detalhe por issue:** RN-01, RNF-21 (parte de `exam_spec`), INV-51 (issue #11); estrutura Clean/Hexagonal, config, DB, `/health` e logs estruturados (issue #12); modelo de domínio, ORM SQLAlchemy 2, repositórios e Unit of Work (issue #13); schemas Pydantic públicos anti-vazamento e erros padronizados (issue #14); seleção de questões pura `pick_next_questions` com TDD e 100% de cobertura de ramos (issue #15; RF-05, RN-07, INV-35, INV-36, INV-37); regras de Leitner `update_leitner` e `next_due` (issue #16; RN-02, RF-08, D-04, INV-18 a INV-21); regras puras de simulado, correção, nota estimada, faixas, ponto fraco, repetidas e prontidão (issue #17; RN-03, RN-04, RN-05, RN-10, RF-06, RF-09, RF-10, RF-12, RF-32, INV-13, INV-14, INV-24, INV-26, INV-31, INV-40, INV-52, INV-55, INV-59, INV-67, INV-68, INV-70, INV-73); banco de questões lote 1 com 65 questões originais e carregador idempotente no startup (issue #18; RF-03, RF-31, RN-08, RN-11, RN-12, INV-08, INV-09, INV-64, INV-72, INV-74); endpoints `/users`, `/topics` e `/health` (issue #19; RF-01, RF-02, RF-13, RNF-19, INV-01 a INV-03); endpoints `/questions/next`, `/answers` e `/review-queue` com guarda A3 e transação atômica (issue #20; RF-04, RF-06, RF-07, RF-08, RF-28, RNF-06, RN-09, INV-10 a 12, 14, 15, 17, 23, 36, 63, 66); endpoints de simulado (`/mock-exams`, `/submit`, `GET /mock-exams/{id}`, abandono sob demanda, recusa `RF-31` e repetidas `RF-32`, issue #21); endpoint de progresso (`GET /users/{id}/progress`, agregações SQL sem N+1, pontos fracos, prontidão, prévia da fila, histórico e regras das não pontuadas `RN-10`, issue #22); suíte automatizada de validação do seed (`tests/unit/test_seed_validation.py`, issue #23; INV-04 a INV-08, INV-64, INV-72, INV-74, D-12, D-54, D-58, RN-11, RN-12); testes anti-vazamento e fitness functions de arquitetura (`tests/architecture/test_dependencies.py`, `test_anti_leak.py`, issue #24; RNF-01, RNF-15, RNF-22, RF-13, INV-10, INV-41 a INV-43, INV-62, INV-69).; fechamento da Fase 1 com medição de cobertura, `ruff`, `bandit` e `pip-audit` (issue #25; RNF-16, RNF-13).
 
 ## 1. Responsabilidade do serviço
 
-Regras de estudo e fonte única da verdade (questões, correção, revisão espaçada, simulados e progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão fecha a Fase 1 da `study-api` (issues #11 a #25).
+Regras de estudo e fonte única da verdade (questões, correção, revisão espaçada, simulados e progresso), na porta 8001. Estilo interno Clean/Hexagonal ([ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md)). Esta versão do LLD cobre as issues #11 a #25 e fecha a Fase 1 da `study-api`.
 
 ## 2. Componentes (C4 nível 3)
 
@@ -110,6 +111,8 @@ erDiagram
 6. **Constraints e portabilidade SQLite/Postgres:** `PRAGMA foreign_keys=ON` ativado no evento `connect` para SQLite; `UTCDateTime` (`TypeDecorator`) garante datetimes timezone-aware em UTC nos dois bancos; `CHECK` de `box BETWEEN 1 AND 5` (`INV-20`), `UNIQUE(user_id, question_id)` em `review_states` (`INV-22`) e `served_questions`, e `AttemptRepository` append-only sem `update` nem `delete` (`INV-16`).
 
 ## 4. Contratos
+
+**Limitações conhecidas dos testes de arquitetura e anti-vazamento (#24):** a análise por `ast` só vê `import` explícito, então `importlib` e `__import__` não são detectados nas regras 1 a 3 (são proibidos em `rules.py` pela regra de pureza); `GET /mock-exams/{id}` em andamento e `/topics` não entram na varredura de JSON bruto de `test_anti_leak.py` (só têm o contrato de schema verificado); a varredura detecta chaves proibidas normalizadas (`correctKeys`, `correct-keys`), textos de explicação e listas de letras iguais ao `correct_keys` de alguma questão, mas não respostas codificadas ou reordenadas em texto; rota sem `response_model=` com anotação de retorno Pydantic é aceita, porque o FastAPI infere o contrato da anotação (comportamento correto, coberto por autoteste); a varredura de listas de letras marcaria como vazamento um campo legítimo como `selected: ["A"]` ou `scored` de simulado finalizado; por isso `POST /mock-exams/{id}/submit` e `GET /mock-exams/{id}` finalizado não entram na varredura e, se entrarem, exigirão uma lista de campos permitidos. A análise de pureza de `rules.py` é estática por nome: proíbe `import *`, atribuir módulo importado a outro nome e `Random(None)`, mas não segue atribuições indiretas além de módulo (`f = obj.metodo`, módulo guardado em lista/dicionário/atributo); `getattr` já é proibido.
 
 Todos os endpoints declaram `response_model` explícito (`RF-13`, verificado em `tests/architecture/test_dependencies.py`). Os contratos completos vivem em `app/api/schemas.py` (`F1-04`, #14):
 
@@ -328,7 +331,7 @@ No MVP, os eventos de domínio são **apenas documentados** — não há barrame
 | `RevisaoAgendada` (EV-08) | `SubmitAnswerUseCase` e `SubmitMockExamUseCase` (`update_leitner` + `next_due`) | Upsert em `review_states` |
 | `SimuladoIniciado` (EV-09) | `StartMockExamUseCase` (`POST /users/{id}/mock-exams`) | Criação de `mock_exams` + `mock_exam_items` |
 | `SimuladoFinalizado` (EV-10) | `SubmitMockExamUseCase` (`POST /users/{id}/mock-exams/{mid}/submit`) | `mock_exams.finish` + `attempts.add_many` + `review_states.upsert_many` |
-| `SimuladoAbandonado` | `release_expired_mock_exams` (sob demanda em `/mock-exams`, `/next`, `/answers`, `/progress`) | `mock_exams.mark_abandoned` (`status = 'abandoned'`) |
+| `SimuladoAbandonado` | `expire_abandoned_mock_exams` / `release_expired_mock_exams` (sob demanda em `POST /mock-exams`, `/questions/next`, `/answers` e `GET /progress`; também na submissão vencida) | `mock_exams.mark_abandoned` (`status = 'abandoned'`) |
 
 **Políticas já decididas na Fase 0.5 (sem ADR novo necessário na Fase 1):**
 - **Questões em branco no simulado (`D-03`):** questões não respondidas na submissão contam como erradas (`selected = ()`, `correct = False`), entram nas tentativas e voltam à caixa 1 do Leitner.
@@ -420,9 +423,9 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 ## 9. Fechamento da Fase 1: cobertura e análise estática (issue #25)
 
-Medições no fechamento da Fase 1 (Python 3.13.7, SQLite em memória; testes de concorrência/snapshot em Postgres pulados localmente sem `DATABASE_URL` de Postgres):
+Medições no fechamento da Fase 1 (Python 3.13.7, SQLite em memória; testes de concorrência/snapshot em Postgres pulados localmente sem `DATABASE_URL` de Postgres: 8 testes em `test_mock_exam_concorrencia_postgres.py`, `test_progress_snapshot_postgres.py` e `test_serve_concorrente_postgres.py`):
 
-- **`pytest --cov=app --cov-branch`:** **348 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`).
-- **`ruff check .` e `ruff format --check .`:** 0 erros, 61 arquivos formatados.
+- **`pytest --cov=app --cov-branch`:** **510 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`).
+- **`ruff check .` e `ruff format --check .`:** 0 erros, 63 arquivos já formatados.
 - **`bandit -c pyproject.toml -r app`:** 0 achados.
-- **`pip-audit`:** **No known vulnerabilities found** (0 vulnerabilidades nas dependências da `study-api`, após atualizar `pip` do ambiente local para `26.3`).
+- **`pip-audit`:** **No known vulnerabilities found** (`pip-audit 2.10.1`, executado com `pip-audit .` em `study-api/`, que resolve as dependências do `pyproject.toml` e consulta o PyPI; o próprio pacote `study-api` foi ignorado por não existir no PyPI).
