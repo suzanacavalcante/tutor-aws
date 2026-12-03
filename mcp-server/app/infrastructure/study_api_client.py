@@ -318,7 +318,7 @@ class HttpxStudyApiClient:
                     self._sleep(self._settings.study_api_retry_backoff_seconds * attempt)
                     continue
                 return make_error_dict("timeout", _DEFAULT_TIMEOUT_MSG, status=None)
-            except (httpx.ConnectError, httpx.NetworkError, httpx.RemoteProtocolError):
+            except (httpx.NetworkError, httpx.RemoteProtocolError):
                 duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
                 logger.warning(
                     "study_api connection error",
