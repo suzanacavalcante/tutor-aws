@@ -1,8 +1,8 @@
 # ADR-0016: Consistência e concorrência na study-api
 
-- **Status:** aceito
+- **Status:** aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1
 - **Data:** 2026-12-02
-- **Decisores:** Tech Lead e dev-engineer, nas revisões dos PRs #97, #98 e #99 (issues #20, #21 e #22); registro consolidado no fechamento da Fase 1 (issue #25), a ser conferido por quem responde pelo projeto na aprovação do fechamento.
+- **Decisores:** quem responde pelo projeto. Proposta do dev-engineer, revisada pelo Tech Lead nos PRs #97, #98 e #99 (issues #20, #21 e #22); registro consolidado no fechamento da Fase 1 (issue #25), a ser conferido por quem responde pelo projeto na aprovação do fechamento.
 
 ## Contexto
 
