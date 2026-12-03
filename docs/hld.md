@@ -245,5 +245,6 @@ Status: aceitos; o ADR-0009 foi revisado pela issue #73 e aceito por quem respon
 | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3, S2 só em modo de registro, envio do simulado montado pelo código | aceito por delegação e aprovado | Seção 3.1, fluxo principal, HR-01 |
 | [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api | aceito por delegação e aprovado | Seção 5, HR-10 |
 | [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | Rascunhos de questões gerados por LLM, com revisão humana obrigatória | aceito (2026-11-26) | Seção 4.1, HR-11 |
+| [ADR-0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | Consistência e concorrência na study-api | aceito (2026-12-02) | study-api (LLD, seções 5.7 e 5.8) |
 
 **RFC relacionada:** [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md), LLM como componente não confiável (issue #8; aceita por delegação em 2026-11-25 e aprovada por quem responde pelo projeto em 2026-11-25). Documenta o raciocínio do ADR-0001, escrita depois dele, e propôs as guardas de ação do HR-01, aceitas no ADR-0013.

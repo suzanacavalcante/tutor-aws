@@ -21,7 +21,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 
 ## ADRs
 
-Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009, revisado pela issue #73, **aceito por quem responde pelo projeto** em 2026-11-25; o 0015, da issue #80, **aceito por quem responde pelo projeto** em 2026-11-26.
+Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (2026-11-23); 0012, 0013 e 0014 **aceitos por delegação em 2026-11-25 e aprovados por quem responde pelo projeto em 2026-11-25**; o 0009, revisado pela issue #73, **aceito por quem responde pelo projeto** em 2026-11-25; o 0015, da issue #80, **aceito por quem responde pelo projeto** em 2026-11-26; o 0016, da issue #25, **aceito** em 2026-12-02 (consolida decisões de implementação já revisadas nos PRs #97, #98 e #99).
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -40,6 +40,7 @@ Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (202
 | [0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | Guardas de ação A1 a A3 adotadas, S2 só em modo de registro, envio do simulado montado pelo código (D-27, D-40) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
 | [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
 | [0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | Rascunhos de questões gerados por LLM, com revisão humana obrigatória por PR; complementa o 0010 (#80) | aceito (2026-11-26) |
+| [0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | Consistência e concorrência na study-api: `serve_many` ordenado com `ON CONFLICT` e retry, constraints no banco (INV-54) e snapshot `REPEATABLE READ READ ONLY` em `/progress` (#25) | aceito (2026-12-02) |
 
 ### Defasagens conhecidas de documentos aceitos
 
