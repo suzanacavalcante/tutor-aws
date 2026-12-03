@@ -26,8 +26,8 @@ Por variáveis de ambiente (ou um arquivo `.env` no diretório de execução; `.
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
 | `DATABASE_URL` | sim | nenhum | URL SQLAlchemy do banco. Sem ela a aplicação não sobe. Exemplos: `postgresql+psycopg://study_app:senha@localhost:5432/study` (produção/Compose), `sqlite:///./study.db` (desenvolvimento local) |
-| `QUESTION_LANG` | não | `en` | Idioma das questões |
-| `TUTOR_LANG` | não | `pt-BR` | Idioma do tutor |
+| `QUESTION_LANG` | não | `en` | Reservada; ainda sem efeito (nada em `app/` a usa) |
+| `TUTOR_LANG` | não | `pt-BR` | Reservada; ainda sem efeito (nada em `app/` a usa) |
 | `LOG_LEVEL` | não | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL` |
 
 Fail-fast: com `DATABASE_URL` ausente ou com o banco inacessível no startup, o processo encerra com uma mensagem curta, sem traceback. Os logs saem em JSON, com `correlation_id` (cabeçalho `X-Request-ID`, gerado se faltar).
@@ -41,13 +41,13 @@ uvicorn --factory app.main:create_app --port 8001
 
 No startup a aplicação cria as tabelas e carrega o seed (idempotente). Conferência: `curl http://127.0.0.1:8001/health` responde `{"status":"ok","database":"ok"}`. A documentação interativa do FastAPI fica em `/docs`.
 
-Em contêiner, o [Dockerfile](Dockerfile) sobe o mesmo comando na porta 8001, como usuário sem privilégios. Ele ainda não foi integrado a um Docker Compose (Fase 6).
+Em contêiner, o [Dockerfile](Dockerfile) sobe o mesmo comando, com `--host 0.0.0.0`, na porta 8001, como usuário sem privilégios. Ele ainda não foi integrado a um Docker Compose (Fase 6).
 
 > **Dívida conhecida: não há migração de banco.** A aplicação usa `Base.metadata.create_all`, que cria tabelas e índices ausentes mas **não altera tabela existente**. Um banco criado por versão anterior não ganha colunas nem índices novos (por exemplo o índice único parcial do INV-54). Na Fase 1 o banco é sempre recriado do zero; antes de existir banco com dados reais é preciso adotar Alembic. Ver o item no [débito técnico](../docs/debito-tecnico.md).
 
 ## Endpoints
 
-Todos exigem o `user_id` do aluno na rota (sem autenticação; ver o [débito técnico](../docs/debito-tecnico.md)). Erros seguem um corpo padronizado com status 404 (não encontrado), 409 (conflito de regra) ou 422 (entrada inválida).
+Os endpoints de estudo (tudo exceto `/health`, `POST /users` e `/topics`) usam o `user_id` do aluno na rota, sem autenticação (ver o [débito técnico](../docs/debito-tecnico.md)). Erros seguem um corpo padronizado com status 404 (não encontrado), 409 (conflito de regra) ou 422 (entrada inválida).
 
 | Método e rota | Função |
 |---|---|
@@ -78,18 +78,18 @@ bandit -c pyproject.toml -r app            # análise estática de segurança
 pip-audit .                                # vulnerabilidades das dependências (consulta o PyPI)
 ```
 
-Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped**; cobertura global de **96%** com ramos, e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite 21 avisos (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
+Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped**; cobertura global de **96%** com ramos, e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite cerca de 20 avisos (varia com a versão do Python) (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
 
 Os **8 testes pulados** são de concorrência e de snapshot, que dependem do comportamento do PostgreSQL (deadlock, `ON CONFLICT`, índice parcial, `REPEATABLE READ`). Eles só rodam com `DATABASE_URL` de um PostgreSQL (a QA os rodou em Postgres 16 e eles passaram, na revisão do PR #103):
 
 ```bash
-export DATABASE_URL="postgresql+psycopg://usuario:senha@localhost:5432/banco_de_teste"
+export DATABASE_URL="postgresql+psycopg://postgres:senha@localhost:5432/banco_de_teste"
 pytest tests/integration/test_serve_concorrente_postgres.py \
        tests/integration/test_mock_exam_concorrencia_postgres.py \
        tests/integration/test_progress_snapshot_postgres.py
 ```
 
-Use um banco descartável: esses testes criam tabelas e dados nele. Um PostgreSQL 16 local pode vir, por exemplo, de `docker run --rm -e POSTGRES_PASSWORD=senha -p 5432:5432 postgres:16`. Esse comando não foi executado na atualização desta documentação (sem Docker disponível); a execução em Postgres 16 citada acima é a registrada no PR #103. Não há CI ainda (débito registrado), então esses 8 testes não rodam automaticamente.
+Troque `senha` por um valor descartável; nunca use credencial real nem de ambiente compartilhado, e não versione uma `DATABASE_URL` real (`.env` está no `.gitignore`). Use um banco descartável: esses testes criam tabelas e dados nele. Um PostgreSQL 16 local pode vir, por exemplo, de `docker run --rm -e POSTGRES_PASSWORD=senha -e POSTGRES_DB=banco_de_teste -p 127.0.0.1:5432:5432 postgres:16`. Esse comando não foi executado na atualização desta documentação (sem Docker disponível); a execução em Postgres 16 citada acima é a registrada no PR #103. Não há CI ainda (débito registrado), então esses 8 testes não rodam automaticamente.
 
 Os testes ficam em `tests/unit` (regras puras, schemas, validação do seed), `tests/integration` (API com banco) e `tests/architecture` (fitness functions de dependência entre camadas e varredura anti-vazamento do gabarito).
 
