@@ -1,0 +1,61 @@
+# LLD: mcp-server
+
+- **Status:** rascunho (em construção, issue a issue da Fase 2; o fechamento é da #28)
+- **Data:** 2026-12-02
+- **Bounded context:** Integração / Camada Anticorrupção entre Conversa e Estudo ([ADR-0002](../adr/0002-mcp-como-camada-de-tools.md))
+- **Requisitos atendidos até agora:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14 parcial, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47).
+
+## 1. Responsabilidade do serviço
+
+Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (porta **8001**). Expõe as tools MCP (na #27) sobre `streamable-http` e garante que nenhuma falha HTTP ou de rede chegue ao LLM como stack trace, URL interna ou exceção não tratada.
+
+## 2. Componentes e camadas (D-38, ADR-0008)
+
+```mermaid
+flowchart TB
+    subgraph MCPServer["mcp-server (:8002)"]
+        Config["config.py<br/>Settings (STUDY_API_URL, timeout 1.5s, retries 1, porta 8002)"]
+        Log["logging.py<br/>JSON + correlation_id"]
+
+        subgraph Domain["domain/ (só stdlib)"]
+            Err["errors.py<br/>ErrorCode, sanitize_message, make_error_dict"]
+        end
+
+        subgraph App["application/ (sem httpx)"]
+            Ports["ports.py<br/>Protocol StudyApiClient"]
+            UC["use_cases.py<br/>StudyApiGateway"]
+        end
+
+        subgraph Infra["infrastructure/ (único módulo com httpx)"]
+            Client["study_api_client.py<br/>HttpxStudyApiClient"]
+        end
+    end
+
+    UC --> Ports
+    Client -.implementa.-> Ports
+    Client --> Err
+    Client --> Config
+    Client --> Log
+```
+
+## 3. Política de resiliência e tradução de erros (P-03, Q-02, RNF-09)
+
+- **Prazo por tentativa (aproximado):** `1.5 s` (`STUDY_API_TIMEOUT_SECONDS`). O timeout do `httpx` vale por fase (um servidor que goteja bytes o contornava: 35 s medidos pelo QA), então o cliente lê o corpo em streaming e confere `time.monotonic` a cada pedaço recebido; passado o prazo, a tentativa vira `timeout`. Corpo acima de 1 MiB ou JSON aninhado demais vira `unexpected_error`. Como o prazo só é conferido quando chega um pedaço, o corpo gotejado pode passar de 1,5 s por tentativa, e cabeçalhos gotejados não têm limite no cliente síncrono (ver pior caso abaixo).
+- **Retry com backoff linear (`STUDY_API_MAX_RETRIES = 1`, `STUDY_API_RETRY_BACKOFF_SECONDS = 0.2`; espera = backoff x nº da tentativa):**
+  - **Permitido** apenas em erros transitórios (`5xx`, timeout, `ConnectError`/`NetworkError`/`RemoteProtocolError`) para métodos `GET` e para a exceção explícita `POST /users/{id}/questions/next` (desde a `D-26`, repetir apenas renova `served_at` em `served_questions`).
+  - **Proibido** em `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/answers`, `POST /users/{id}/mock-exams`, `POST /users/{id}/mock-exams/{mid}/submit` e em qualquer `4xx`.
+  - **Pior caso:** 3,2 s (2 x 1,5 s + 0,2 s de backoff) quando o servidor não responde (timeout por fase). Se o corpo é gotejado, o prazo total só é conferido quando chega cada pedaço, então cada tentativa pode passar de 1,5 s (medido: 3,8 a 5,8 s no total com 1 retry; teórico ~6,2 s). Cabeçalhos gotejados não têm limite no cliente síncrono (medido: dezenas de segundos até 207 s com servidor de teste). O RNF-09 de 3 s por tool não é garantido contra servidor malicioso ou degradado; o prazo total real (cliente assíncrono com `asyncio.timeout`/`anyio.fail_after`) fica para a #27. Observação registrada no [DAS](../das.md#6-riscos-aceitos-e-pendências); requisito inalterado.
+- **Formato padronizado de erro:** `{"ok": False, "error": "<tipo>", "message": "<mensagem em pt-BR>", "status": <http ou null>}`; o `409` do `RF-31` preserva `reason` (só `[a-z_]` até 40 caracteres) e `shortages` (só itens com `domain` texto e `missing` inteiro).
+- **Códigos:** `404` `not_found`; `409` `conflict`; `422` `validation_error`; `429` `rate_limited`; demais `4xx` (400, 401, 403, 405...) `request_rejected` ("Requisição não aceita pela API de estudo."); `5xx` `upstream_error`; timeout `timeout`; conexão `unavailable`. Viram `unexpected_error`: resposta `2xx` com JSON inválido ou fora do formato, corpo grande demais, `3xx`/`1xx`, e qualquer exceção não prevista do cliente.
+- **Anti-vazamento operacional:** `sanitize_message` é uma **lista de bloqueio com teto de 300 caracteres** (não uma lista de permissão): barra qualquer `esquema://`, `//host`, `www.`, host:porta, IPv4/IPv6, caminhos Windows/POSIX e arquivos internos (`.py`, `.db`...), `bearer`, `x-request-id`, `api_key`, nomes de módulo/exceção (`sqlalchemy`, `psycopg`, `app.x`, `X.Error`) e traceback; o resto devolve o fallback pt-BR. Além disso, o `detail` genérico do framework em inglês (ex.: "Not Found") cai no fallback. Texto novo e inesperado fora da lista passa se tiver até 300 caracteres: por isso a lista cresce com os casos do QA.
+- **`X-Request-ID`:** o valor do `ContextVar` só vai ao header se casar `^[A-Za-z0-9._-]{1,128}$` (regra da study-api); vazio, longo ou com caractere de controle (por exemplo, quebra de linha) gera `uuid4`.
+- **Ids de rota:** `user_id` e `mock_exam_id` são codificados com `quote(safe="")`; vazio, `.` e `..` (que o `httpx` normalizaria para outra rota) são rejeitados localmente, sem chamar a API, com `validation_error` ("Identificador inválido para o serviço de estudo.").
+- **Observabilidade:** `X-Request-ID` validado (acima) e registrado em log JSON estruturado, sem corpo, nome, gabarito nem URL base.
+- **Pendências para a #27:** `time.sleep` e `httpx.Client` são síncronos e podem bloquear o loop do FastMCP assíncrono (decidir entre `AsyncClient` ou `run_in_threadpool`); o sucesso devolve o corpo da Study API sem `"ok": true` (decidir o envelope na #27); prazo total real contra corpo e cabeçalhos gotejados, com cliente assíncrono (`asyncio.timeout`/`anyio.fail_after`).
+- **Testes:** só `httpx.MockTransport`, sem rede; a integração real com a `study-api` fica para a #28.
+
+## 4. Decisões relacionadas
+
+- [ADR-0002](../adr/0002-mcp-como-camada-de-tools.md): MCP como camada de tools e camada anticorrupção.
+- [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e D-38: organização em camadas com `httpx` isolado em `infrastructure/`.
+- D-10 (rota `submit` com `user_id`), D-26 (idempotência de `questions/next`), D-47 (`PATCH /users/{id}`), P-03 / Q-02 (timeout 1,5 s e 1 retry em leitura).

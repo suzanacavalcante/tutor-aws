@@ -33,7 +33,7 @@ Como ler as colunas:
 | RF-11 | Must | F1-12 (#22), F2-02 (#27) | -- | D-06, D-19, D-49, D-52 | study-api, mcp-server | parcial: `study-api/tests/integration/test_progress_endpoint.py` (#22), `study-api/tests/architecture/test_anti_leak.py` (#24); tool `get_progress` na #27 | planejado |
 | RF-12 | Must | F1-07 (#17), F1-12 (#22) | -- | D-52 | study-api (`rules.py`: `readiness`, `GET /progress`) | `test_exam_rules.py`, `test_progress_endpoint.py` | verificado |
 | RF-13 | Must | F1-04 (#14), F1-09 (#19), F1-10 (#20), F1-11 (#21), F1-14 (#24) | -- | [CT-01](dominio/contextos-delimitados.md#ct-01-estudo-httpjson-porta-8001) (erros 404, 422 e 409) | study-api | `test_schemas.py`, `test_users_and_topics.py`, `test_study_endpoints.py`, `test_mock_exam_endpoints.py`, `test_dependencies.py` | verificado |
-| RF-14 | Must | F2-01 (#26), F2-02 (#27), F2-03 (#28) | ADR-0001, ADR-0002, ADR-0012, ADR-0013, ADR-0014, RFC-0001 | D-20, D-61 | mcp-server | a definir | planejado |
+| RF-14 | Must | F2-01 (#26), F2-02 (#27), F2-03 (#28) | ADR-0001, ADR-0002, ADR-0012, ADR-0013, ADR-0014, RFC-0001 | D-20, D-61 | mcp-server | parcial: `mcp-server/tests/unit/test_study_api_client.py` (#26); tools FastMCP na #27 | planejado |
 | RF-15 | Must | F3-05 (#33), F3-06 (#34) | ADR-0006, ADR-0013 | D-01, D-44 | agent-api | a definir | planejado |
 | RF-16 | Must | F3-05 (#33), F4-01 (#36), F4-03 (#38) | ADR-0001, ADR-0006, RFC-0001 | D-15 | agent-api, eval | a definir | planejado |
 | RF-17 | Must | F3-01 (#29), F3-06 (#34) | ADR-0003, ADR-0006 | D-22, D-44 | agent-api | a definir | planejado |
@@ -71,7 +71,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-06 | Must | F1-08 (#18), F1-10 (#20), F1-11 (#21) | ADR-0008, ADR-0010, ADR-0013 | P-11 | study-api | `test_seed.py`, `test_study_endpoints.py`, `test_mock_exam_endpoints.py` (QA-11) | verificado |
 | RNF-07 | Should | F5-01 (#39), F3-06 (#34) | ADR-0002, ADR-0011, ADR-0012, RFC-0001 | D-42 | agent-api, frontend | a definir | planejado |
 | RNF-08 | Must | F3-02 (#30), F3-03 (#31), F3-07 (#35) | ADR-0004, ADR-0006, ADR-0007 | -- | agent-api | a definir (QA-02, QA-03) | planejado |
-| RNF-09 | Must | F2-01 (#26), F2-03 (#28), F3-07 (#35) | -- | P-03, Q-02 | mcp-server, agent-api | a definir (QA-01) | planejado |
+| RNF-09 | Must | F2-01 (#26), F2-03 (#28), F3-07 (#35) | -- | P-03, Q-02 | mcp-server, agent-api | parcial: `mcp-server/tests/unit/test_study_api_client.py` (#26); demais a definir (QA-01) | planejado |
 | RNF-10 | Must | F3-04 (#32), F3-07 (#35), F6-02 (#44) | ADR-0002, ADR-0005, ADR-0012 | D-20 | agent-api, Compose e configuração | a definir (QA-04) | planejado |
 | RNF-11 | Must | F3-01 (#29), F3-07 (#35) | ADR-0003, ADR-0014 | D-03, D-27, D-48, Q-03 | agent-api | a definir (QA-07) | planejado |
 | RNF-12 | Must | F3-06 (#34), F3-07 (#35) | -- | P-02, [system design, seções 4 e 5](arquitetura/system-design.md#5-falhas-e-degradação) | agent-api | a definir (QA-08) | planejado |
@@ -294,6 +294,7 @@ Proposta da #10, em vigor desde a aprovação da Fase 0.5 em 2026-11-26 (seção
 
 - **Riscos aceitos:** todos no [débito técnico](debito-tecnico.md): RA-01 a RA-11 do [threat model](seguranca/threat-model.md#10-riscos-aceitos), Langfuse v2 em fim de vida (ADR-0007), domínio sem oficina nem aluno real (PD-01, D-18), `user_id` perdido (D-55) e embedder voltado ao inglês (Q-05).
 - **Pendência que passa ao débito técnico:** as decisões da Fase 0.5 marcadas como "encaminhamento pendente" ainda não estão no corpo das issues de destino (linha nova no [débito técnico](debito-tecnico.md)).
+- **Observação da #26 sobre a P-03 e o RNF-09 (requisito inalterado):** o timeout do `httpx` é por fase; o cliente confere também um prazo total na leitura do corpo. O pior caso é 3,2 s quando o servidor não responde (timeout por fase). Se o corpo é gotejado, o prazo total só é conferido quando chega cada pedaço, então cada tentativa pode passar de 1,5 s (medido: 3,8 a 5,8 s no total com 1 retry; teórico ~6,2 s). Cabeçalhos gotejados não têm limite no cliente síncrono (medido: dezenas de segundos até 207 s com servidor de teste). O RNF-09 de 3 s por tool não é garantido contra servidor malicioso ou degradado; o prazo total real (cliente assíncrono com `asyncio.timeout`/`anyio.fail_after`) fica para a #27. Integração real e medição ficam para a #28 e a #35. Detalhes no [LLD do mcp-server](lld/mcp-server.md#3-política-de-resiliência-e-tradução-de-erros-p-03-q-02-rnf-09).
 - **Premissas que seguem:** T-06 e T-08 (seção 2); P-01 a P-11 de [requisitos.md](requisitos.md#91-premissas-assumidas).
 
 ## 7. Aprovação por fase

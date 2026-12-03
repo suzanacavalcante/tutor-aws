@@ -9,6 +9,7 @@ venv/
 node_modules/
 .next/
 *.db
+*.egg-info/
 .DS_Store
 
 # graphify: arquivos locais da máquina (o grafo em graphify-out/ é versionado)
