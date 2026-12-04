@@ -34,9 +34,9 @@ class DraftToolSettings(BaseSettings):
     # Recuo documentado (D-64, opção A): segundo modelo local de família diferente
     ollama_reviewer_model: str = "llama3.1:8b"
 
-    # Revisor no Bedrock (D-64, opção C: Sonnet 5.5). O ID Bedrock documentado para o Sonnet 5.5
-    # é `anthropic.claude-sonnet-5-5`; se a conta exigir inference profile regional (`us.`/
-    # `global.`), sobrescreva com QD_BEDROCK_REVIEWER_MODEL_ID.
+    # Revisor no Bedrock (D-64, opção C: Sonnet 5.5). O ID abaixo NÃO foi confirmado na
+    # documentação oficial da AWS; se a conta exigir inference profile regional (`us.`/`global.`)
+    # ou o ID for outro, sobrescreva com QD_BEDROCK_REVIEWER_MODEL_ID.
     bedrock_region: str = "us-east-1"
     bedrock_reviewer_model_id: str = "anthropic.claude-sonnet-5-5"
 
