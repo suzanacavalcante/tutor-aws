@@ -52,7 +52,8 @@ Rodar **a cada lote** e **antes de cada demonstração**:
 python -m question_drafts check-sources
 ```
 
-- Lista todas as URLs de `source_ref` em `study-api/seed/questions.json` que retornam `404`, redirecionam (`3xx`) ou falham na rede (código de saída `1` se houver problemas).
+- Lista todas as URLs de `source_ref` em `study-api/seed/questions.json` que retornam `404`, redirecionam (`3xx`), falham na rede ou têm host inválido (`invalid_host`: fora de `https://*.aws.amazon.com`; não gera requisição). Código de saída `1` se houver problemas. Questões com `is_active=false` só entram com `--include-inactive`.
+- Erros esperados dos comandos (arquivo ausente, URL recusada, saída recusada, falha do Bedrock etc.) saem em uma linha `erro: ...` no stderr com código de saída `2`.
 
 ### 4. Calcular métrica de aproveitamento para o PR (ADR-0015)
 
@@ -70,22 +71,24 @@ Variáveis de ambiente lidas por `question_drafts/config.py` (`DraftToolSettings
 | `QD_OLLAMA_GENERATOR_MODEL` | `qwen2.5:14b` | Modelo do gerador no Ollama. |
 | `QD_OLLAMA_REVIEWER_MODEL` | `llama3.1:8b` | Modelo do revisor no recuo `--provider ollama`; deve ser de família diferente do gerador (D-64, opção A). |
 | `QD_BEDROCK_REGION` | `us-east-1` | Região do Bedrock Runtime. |
-| `QD_BEDROCK_REVIEWER_MODEL_ID` | `us.anthropic.claude-sonnet-4-5-20250929-v1:0` | Modelo do revisor no Bedrock (hoje o padrão é o Claude Sonnet 4.5; confira em `config.py`). |
+| `QD_BEDROCK_REVIEWER_MODEL_ID` | `anthropic.claude-sonnet-5-5` | Modelo do revisor no Bedrock (Claude Sonnet 5.5). **O ID não foi confirmado na documentação oficial da AWS.** Se a conta exigir inference profile regional, sobrescreva com o ID com prefixo `us.` ou `global.`. Confira o padrão atual em `config.py`. |
 | `QD_MAX_BATCH_SIZE` | `20` | Teto de rascunhos por geração; aceita de 1 a 20 (D-62). |
 | `QD_HTTP_TIMEOUT_SECONDS` | `15.0` | Timeout ao baixar a página da fonte (0 a 120 s). |
 | `QD_LLM_TIMEOUT_SECONDS` | `120.0` | Timeout das chamadas ao LLM (0 a 600 s). |
 | `QD_MAX_SOURCE_CHARS` | `24000` | Máximo de caracteres da fonte enviados ao modelo (1000 a 100000). |
-| `QD_OUTPUT_DIR` | `<raiz>/question-drafts` | Diretório dos rascunhos (também `--output-dir` no `generate`). |
+| `QD_OUTPUT_DIR` | `<raiz>/question-drafts` | Diretório dos rascunhos (também `--output-dir` no `generate`; veja as regras de saída em Segurança). |
 | `QD_SEED_PATH` | `<raiz>/study-api/seed/questions.json` | Seed lido pelo `check-sources`. |
 
 ## Segurança e custo
 
-- **Fonte restrita:** só aceita URLs `https` do domínio `aws.amazon.com` e subdomínios; qualquer outra é recusada, inclusive após redirecionamentos.
+- **Fonte restrita:** só aceita URLs `https` de `aws.amazon.com` e subdomínios. Redirecionamentos são seguidos à mão (no máximo 3) e cada destino é validado antes da requisição, então só valem destinos dentro da AWS. A resposta tem teto de 2 MiB e só é aceita como texto (`text/html`, `text/plain` ou `application/xhtml+xml`).
 - **Conteúdo da página é dado, não instrução (AM-33):** o texto da fonte entra no prompt dentro da tag `<UNTRUSTED_AWS_DOCUMENTATION_DATA>`, a saída do LLM é validada contra o esquema e nada dela é executado.
-- **Limite de 20 rascunhos** por geração e também por arquivo na revisão (`D-62`). _Depende do PR #107: na revisão, o teto está sendo acrescentado._
+- **Limite de 20 rascunhos** por geração e também por arquivo na revisão (`D-62`). O `review` recusa um arquivo com mais de 20 rascunhos.
 - **Custo no Bedrock:** cada rascunho revisado faz uma chamada ao modelo e reenvia a fonte (até `QD_MAX_SOURCE_CHARS`, ~24 mil caracteres por padrão). Um lote de 20 rascunhos são 20 chamadas com a fonte inteira em cada uma.
 - **Credenciais** pela cadeia padrão do AWS SDK (perfil/ambiente); nunca no repositório (RNF-03).
-- **Rascunhos** ficam em `question-drafts/`, fora do Git (`.gitignore`) e fora de `seed/`; `--output-dir` não pode apontar para o diretório do seed.
+- **Rascunhos** ficam em `question-drafts/`, fora do Git (`.gitignore`).
+- **Regras de saída** (`generate --output-dir` e `review --output`): qualquer caminho com `seed` entre os diretórios pais é recusado, sem exceção; caminho fora de `question-drafts/` só com `--allow-outside`. O `review --output` nunca pode ser o próprio arquivo de rascunhos de entrada, e sobrescrever um relatório já existente exige `--force`.
+- **Relatório do revisor:** o texto vindo do modelo tem o Markdown escapado e, quando a chamada ao modelo falha, o relatório mostra só o tipo da exceção (sem mensagem).
 - **O revisor nunca aprova:** só aponta suspeitas; a aprovação é revisão humana (ADR-0015).
 
 ### Limitações conhecidas
