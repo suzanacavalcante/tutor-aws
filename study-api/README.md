@@ -4,7 +4,7 @@ Serviço do contexto **Estudo** (BC-01) do Tutor AWS: a fonte única da verdade 
 
 Regra de ouro do projeto: **o LLM nunca inventa perguntas, respostas nem correções.** Por isso o gabarito (`correct_keys`, `explanation`, `why_wrong`) só sai desta API depois de o aluno responder (RNF-01); as rotas que listam questões nunca o expõem.
 
-**Status da Fase 1:** implementada e testada, com o fechamento **pendente da aprovação de quem responde pelo projeto** (inclui a revisão factual das 65 questões do seed e a conferência do [ADR-0016](../docs/adr/0016-consistencia-e-concorrencia-na-study-api.md)). O lote 2 do banco (ampliação para 130 questões, issue #76) é futuro.
+**Status da Fase 1:** implementada e testada, com o fechamento **pendente da aprovação de quem responde pelo projeto** (inclui a revisão factual das 130 questões do seed e a conferência do [ADR-0016](../docs/adr/0016-consistencia-e-concorrencia-na-study-api.md)). O lote 2 do banco (130 questões, issue #76) está entregue no seed.
 
 ## Instalação
 
@@ -78,7 +78,7 @@ bandit -c pyproject.toml -r app            # análise estática de segurança
 pip-audit .                                # vulnerabilidades das dependências (consulta o PyPI)
 ```
 
-Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped**; cobertura global de **96%** com ramos, e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite cerca de 20 avisos (varia com a versão do Python) (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
+Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped** (atualizado após a #76: **513 passed, 8 skipped** no SQLite; 521 com PostgreSQL); cobertura global de **96%** com ramos (medida no fechamento), e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite cerca de 20 avisos (varia com a versão do Python) (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
 
 Os **8 testes pulados** são de concorrência e de snapshot, que dependem do comportamento do PostgreSQL (deadlock, `ON CONFLICT`, índice parcial, `REPEATABLE READ`). Eles só rodam com `DATABASE_URL` de um PostgreSQL (a QA os rodou em Postgres 16 e eles passaram, na revisão do PR #103):
 
@@ -112,9 +112,9 @@ study-api/
 
 ## Banco de questões (seed)
 
-`seed/questions.json` tem `bank_version` **1.0.1** e **65 questões originais** (16 em Cloud Concepts, 19 em Security and Compliance, 22 em Cloud Technology and Services e 8 em Billing, Pricing, and Support), conferido por script. É o lote 1, do tamanho mínimo que permite o simulado completo (RF-31). O carregador roda no startup, é idempotente, bloqueia rascunhos (INV-74) e registra a cobertura no log. A suíte `tests/unit/test_seed_validation.py` valida o arquivo (ids únicos, domínios, `correct_keys`, `why_wrong`, mínimos por domínio).
+`seed/questions.json` tem `bank_version` **2.0.0** e **130 questões originais** (32 em Cloud Concepts, 38 em Security and Compliance, 44 em Cloud Technology and Services e 16 em Billing, Pricing, and Support; 19 tópicos; 41 fáceis, 65 médias e 24 difíceis; 13 de múltipla escolha), conferido por script. São os lotes 1 (65 questões, #18) e 2 (65 questões, #76); a meta de 130 de D-58 está atingida. O carregador roda no startup, é idempotente, bloqueia rascunhos (INV-74) e registra a cobertura no log. A suíte `tests/unit/test_seed_validation.py` valida o arquivo (ids únicos, domínios, `correct_keys`, `why_wrong`, mínimos por domínio).
 
-Pendências honestas: as 65 questões **aguardam a revisão factual de quem responde pelo projeto**; há questões do lote 1 já sinalizadas como defasadas ou mal calibradas (itens no [débito técnico](../docs/debito-tecnico.md)); e a ampliação para 130 é o lote 2 (#76), futuro. Para adicionar ou corrigir questões, siga [banco-de-questoes.md](../docs/banco-de-questoes.md).
+Pendências honestas: as 130 questões (lotes 1 e 2) **aguardam a revisão factual de quem responde pelo projeto** (ADR-0015, RN-11), e o gabarito não é fixado por teste (ver [LLD, seção 3](../docs/lld/study-api.md#3-modelo-de-dados)); há questões do lote 1 já sinalizadas como defasadas ou mal calibradas (itens no [débito técnico](../docs/debito-tecnico.md)). Para adicionar ou corrigir questões, siga [banco-de-questoes.md](../docs/banco-de-questoes.md).
 
 ## Para ler a seguir
 

@@ -246,7 +246,7 @@ def test_inv_17_e_inv_36_trava_de_simulado_em_andamento_e_liberacao(
             f"/users/{uid}/questions/next",
             json={"n": 10, "topic": "technical_resources_support"},
         ).json()
-        assert picked == []
+        assert {"bp-007", "bp-008"}.isdisjoint({q["id"] for q in picked})
 
         # INV-17: responder via /answers retorna 409 e não grava
         assert (
@@ -272,9 +272,9 @@ def test_inv_17_e_inv_36_trava_de_simulado_em_andamento_e_liberacao(
         clock.advance(timedelta(minutes=15))
         picked_after = client.post(
             f"/users/{uid}/questions/next",
-            json={"n": 2, "topic": "technical_resources_support"},
+            json={"n": 10, "topic": "technical_resources_support"},
         ).json()
-        assert {q["id"] for q in picked_after} == {"bp-007", "bp-008"}
+        assert {"bp-007", "bp-008"}.issubset({q["id"] for q in picked_after})
         assert (
             client.post(
                 f"/users/{uid}/answers",
