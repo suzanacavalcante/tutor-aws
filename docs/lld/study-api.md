@@ -426,7 +426,7 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 Medições no fechamento da Fase 1 (Python 3.13.7, SQLite em memória; testes de concorrência/snapshot em Postgres pulados localmente sem `DATABASE_URL` de Postgres: 8 testes em `test_mock_exam_concorrencia_postgres.py`, `test_progress_snapshot_postgres.py` e `test_serve_concorrente_postgres.py`):
 
-- **`pytest --cov=app --cov-branch`:** **510 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`).
+- **`pytest --cov=app --cov-branch`:** **510 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`). Medição de 2026-12-02. Atualizado após a #76: 513 passed, 8 skipped (521 com PostgreSQL).
 - **`ruff check .` e `ruff format --check .`:** 0 erros, 63 arquivos já formatados.
 - **`bandit -c pyproject.toml -r app`:** 0 achados.
 - **`pip-audit`:** **No known vulnerabilities found** (`pip-audit 2.10.1`, executado com `pip-audit .` em `study-api/`, que resolve as dependências do `pyproject.toml` e consulta o PyPI; executado em 2026-12-02).

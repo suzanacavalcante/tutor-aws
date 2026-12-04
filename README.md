@@ -57,7 +57,7 @@ curl http://127.0.0.1:8001/health                   # {"status":"ok","database":
 **(b) Testar.** Independe do servidor (usa SQLite em memória), então pode rodar sem o `uvicorn` no ar:
 
 ```bash
-pytest -q                                           # 510 passed, 8 skipped (SQLite)
+pytest -q                                           # 513 passed, 8 skipped (SQLite); 521 com PostgreSQL
 ```
 
 Variáveis de ambiente, lista de endpoints, testes em PostgreSQL, qualidade (`ruff`, `bandit`, `pip-audit`), estrutura de pastas e o aviso de que o banco ainda não tem migração (só `create_all`) estão no [README da study-api](study-api/README.md). Docker Compose do sistema completo ainda não existe (Fase 6).
@@ -77,7 +77,7 @@ Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 (
 
 **Fase 1, `study-api` (issues #11 a #25, PRs #88 a #103 no `main`):** 
 
-- **Entregue:** 12 rotas (usuários, tópicos, estudo avulso, revisão espaçada, simulados e progresso); 130 questões originais no seed (`bank_version` 2.0.0; lotes 1 e 2: 32, 38, 44 e 16 por domínio); 510 testes passando (8 de PostgreSQL pulados no SQLite), 96% de cobertura de linhas e ramos, `ruff` e `bandit` sem achados. Detalhes em [lld/study-api.md](docs/lld/study-api.md), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e [DAS](docs/das.md#3-status-por-fase).
+- **Entregue:** 12 rotas (usuários, tópicos, estudo avulso, revisão espaçada, simulados e progresso); 130 questões originais no seed (`bank_version` 2.0.0; lotes 1 e 2: 32, 38, 44 e 16 por domínio); 513 testes passando no SQLite (8 de PostgreSQL pulados; 521 com PostgreSQL), 96% de cobertura de linhas e ramos (medida no fechamento da Fase 1, 2026-12-02), `ruff` e `bandit` sem achados. Detalhes em [lld/study-api.md](docs/lld/study-api.md), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e [DAS](docs/das.md#3-status-por-fase).
 - **Pendente:** aprovação do fechamento da fase por quem responde pelo projeto; revisão factual humana das 130 questões (ADR-0015); conferência do ADR-0016.
 - **Não medido ou ausente:** p95 sob carga (RNF-13); CI; migração de banco ([débito técnico](docs/debito-tecnico.md)).
 

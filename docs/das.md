@@ -78,7 +78,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (parcial: sem N+1 comprovado: 10 SELECT fixos com 3000 tentativas); p95 < 300 ms sob carga (QA-09) **não medido** | implementado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
 | RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | `test_dependencies.py` (#12, #24), `test_pick_next_questions.py`, `test_leitner.py`, `test_exam_rules.py` | verificado |
-| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global (510 passed, 8 skipped), 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
+| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global no fechamento de 2026-12-02; hoje 513 passed, 8 skipped (SQLite), 521 com PostgreSQL; 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
@@ -257,7 +257,7 @@ O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi co
 |---|---|---|---|---|
 | 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
 | 0.5 | Arquitetura e Domínio | aprovada | 2026-11-26 | DAS v1 (#10); aprovada por quem responde pelo projeto ([seção 7](#7-aprovação-por-fase)) |
-| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 510 testes passando, 8 de PostgreSQL pulados no SQLite, cobertura de 96% ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 130 questões do seed e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
+| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 513 testes passando, 8 de PostgreSQL pulados no SQLite (521 com PostgreSQL), cobertura de 96% medida no fechamento de 2026-12-02 ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 130 questões do seed e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
 | 2 | mcp-server | não iniciada | | |
 | 3 | agent-api | não iniciada | | |
 | 4 | eval (E2E com BDD) | não iniciada | | |
