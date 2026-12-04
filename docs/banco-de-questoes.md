@@ -68,7 +68,7 @@ A ferramenta fica em [`tools/question-drafts/`](../tools/question-drafts/README.
    - Os rascunhos são gravados em `question-drafts/` (ignorado pelo Git, fora de `seed/`), sempre com `"draft": true` (INV-74).
    - A ferramenta recusa lotes acima de 20 rascunhos por execução (D-62), valida domínio/tópico na lista fechada do `exam_spec` (D-12) e descarta qualquer saída JSON inválida (AM-33).
    - O carregador da `study-api` lê **somente** `seed/questions.json` e **nunca** carrega questões com `"draft": true` (ignora e registra erro com o `id`, INV-74).
-2. **Rodar o LLM revisor** (Bedrock Sonnet por padrão; recuo local com `--provider ollama`, D-64):
+2. **Rodar o LLM revisor** (Bedrock com Claude Sonnet 4.5 por padrão, configurável em `QD_BEDROCK_REVIEWER_MODEL_ID`; recuo local com `--provider ollama`, D-64):
    ```bash
    python -m question_drafts review \
      --drafts-file ../../question-drafts/drafts_<timestamp>_cloud_benefits.json
