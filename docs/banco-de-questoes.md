@@ -50,11 +50,44 @@ Cada lote entra em um PR próprio, revisado e aprovado por quem responde pelo pr
 3. Rodar os testes de validação do seed (`pytest`, F1-13 / #23).
 4. Revisar os `source_ref` existentes a cada lote e, fora dos lotes, **antes de cada demonstração** (D-63, RF-36).
 
-## 3. Rascunhos gerados por LLM (ADR-0015, RN-12, D-62)
+## 3. Rascunhos gerados por LLM e verificador de fontes (ADR-0015, RN-12, RF-36, D-62, D-63, D-64)
 
-- Rascunhos escritos por LLM são opcionais e gerados pela ferramenta fora dos serviços (`tools/question-drafts/`, F1-17 / #84), em pasta separada de `seed/`, com o marcador `"draft": true`.
-- O carregador lê **somente** `seed/questions.json` e **nunca** carrega questões com `"draft": true` (ignora e registra erro com o `id`, INV-74).
-- Uma questão vinda de rascunho só entra no banco depois de conferida contra a fonte e o RN-11 por uma pessoa, removendo `"draft": true` em PR de até **20 rascunhos por PR** (D-62).
+A ferramenta fica em [`tools/question-drafts/`](../tools/question-drafts/README.md), fora dos quatro serviços e fora do `docker-compose` (roda só na máquina de quem mantém o banco; credenciais AWS ficam apenas nessa máquina, RNF-03).
+
+### Fluxo completo para um lote de rascunhos (máximo 20 por PR, D-62)
+
+1. **Gerar rascunhos** (gerador local via Ollama, D-64 opção C):
+   ```bash
+   cd tools/question-drafts
+   python -m question_drafts generate \
+     --domain cloud_concepts \
+     --topic cloud_benefits \
+     --source-ref https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html \
+     --count 5
+   ```
+   - Os rascunhos são gravados em `question-drafts/` (ignorado pelo Git, fora de `seed/`), sempre com `"draft": true` (INV-74).
+   - A ferramenta recusa lotes acima de 20 rascunhos por execução (D-62), valida domínio/tópico na lista fechada do `exam_spec` (D-12) e descarta qualquer saída JSON inválida (AM-33).
+   - O carregador da `study-api` lê **somente** `seed/questions.json` e **nunca** carrega questões com `"draft": true` (ignora e registra erro com o `id`, INV-74).
+2. **Rodar o LLM revisor** (Bedrock Sonnet por padrão; recuo local com `--provider ollama`, D-64):
+   ```bash
+   python -m question_drafts review \
+     --drafts-file ../../question-drafts/drafts_<timestamp>_cloud_benefits.json
+   ```
+   - O revisor lê cada rascunho em modo somente leitura (nunca altera o arquivo) e gera um relatório Markdown listando **apenas suspeitas** (ambiguidade, gabarito sem sustentação na fonte, distrator plausível, preço/limite volátil RN-08, semelhança com prova/dump RC-02). Ele **nunca aprova nem reprova** (ADR-0015, AM-34).
+3. **Revisão humana e promoção para o seed:**
+   - Conferir cada rascunho contra a página oficial `source_ref` e os 7 itens do **RN-11**.
+   - Copiar apenas as questões aprovadas para `study-api/seed/questions.json`, **removendo o campo `"draft": true`**, ajustando o `id` definitivo e incrementando `bank_version` (D-54).
+   - Calcular e registrar no PR do lote a **proporção de rascunhos aprovados** (consequência negativa do ADR-0015 — se o aproveitamento não compensar o esforço de revisão, voltar à autoria só humana):
+     ```bash
+     python -m question_drafts promote-stats --generated 10 --approved 7
+     ```
+   - Anexar o relatório do revisor e o checklist RN-11 ao PR (até 20 rascunhos por PR, D-62) e rodar os testes do seed (`pytest` na `study-api`).
+4. **Verificar fontes (`source_ref`) do seed (RF-36, D-63):**
+   - Rodar **a cada lote** e **antes de cada demonstração** (precisa de rede, por isso fica fora dos testes do seed, RNF-17):
+     ```bash
+     python -m question_drafts check-sources
+     ```
+   - Qualquer URL com `404`, redirecionamento (`3xx`) ou erro de rede é listada com os `id`s das questões afetadas e encerra com código `1`.
 
 ## 4. Como corrigir uma questão já publicada (D-37, INV-64)
 

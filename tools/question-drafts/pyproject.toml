@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "question-drafts"
+version = "0.1.0"
+description = "Ferramenta local de rascunhos de questões CLF-C02, revisor no Bedrock e verificador de fontes (ADR-0015, RF-36)"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx==0.29.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+]
+
+[project.optional-dependencies]
+bedrock = [
+    "boto3>=1.35.0",
+]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "bandit==1.9.4",
+]
+
+[project.scripts]
+question-drafts = "question_drafts.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["question_drafts*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.bandit]
+targets = ["question_drafts"]
+skips = []
