@@ -1941,7 +1941,7 @@
       "domain": "cloud_concepts",
       "topic": "cloud_benefits",
       "difficulty": "medium",
-      "text": "A company migrates its ERP workload from an on-premises data center to AWS so its IT staff can focus on customer-facing features instead of racking servers and managing power cooling. Which TWO cloud concepts best represent this shift? (Select TWO.)",
+      "text": "A company migrates its ERP workload from an on-premises data center to AWS so its IT staff can focus on customer-facing features instead of racking servers and managing power and cooling. Which TWO cloud concepts best represent this shift? (Select TWO.)",
       "options": {
         "A": "Reducing undifferentiated heavy lifting",
         "B": "Eliminating the need for application monitoring",
@@ -1963,7 +1963,7 @@
       "services": [
         "AWS Cloud"
       ],
-      "source_ref": "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
+      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/cloud-operations-and-platform-enablement.html",
       "is_active": true
     },
     {
@@ -2001,22 +2001,22 @@
       "domain": "cloud_concepts",
       "topic": "cloud_design_principles",
       "difficulty": "medium",
-      "text": "A team defines its infrastructure and operational procedures as code so they can be versioned, reviewed, and run automatically, reducing the risk of human error. Which Well-Architected design principle does this describe?",
+      "text": "A team describes its infrastructure, configuration, and runbooks in version-controlled, machine-executable definitions that are peer-reviewed and run automatically, reducing the risk of human error. Which AWS Well-Architected design principle does this describe?",
       "options": {
-        "A": "Run manual changes in production",
+        "A": "Test recovery procedures",
         "B": "Perform operations as code",
-        "C": "Keep procedures in static wiki pages",
-        "D": "Depend on one expert's knowledge"
+        "C": "Democratize advanced technologies",
+        "D": "Stop guessing capacity"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "'Perform operations as code' é um princípio de design do pilar Excelência Operacional do Well-Architected: definir a carga de trabalho e as operações como código para executá-las de forma automatizada e reduzir erros humanos.",
+      "explanation": "'Perform operations as code' é um princípio de design do pilar Excelência Operacional do Well-Architected: definir a carga de trabalho e as operações como código para executá-las de forma automatizada e reduzir erros humanos. Os demais são princípios de outros pilares.",
       "why_wrong": {
-        "A": "Mudanças manuais em produção aumentam o risco de erro humano e contrariam a automação.",
-        "C": "Procedimentos só em páginas estáticas não são executáveis nem versionados como código.",
-        "D": "Depender do conhecimento de uma única pessoa cria um ponto único de falha operacional."
+        "A": "'Test recovery procedures' é um princípio do pilar Confiabilidade: validar estratégias de recuperação simulando falhas, não definir operações como código.",
+        "C": "'Democratize advanced technologies' é um princípio do pilar Eficiência de Desempenho: consumir tecnologias complexas como serviço.",
+        "D": "'Stop guessing capacity' é um princípio do pilar Confiabilidade: monitorar a demanda e automatizar a adição ou remoção de recursos."
       },
       "services": [
         "AWS Well-Architected Framework"
@@ -2261,31 +2261,28 @@
       "id": "cc-031",
       "domain": "cloud_concepts",
       "topic": "cloud_economics",
-      "difficulty": "hard",
-      "text": "A company uses a steady baseline of compute across Amazon EC2, AWS Fargate, and AWS Lambda, and expects to modernize more EC2 workloads into serverless containers over the next year. Which commitment option provides flexibility across all three compute services?",
+      "difficulty": "medium",
+      "text": "A product team will run an unpredictable workload on Amazon EC2 for a few weeks. The workload cannot tolerate interruptions, and the company does not want to commit to a 1-year or 3-year term. Which EC2 purchasing option fits best?",
       "options": {
-        "A": "EC2 Instance Savings Plans",
-        "B": "Standard Reserved Instances",
-        "C": "Compute Savings Plans",
-        "D": "Dedicated Hosts Reservation"
+        "A": "Standard Reserved Instances",
+        "B": "Spot Instances",
+        "C": "On-Demand Instances",
+        "D": "EC2 Instance Savings Plans"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "Compute Savings Plans oferecem a maior flexibilidade, aplicando desconto automaticamente a Amazon EC2 (qualquer família/Região), AWS Fargate e AWS Lambda.",
+      "explanation": "As instâncias On-Demand são cobradas por segundo, sem compromisso de prazo e sem risco de interrupção por reclamação de capacidade, o que atende a uma carga imprevisível, de curta duração e que não pode ser interrompida.",
       "why_wrong": {
-        "A": "EC2 Instance Savings Plans vinculam o desconto a uma família de instâncias em uma Região específica e não cobrem Fargate nem Lambda.",
-        "B": "Standard Reserved Instances aplicam-se apenas a EC2 com pouca flexibilidade de troca.",
-        "D": "Dedicated Hosts Reservation restringe-se a servidores físicos dedicados."
+        "A": "Reserved Instances exigem compromisso de 1 ou 3 anos com uma configuração de instância, o que não combina com uma carga curta e imprevisível.",
+        "B": "Spot Instances usam capacidade ociosa e podem ser interrompidas, então não servem para uma carga que não tolera interrupções.",
+        "D": "Savings Plans exigem compromisso de uso por 1 ou 3 anos, o que a empresa não quer assumir."
       },
       "services": [
-        "AWS Savings Plans",
-        "Amazon EC2",
-        "AWS Fargate",
-        "AWS Lambda"
+        "Amazon EC2"
       ],
-      "source_ref": "https://docs.aws.amazon.com/savingsplans/latest/userguide/what-is-savings-plans.html",
+      "source_ref": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-purchasing-options.html",
       "is_active": true
     },
     {
@@ -2923,7 +2920,7 @@
       "id": "ts-025",
       "domain": "cloud_technology_services",
       "topic": "deploy_operate_methods",
-      "difficulty": "hard",
+      "difficulty": "medium",
       "text": "A team wants every commit to its Git repository to automatically move through source, build, test, and deployment stages as a modeled release process. Which AWS service orchestrates this continuous delivery workflow?",
       "options": {
         "A": "AWS CodeBuild",
@@ -3040,7 +3037,7 @@
       "options": {
         "A": "AWS Lambda",
         "B": "AWS Elastic Beanstalk",
-        "C": "Amazon EC2 instances",
+        "C": "Amazon EC2",
         "D": "AWS Fargate"
       },
       "correct_keys": [
@@ -3147,7 +3144,7 @@
       "id": "ts-033",
       "domain": "cloud_technology_services",
       "topic": "database_services",
-      "difficulty": "medium",
+      "difficulty": "easy",
       "text": "A team stores application data as JSON documents and wants a fully managed database that is compatible with MongoDB workloads and drivers. Which AWS service fits?",
       "options": {
         "A": "Amazon ElastiCache",
@@ -3289,28 +3286,27 @@
       "domain": "cloud_technology_services",
       "topic": "storage_services",
       "difficulty": "medium",
-      "text": "Multiple Linux Amazon EC2 instances running across different Availability Zones need concurrent, shared POSIX file system access to common configuration and media files. Which AWS storage service should be used?",
+      "text": "A company is lifting and shifting a Windows-based enterprise application that needs a fully managed file system with Server Message Block (SMB) access and Microsoft Active Directory integration. Which AWS storage service meets this requirement?",
       "options": {
-        "A": "Amazon EBS",
-        "B": "Amazon EC2 Instance Store",
-        "C": "Amazon S3 Glacier Deep Archive",
-        "D": "Amazon EFS"
+        "A": "Amazon S3 Glacier Deep Archive",
+        "B": "Amazon EBS",
+        "C": "Amazon EC2 Instance Store",
+        "D": "Amazon FSx for Windows File Server"
       },
       "correct_keys": [
         "D"
       ],
       "multi_select": false,
-      "explanation": "O Amazon EFS é um sistema de arquivos NFS gerenciado, elástico e compatível com POSIX que pode ser montado simultaneamente por múltiplas instâncias EC2 Linux em diferentes Zonas de Disponibilidade.",
+      "explanation": "O Amazon FSx for Windows File Server oferece servidores de arquivos Microsoft Windows totalmente gerenciados, com suporte nativo ao protocolo SMB e integração com o Microsoft Active Directory, o que facilita migrar aplicações Windows corporativas.",
       "why_wrong": {
-        "A": "Amazon EBS é armazenamento em blocos vinculado a uma única AZ (não é um sistema de arquivos compartilhado Multi-AZ).",
-        "B": "Instance Store é armazenamento efêmero local a uma única instância EC2.",
-        "C": "S3 Glacier Deep Archive é armazenamento de objetos para arquivamento frio."
+        "A": "S3 Glacier Deep Archive é armazenamento de objetos para arquivamento frio, não oferece compartilhamentos de arquivos SMB.",
+        "B": "Amazon EBS fornece volumes de bloco para instâncias EC2; não é um serviço gerenciado de compartilhamento de arquivos SMB.",
+        "C": "Instance Store é armazenamento efêmero local à instância EC2, sem compartilhamento SMB nem integração com o Active Directory."
       },
       "services": [
-        "Amazon EFS",
-        "Amazon EC2"
+        "Amazon FSx"
       ],
-      "source_ref": "https://docs.aws.amazon.com/efs/latest/ug/whatisefs.html",
+      "source_ref": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/what-is.html",
       "is_active": true
     },
     {
@@ -3547,27 +3543,27 @@
       "domain": "billing_pricing_support",
       "topic": "pricing_models",
       "difficulty": "hard",
-      "text": "A finance team is planning a brand-new architecture on AWS and wants to estimate expected monthly costs for Amazon EC2, Amazon RDS, and Amazon S3 before provisioning any resources. Which AWS tool should they use?",
+      "text": "A company bought a 3-year Amazon EC2 Reserved Instance but expects to need a different instance family and operating system partway through the term. Which Reserved Instance type allows it to exchange the reservation for a different configuration?",
       "options": {
-        "A": "AWS Cost Explorer",
-        "B": "AWS Cost and Usage Report",
-        "C": "AWS Pricing Calculator",
-        "D": "AWS Budgets"
+        "A": "Standard Reserved Instances",
+        "B": "Spot Instances",
+        "C": "Convertible Reserved Instances",
+        "D": "On-Demand Instances"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "A AWS Pricing Calculator permite modelar arquiteturas planejadas e estimar custos antes de provisionar os recursos na conta.",
+      "explanation": "Os Convertible Reserved Instances podem ser trocados por outro Convertible Reserved Instance com configuração diferente, incluindo família de instância, sistema operacional e tenancy, desde que o novo tenha valor igual ou maior.",
       "why_wrong": {
-        "A": "Cost Explorer analisa custos históricos e faz previsões com base no uso já existente na conta.",
-        "B": "Cost and Usage Report gera relatórios detalhados de uso já incorrido.",
-        "D": "AWS Budgets define orçamentos e alertas sobre gastos reais ou previstos da conta."
+        "A": "Standard Reserved Instances não podem ser trocadas, apenas modificadas (por exemplo, tamanho dentro da família ou AZ).",
+        "B": "Spot Instances não são reservas; usam capacidade ociosa e podem ser interrompidas, então não há reserva a trocar.",
+        "D": "On-Demand Instances não têm compromisso de prazo, portanto não há reserva a ser trocada."
       },
       "services": [
-        "AWS Pricing Calculator"
+        "Amazon EC2"
       ],
-      "source_ref": "https://docs.aws.amazon.com/pricing-calculator/latest/userguide/what-is-pricing-calculator.html",
+      "source_ref": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ri-convertible-exchange.html",
       "is_active": true
     },
     {
