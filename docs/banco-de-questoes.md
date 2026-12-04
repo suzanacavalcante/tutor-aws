@@ -102,4 +102,24 @@ Quatro sinais indicam quando e em qual domínio acrescentar questões:
 1. **Teste do seed (#23, INV-72):** falha se qualquer domínio ficar abaixo do mínimo do lote 1 (`16, 19, 22, 8` — composição do completo) e avisa abaixo da meta de 130 (`32, 38, 44, 16`).
 2. **Log de startup do carregador (`seed loaded`):** registra `bank_version`, `active_by_domain`, `below_batch1_min` e `below_target_130`.
 3. **Log estruturado `mock_exam_refused`:** gravado a cada 409 do simulado completo com `reason`, domínios em falta, quantas faltam e `bank_version`.
-4. **`GET /topics` e relatório do banco (RF-33, F1-18 / #85):** `GET /topics` mostra a contagem ativa por domínio e tópico; o relatório do banco mostra quantos alunos esgotaram cada domínio, a média de questões repetidas nos simulados completos e os reportes de questão (RF-35).
+4. **`GET /topics` e relatório do banco (RF-33, RF-34, F1-18 / #85):** `GET /topics` mostra a contagem ativa por domínio e tópico; o relatório do banco é um comando somente leitura da `study-api` (sem rota HTTP e sem nome de aluno, `RNF-30`) executado no contêiner ou localmente:
+   ```bash
+   # No Docker Compose:
+   docker compose exec study-api python -m app.cli.bank_report
+   # Saída estruturada em JSON:
+   docker compose exec study-api python -m app.cli.bank_report --json
+   # Localmente (em study-api/):
+   python -m app.cli.bank_report
+   ```
+   O relatório mostra, por domínio, quantos alunos já responderam todas as questões ativas e a média de questões repetidas nos simulados completos finalizados (`RF-33`); e, por questão ativa (`INV-64`), o acerto na **primeira tentativa** de cada aluno, tamanho da amostra e distribuição das alternativas escolhidas, ordenado do menor acerto para o maior (`RF-34`, `D-60`). Abaixo de 5 alunos reais, nenhuma faixa automática é aplicada; a partir de 5 alunos, a regra sinaliza `< 20%`, `> 95%` ou distrator mais escolhido que o gabarito. Códigos de saída: `0` com o relatório em stdout; `2` em falha tratada (`DATABASE_URL` ausente ou inválida, banco inacessível, questão com dados corrompidos, que é citada pelo id), com uma mensagem curta em stderr sem URL, host ou senha. 
+
+   **Decisões de leitura do relatório (detalhes no [LLD, seção 5.10](lld/study-api.md#510-cli-do-relatório-do-banco-de-questões-rf-33-rf-34-85)):**
+   - `distractor_beats_key`: alguma alternativa errada foi escolhida por mais alunos que a chave correta menos votada (em escolha única, que o gabarito); empate não sinaliza. Só vale com amostra >= 5 (D-60).
+   - Tentativas com `scored=false` contam como primeira tentativa (RF-34 e D-60 não definem; INV-23 trata as não pontuadas como respostas normais; filtrar faria a 2ª exposição virar "primeira" e inflaria o acerto).
+   - Um `selected` com chave fora das opções entra na distribuição.
+   - Desempate da primeira tentativa por `answered_at` e depois `id` (UUID v4: determinístico, mas arbitrário).
+   - As faixas são classificadas sem arredondar; só a exibição arredonda a 2 casas.
+   - O repositório ainda não tem `docker-compose.yml` (Fase 6): o `docker compose exec` acima vale para um Compose futuro ou externo.
+   - **A saída traz o gabarito (`correct_keys`) e é sensível:** uso do mantenedor via CLI, sem HTTP; não cole no chat com o LLM (regra de ouro; ADR-0001 e ADR-0015).
+
+   A seção de reportes de questão (`RF-35`) será acrescentada na issue do reporte (`F2-04`).

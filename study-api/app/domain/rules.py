@@ -626,3 +626,58 @@ def readiness(
         if not in_final_sprint or overall_accuracy_pct >= READINESS_FINAL_SPRINT_ACCURACY:
             return "quase_pronto"
     return "em_progresso"
+
+
+# --- Relatório do banco: faixas de uso por questão (RF-34, D-60, issue #85) ------------
+
+#: Amostra mínima de alunos reais para ativar classificação automática por faixa (D-60).
+BANK_REPORT_MIN_SAMPLE = 5
+#: Acerto na 1ª tentativa estritamente abaixo deste percentual sinaliza questão muito difícil.
+BANK_REPORT_LOW_ACCURACY_PCT = 20.0
+#: Acerto na 1ª tentativa estritamente acima deste percentual sinaliza questão fácil demais.
+BANK_REPORT_HIGH_ACCURACY_PCT = 95.0
+
+QuestionUsageFlag = Literal["low_accuracy", "high_accuracy", "distractor_beats_key"]
+
+
+def classify_question_usage_flags(
+    sample_size: int,
+    correct_count: int,
+    option_distribution: Mapping[str, int],
+    correct_keys: Sequence[str],
+    *,
+    min_sample: int = BANK_REPORT_MIN_SAMPLE,
+    low_accuracy_pct: float = BANK_REPORT_LOW_ACCURACY_PCT,
+    high_accuracy_pct: float = BANK_REPORT_HIGH_ACCURACY_PCT,
+) -> tuple[QuestionUsageFlag, ...]:
+    """Classifica sinais de revisão de uma questão ativa (RF-34, D-60).
+
+    - Abaixo de `min_sample` (padrão 5 alunos): retorna `()` (D-60: desligado no MVP
+      com poucos alunos; a lista sai ordenada pelo acerto e a pessoa decide).
+    - Com `sample_size >= min_sample`:
+      - `low_accuracy`: acerto < `low_accuracy_pct` (padrão 20%);
+      - `high_accuracy`: acerto > `high_accuracy_pct` (padrão 95%);
+      - `distractor_beats_key`: alguma alternativa errada foi mais escolhida que o gabarito
+        (em múltipla escolha, mais escolhida que a chave correta menos votada).
+    """
+    if sample_size < min_sample or sample_size <= 0:
+        return ()
+
+    # Compara as contagens exatas (acerto% = correct_count * 100 / sample_size) sem arredondar:
+    # 94,996% não vira 95,00% antes do corte. O arredondamento é só da exibição.
+    flags: list[QuestionUsageFlag] = []
+    if correct_count * 100 < low_accuracy_pct * sample_size:
+        flags.append("low_accuracy")
+    if correct_count * 100 > high_accuracy_pct * sample_size:
+        flags.append("high_accuracy")
+
+    correct_set = set(correct_keys)
+    if not correct_set:
+        # Gabarito vazio é dado corrompido; falhar alto em vez de omitir a flag em silêncio.
+        raise ValueError("gabarito (correct_keys) vazio")
+    min_correct_votes = min(option_distribution.get(k, 0) for k in correct_set)
+    wrong_votes = [cnt for k, cnt in option_distribution.items() if k not in correct_set]
+    if wrong_votes and max(wrong_votes) > min_correct_votes:
+        flags.append("distractor_beats_key")
+
+    return tuple(flags)

@@ -52,8 +52,8 @@ Como ler as colunas:
 | RF-30 | Should (prioridade: premissa) | F1-11 (#21), F1-12 (#22), F5-03 (#41) | -- | D-09, D-13, D-49, D-51, D-56 | study-api, frontend | parcial: `study-api/tests/integration/test_mock_exam_endpoints.py` (#21), `test_progress_endpoint.py` e `test_progress_revisao_pr99.py` (#22); frontend (#41) a definir | planejado |
 | RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | parcial: `test_seed.py` (#18, #76 — 130 ativas), `test_mock_exam_endpoints.py` (#21), `test_seed_validation.py` (#23, #76); demais a definir | planejado |
 | RF-32 | Should (prioridade: premissa) | F1-07 (#17), F1-11 (#21), F1-12 (#22), F2-02 (#27), F3-05 (#33), F4-01 (#36), F5-03 (#41) | ADR-0009, ADR-0015 | D-51, D-59 | study-api, mcp-server, agent-api, eval, frontend | parcial: `study-api/tests/unit/test_exam_rules.py` (#17), `test_progress_endpoint.py` (#22); demais a definir | planejado |
-| RF-33 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015), F7-01 (#48) | ADR-0015 | -- | study-api (comando do relatório do banco), README | a definir | planejado |
-| RF-34 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015) | ADR-0015 | D-37, D-60 | study-api (comando do relatório do banco) | a definir | planejado |
+| RF-33 | Should (prioridade: premissa) | F1-18 (#85), F7-01 (#48) | ADR-0015 | -- | study-api (`app/cli/bank_report.py`), README | parcial: `study-api/tests/integration/test_bank_report.py` e `test_bank_report_postgres.py` (#85; pula sem `DATABASE_URL` de PostgreSQL); README do sistema na #48. Estado parcial: para `verificado` faltam: revisão do tech lead e do QA sobre o PR #108 e a execução do teste em PostgreSQL 16 por quem revalida | planejado |
+| RF-34 | Should (prioridade: premissa) | F1-18 (#85) | ADR-0015 | D-37, D-60 | study-api (`app/domain/rules.py`, `app/cli/bank_report.py`) | parcial: `study-api/tests/unit/test_bank_report_rules.py`, `study-api/tests/integration/test_bank_report.py` e `test_bank_report_postgres.py` (#85). Estado parcial: para `verificado` faltam: revisão do tech lead e do QA sobre o PR #108 e a execução do teste em PostgreSQL 16 por quem revalida | planejado |
 | RF-35 | Should (prioridade: premissa) | issue a abrir (reporte), F2-02 (#27) e F3-05 (#33) (tool, D-61), F4-01 (#36) | ADR-0013 | D-26, D-37, D-61 | study-api (registro do reporte), mcp-server, agent-api, eval | a definir | planejado |
 | RF-36 | Should (prioridade: premissa) | F1-17 (#84), F1-08 (#18), F1-16 (#76) | ADR-0010, ADR-0015 | D-37, D-54, D-63 | study-api, `tools/question-drafts/` (verificador de links fora dos serviços) | `tools/question-drafts/tests/test_source_checker.py` (#84, HTTP simulado: 200, 404, redirect, erro de rede) | verificado |
 
@@ -78,7 +78,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (parcial: sem N+1 comprovado: 10 SELECT fixos com 3000 tentativas); p95 < 300 ms sob carga (QA-09) **não medido** | implementado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
 | RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | `test_dependencies.py` (#12, #24), `test_pick_next_questions.py`, `test_leitner.py`, `test_exam_rules.py` | verificado |
-| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global no fechamento de 2026-12-02; hoje 513 passed, 8 skipped (SQLite), 521 com PostgreSQL; 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
+| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global no fechamento de 2026-12-02; hoje (após a #85) 556 passed, 10 skipped (SQLite), 566 com PostgreSQL, 97% de cobertura com ramos no SQLite; 100% de linhas e de ramos em `rules.py` (medido com `--cov-branch` após os acertos do PR #108), `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
@@ -222,6 +222,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | #76 | F1-16 | RF-03, RF-31, RF-36, RN-10, RN-11, RN-12 |  |
 | #80 | F0.5-14 | -- | Fase 0.5 (concluída): RF-32 a RF-36, RN-11, RN-12, ADR-0015 |
 | #84 | F1-17 | RF-36, RN-11, RN-12, RC-02, RNF-03, RNF-17 | Ferramenta local de rascunhos, revisor Bedrock/Ollama e verificador de fontes (`tools/question-drafts/`) |
+| #85 | F1-18 | RF-33, RF-34, RNF-07, RNF-30, RC-07 | Relatório do banco somente leitura via CLI (`python -m app.cli.bank_report`) |
 | a abrir | -- | RF-33, RF-34, RF-35, RF-36, RN-12 | issues previstas em requisitos.md (relatório do banco, reporte, ferramenta de rascunhos e fontes) |
 
 ### 1.7 Critérios de aceite da matriz
@@ -258,7 +259,7 @@ O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi co
 |---|---|---|---|---|
 | 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
 | 0.5 | Arquitetura e Domínio | aprovada | 2026-11-26 | DAS v1 (#10); aprovada por quem responde pelo projeto ([seção 7](#7-aprovação-por-fase)) |
-| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 513 testes passando, 8 de PostgreSQL pulados no SQLite (521 com PostgreSQL), cobertura de 96% medida no fechamento de 2026-12-02 ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 130 questões do seed e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
+| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 556 testes passando, 10 de PostgreSQL pulados no SQLite (566 com PostgreSQL; medido após a #85), cobertura de 96% medida no fechamento de 2026-12-02 e 97% com ramos após a #85 ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 130 questões do seed e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
 | 2 | mcp-server | não iniciada | | |
 | 3 | agent-api | não iniciada | | |
 | 4 | eval (E2E com BDD) | não iniciada | | |
