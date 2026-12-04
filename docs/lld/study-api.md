@@ -338,6 +338,18 @@ No MVP, os eventos de domínio são **apenas documentados** — não há barrame
 - **Questões em branco no simulado (`D-03`):** questões não respondidas na submissão contam como erradas (`selected = ()`, `correct = False`), entram nas tentativas e voltam à caixa 1 do Leitner.
 - **Definição de acerto (`D-05`, `D-06`, `D-52`):** usa **todas** as tentativas (avulsas e de simulado), não só a última; as 15 não pontuadas entram apenas em `total_answered` e `by_topic` (e ponto fraco por tópico), ficando fora do acerto geral, `by_domain`, nota, taxa de aprovação e prontidão (`RN-10`).
 
+### 5.10 CLI do relatório do banco de questões (RF-33, RF-34, #85)
+
+`python -m app.cli.bank_report [--json]` (`app/cli/bank_report.py`, caso de uso em `app/application/use_cases/bank_report.py`, regras em `app/domain/rules.py`, consultas em `SQLAlchemyBankReportQueryRepository`). Somente leitura, sem HTTP e sem nome de aluno. **A saída traz o gabarito (`correct_keys`) e por isso é sensível:** uso do mantenedor via CLI; não deve ser colada em chat com o LLM (regra de ouro; ADR-0001 e ADR-0015). Decisões:
+
+- **Primeira tentativa (D-60):** a de menor `answered_at` por aluno e questão; empate por `id` (UUID v4: determinístico, mas arbitrário, pois não há sequência de criação). Tentativas com `scored=false` **contam** como primeira tentativa: RF-34 e D-60 não definem, INV-23 trata as não pontuadas como respostas normais, e filtrá-las faria a 2ª exposição virar "primeira" e inflaria o acerto. Só questões ativas entram (INV-64).
+- **Distribuição por alternativa:** um `selected` com chave fora das opções da questão entra na distribuição (não é descartado).
+- **Faixas (D-60):** só com amostra >= 5 (`BANK_REPORT_MIN_SAMPLE`). `low_accuracy` (< 20%) e `high_accuracy` (> 95%) comparam contagens exatas, sem arredondar; só a exibição arredonda a 2 casas. `distractor_beats_key`: alguma alternativa errada foi escolhida por mais alunos que a chave correta menos votada (em escolha única, que o gabarito); empate não sinaliza. Ordenação: menor acerto exato primeiro, sem amostra no fim, empate por id da questão.
+- **Consultas:** 4 consultas constantes (metadados das ativas, alunos que esgotaram cada domínio, estatística de repetidas nos completos finalizados, primeiras tentativas), sem N+1. A 4ª agrega com `GROUP BY` (questão, acerto, resposta); a distribuição por alternativa é somada em Python a partir de `CAST(selected AS text)`, porque não há forma portátil entre SQLite e PostgreSQL de expandir JSON em SQL.
+- **Snapshot:** a sessão abre com `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY` no PostgreSQL (mesmo padrão do `/progress`, ADR-0016); no SQLite é no-op.
+- **Códigos de saída:** `0` relatório em stdout; `2` em falha tratada (configuração inválida, banco inacessível, dados inconsistentes, erro de E/S) e em argumento inválido (argparse). Erros não mostram URL, host nem senha (só o tipo da exceção). stdout e stderr são reconfigurados para UTF-8 (o console do Windows usa cp1252).
+- **Testes:** `tests/unit/test_bank_report_rules.py`, `tests/integration/test_bank_report.py`, `test_bank_report_revisao_pr108.py` e `test_bank_report_postgres.py` (pula sem `DATABASE_URL` de PostgreSQL).
+
 ## 6. Módulo `exam_spec` (issue #11)
 
 Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem os valores do exame (RN-01, RNF-21). Fica em `domain`, só com a biblioteca padrão (ADR-0008). A [estrutura de pastas](../arquitetura/estilo-arquitetural.md#51-study-api) já o previa em `app/domain/`; o corpo da issue citava `app/exam_spec.py`, e vale a estrutura aceita.
@@ -426,7 +438,7 @@ Tópico fora desta lista é entrada inválida (422); tópico válido sem questõ
 
 Medições no fechamento da Fase 1 (Python 3.13.7, SQLite em memória; testes de concorrência/snapshot em Postgres pulados localmente sem `DATABASE_URL` de Postgres: 8 testes em `test_mock_exam_concorrencia_postgres.py`, `test_progress_snapshot_postgres.py` e `test_serve_concorrente_postgres.py`):
 
-- **`pytest --cov=app --cov-branch`:** **510 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`). Medição de 2026-12-02. Atualizado após a #76: 513 passed, 8 skipped (521 com PostgreSQL).
+- **`pytest --cov=app --cov-branch`:** **510 passed, 8 skipped**; cobertura global de **96%** (`2429 stmts, 56 miss, 536 branches, 53 brpart`), com **100%** em `app/domain/rules.py` (`294 stmts, 124 branches`), `app/domain/exam_spec.py` e `app/infrastructure/seed.py` (`101 stmts, 36 branches`). Medição de 2026-12-02. Atualizado após a #76: 513 passed, 8 skipped (521 com PostgreSQL). Atualizado após a #85: 545 passed, 10 skipped (SQLite); 555 com PostgreSQL 16; cobertura de ramos de 97% no SQLite (medida após a #85; o 96% acima é do fechamento).
 - **`ruff check .` e `ruff format --check .`:** 0 erros, 63 arquivos já formatados.
 - **`bandit -c pyproject.toml -r app`:** 0 achados.
 - **`pip-audit`:** **No known vulnerabilities found** (`pip-audit 2.10.1`, executado com `pip-audit .` em `study-api/`, que resolve as dependências do `pyproject.toml` e consulta o PyPI; executado em 2026-12-02).

@@ -66,6 +66,20 @@ Os endpoints de estudo (tudo exceto `/health`, `POST /users` e `/topics`) usam o
 
 Contratos, limites, campos e tabela de erros por situação estão no [LLD da study-api](../docs/lld/study-api.md) (seções 4, 5.6 a 5.8 e 7); a lista acima foi conferida contra os routers em `app/api/routers/`.
 
+## Relatório do banco de questões (CLI)
+
+Comando somente leitura (RF-33, RF-34), sem rota HTTP e sem nomes de alunos. Lê o banco indicado por `DATABASE_URL`:
+
+```bash
+python -m app.cli.bank_report            # texto legível (dentro de study-api/, com DATABASE_URL definida)
+python -m app.cli.bank_report --json     # mesmo conteúdo em JSON
+docker compose exec study-api python -m app.cli.bank_report   # só quando houver um Compose com o serviço
+```
+
+O repositório ainda não tem `docker-compose.yml` (Fase 6); a última linha vale para um Compose futuro ou externo. Saída `0` com o relatório em stdout; `2` em falha tratada (`DATABASE_URL` ausente ou inválida, banco inacessível, dados inconsistentes) ou argumento inválido, com mensagem curta em stderr, sem URL, host, senha nem traceback.
+
+> **Atenção: a saída contém o gabarito (`correct_keys`) e é sensível.** Uso do mantenedor, só via CLI; não cole a saída em chat com o LLM (regra de ouro, ADR-0001 e ADR-0015). Regras de leitura em [banco-de-questoes.md](../docs/banco-de-questoes.md#5-como-ler-os-sinais-de-cobertura-e-banco-gasto-rf-31-rf-33) e [LLD, seção 5.10](../docs/lld/study-api.md#510-cli-do-relatório-do-banco-de-questões-rf-33-rf-34-85).
+
 ## Testes e qualidade
 
 Dentro de `study-api/`, com o extra `dev` instalado. Os testes usam SQLite em memória por padrão e não precisam de banco externo.
@@ -78,18 +92,19 @@ bandit -c pyproject.toml -r app            # análise estática de segurança
 pip-audit .                                # vulnerabilidades das dependências (consulta o PyPI)
 ```
 
-Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped** (atualizado após a #76: **513 passed, 8 skipped** no SQLite; 521 com PostgreSQL); cobertura global de **96%** com ramos (medida no fechamento), e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite cerca de 20 avisos (varia com a versão do Python) (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
+Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta documentação, em SQLite: **510 passed, 8 skipped** (atualizado após a #76: **513 passed, 8 skipped** no SQLite; 521 com PostgreSQL; após a #85: **545 passed, 10 skipped** no SQLite; 555 com PostgreSQL 16, cobertura de ramos de 97% no SQLite); cobertura global de **96%** com ramos (medida no fechamento), e **100%** em `app/domain/rules.py`, `app/domain/exam_spec.py` e `app/infrastructure/seed.py`; `ruff` sem erros; `bandit` sem achados; `pip-audit` sem vulnerabilidades conhecidas (medido no fechamento; depende da base do PyPI no dia). Detalhes no [LLD, seção 9](../docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25). A suíte emite cerca de 20 avisos (varia com a versão do Python) (`ResourceWarning` de engines de teste e a deprecação do `TestClient`), registrados no débito técnico.
 
-Os **8 testes pulados** são de concorrência e de snapshot, que dependem do comportamento do PostgreSQL (deadlock, `ON CONFLICT`, índice parcial, `REPEATABLE READ`). Eles só rodam com `DATABASE_URL` de um PostgreSQL (a QA os rodou em Postgres 16 e eles passaram, na revisão do PR #103):
+Os **10 testes pulados** (8 antes da #85, mais 2 de `test_bank_report_postgres.py`) são de concorrência e de snapshot, que dependem do comportamento do PostgreSQL (deadlock, `ON CONFLICT`, índice parcial, `REPEATABLE READ`). Eles só rodam com `DATABASE_URL` de um PostgreSQL (a QA os rodou em Postgres 16 e eles passaram, na revisão do PR #103):
 
 ```bash
 export DATABASE_URL="postgresql+psycopg://postgres:senha@localhost:5432/banco_de_teste"
 pytest tests/integration/test_serve_concorrente_postgres.py \
        tests/integration/test_mock_exam_concorrencia_postgres.py \
-       tests/integration/test_progress_snapshot_postgres.py
+       tests/integration/test_progress_snapshot_postgres.py \
+       tests/integration/test_bank_report_postgres.py
 ```
 
-Troque `senha` por um valor descartável; nunca use credencial real nem de ambiente compartilhado, e não versione uma `DATABASE_URL` real (`.env` está no `.gitignore`). Use um banco descartável: esses testes criam tabelas e dados nele. Um PostgreSQL 16 local pode vir, por exemplo, de `docker run --rm -e POSTGRES_PASSWORD=senha -e POSTGRES_DB=banco_de_teste -p 127.0.0.1:5432:5432 postgres:16`. Esse comando não foi executado na atualização desta documentação (sem Docker disponível); a execução em Postgres 16 citada acima é a registrada no PR #103. Não há CI ainda (débito registrado), então esses 8 testes não rodam automaticamente.
+Troque `senha` por um valor descartável; nunca use credencial real nem de ambiente compartilhado, e não versione uma `DATABASE_URL` real (`.env` está no `.gitignore`). Use um banco descartável: esses testes criam tabelas e dados nele. Um PostgreSQL 16 local pode vir, por exemplo, de `docker run --rm -e POSTGRES_PASSWORD=senha -e POSTGRES_DB=banco_de_teste -p 127.0.0.1:5432:5432 postgres:16`. Esse comando não foi executado na atualização desta documentação (sem Docker disponível); a execução em Postgres 16 citada acima é a registrada no PR #103. Não há CI ainda (débito registrado), então esses testes não rodam automaticamente.
 
 Os testes ficam em `tests/unit` (regras puras, schemas, validação do seed), `tests/integration` (API com banco) e `tests/architecture` (fitness functions de dependência entre camadas e varredura anti-vazamento do gabarito).
 
