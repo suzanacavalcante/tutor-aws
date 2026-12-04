@@ -1,11 +1,13 @@
 """Adaptadores de repositório em SQLAlchemy 2 com mapeamento ORM <-> domínio (issue #13)."""
 
+import json
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Update, case, func, select, text, update
+from sqlalchemy import CursorResult, String, Update, case, func, select, text, update
+from sqlalchemy import cast as cast_sql
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -17,7 +19,7 @@ from app.application.ports import (
     DueReviewPreviewRow,
     FinishedFullMockRepeatedStats,
     FinishedMockExamRow,
-    FirstAttemptRow,
+    FirstAttemptGroup,
     TopicAggregate,
 )
 from app.domain.entities import (
@@ -39,6 +41,7 @@ from app.domain.errors import (
     FULL_MOCK_EXAM_IN_PROGRESS_MESSAGE,
     MOCK_EXAM_ALREADY_CLOSED_MESSAGE,
     ConflictError,
+    InconsistentDataError,
     NotFoundError,
     TransientConflictError,
 )
@@ -879,6 +882,15 @@ class SQLAlchemyBankReportQueryRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
+    def begin_read_only_snapshot(self) -> None:
+        """Fixa transação REPEATABLE READ somente leitura (1º comando da sessão, como no #22).
+
+        Garante que as 4 consultas vejam o mesmo estado (ADR-0016) e que o banco rejeite
+        qualquer escrita, mesmo por bug futuro. No SQLite não há o que configurar.
+        """
+        if self._session.get_bind().dialect.name == "postgresql":
+            self._session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+
     def list_active_questions_metadata(self) -> list[ActiveQuestionMetadata]:
         stmt = (
             select(
@@ -891,17 +903,23 @@ class SQLAlchemyBankReportQueryRepository:
             .where(QuestionORM.is_active.is_(True))
             .order_by(QuestionORM.id.asc())
         )
-        rows = self._session.execute(stmt).all()
-        return [
-            ActiveQuestionMetadata(
-                id=str(row[0]),
-                domain=cast(DomainId, row[1]),
-                topic=cast(TopicId, row[2]),
-                option_keys=tuple(sorted(str(k) for k in row[3].keys())),
-                correct_keys=tuple(str(k) for k in row[4]),
-            )
-            for row in rows
-        ]
+        items: list[ActiveQuestionMetadata] = []
+        for row in self._session.execute(stmt).all():
+            try:
+                items.append(
+                    ActiveQuestionMetadata(
+                        id=str(row[0]),
+                        domain=cast(DomainId, row[1]),
+                        topic=cast(TopicId, row[2]),
+                        option_keys=tuple(sorted(str(k) for k in row[3].keys())),
+                        correct_keys=tuple(str(k) for k in row[4]),
+                    )
+                )
+            except (AttributeError, TypeError, KeyError, ValueError) as exc:
+                raise InconsistentDataError(
+                    f"questão {row[0]} com opções ou gabarito fora do formato esperado"
+                ) from exc
+        return items
 
     def count_students_exhausted_by_domain(self) -> dict[DomainId, int]:
         """Conta quantos alunos responderam todas as questões ativas de cada domínio (RF-33)."""
@@ -953,13 +971,24 @@ class SQLAlchemyBankReportQueryRepository:
             avg_repeated_scored_count=float(row[1]) if row[1] is not None else None,
         )
 
-    def list_first_attempts_on_active_questions(self) -> list[FirstAttemptRow]:
-        """Primeira tentativa de cada aluno em cada questão ativa (window function, sem N+1)."""
+    def count_first_attempts_by_answer(self) -> list[FirstAttemptGroup]:
+        """Primeira tentativa de cada aluno por questão ativa, agregada em SQL (sem N+1).
+
+        A 1ª tentativa é a de menor `answered_at`; em empate, a de menor `id` (UUID v4, sem
+        ordem cronológica: o desempate é determinístico, mas arbitrário; a tabela não tem
+        sequência de criação). Conta tentativas pontuadas ou não: o que importa é a 1ª exposição
+        do aluno à questão, e filtrar `scored` promoveria a 2ª tentativa a "primeira".
+
+        O GROUP BY por (questão, acerto, resposta) devolve poucas linhas (no máximo as
+        combinações de alternativas distintas por questão), nunca uma linha por tentativa.
+        A resposta (`selected`, JSON) é agrupada como texto, único jeito portátil entre SQLite
+        e PostgreSQL (`json` não tem igualdade); o Python só decodifica esse texto e soma.
+        """
         ranked = (
             select(
                 AttemptORM.question_id.label("question_id"),
                 AttemptORM.correct.label("correct"),
-                AttemptORM.selected.label("selected"),
+                cast_sql(AttemptORM.selected, String).label("selected_text"),
                 func.row_number()
                 .over(
                     partition_by=(AttemptORM.user_id, AttemptORM.question_id),
@@ -971,17 +1000,30 @@ class SQLAlchemyBankReportQueryRepository:
             .where(QuestionORM.is_active.is_(True))
             .subquery("ranked_attempts")
         )
-        stmt = select(
-            ranked.c.question_id,
-            ranked.c.correct,
-            ranked.c.selected,
-        ).where(ranked.c.rn == 1)
-        rows = self._session.execute(stmt).all()
-        return [
-            FirstAttemptRow(
-                question_id=str(row[0]),
-                correct=bool(row[1]),
-                selected=tuple(str(k) for k in row[2]),
+        stmt = (
+            select(
+                ranked.c.question_id,
+                ranked.c.correct,
+                ranked.c.selected_text,
+                func.count().label("n"),
             )
-            for row in rows
-        ]
+            .where(ranked.c.rn == 1)
+            .group_by(ranked.c.question_id, ranked.c.correct, ranked.c.selected_text)
+        )
+        groups: list[FirstAttemptGroup] = []
+        for question_id, correct, selected_text, n in self._session.execute(stmt).all():
+            try:
+                selected = tuple(str(k) for k in json.loads(selected_text))
+            except (TypeError, ValueError) as exc:
+                raise InconsistentDataError(
+                    f"tentativa com resposta ilegível na questão {question_id}"
+                ) from exc
+            groups.append(
+                FirstAttemptGroup(
+                    question_id=str(question_id),
+                    correct=bool(correct),
+                    selected=selected,
+                    count=int(n),
+                )
+            )
+        return groups

@@ -642,7 +642,7 @@ QuestionUsageFlag = Literal["low_accuracy", "high_accuracy", "distractor_beats_k
 
 def classify_question_usage_flags(
     sample_size: int,
-    first_attempt_accuracy_pct: float | None,
+    correct_count: int,
     option_distribution: Mapping[str, int],
     correct_keys: Sequence[str],
     *,
@@ -660,13 +660,15 @@ def classify_question_usage_flags(
       - `distractor_beats_key`: alguma alternativa errada foi mais escolhida que o gabarito
         (em múltipla escolha, mais escolhida que a chave correta menos votada).
     """
-    if sample_size < min_sample or first_attempt_accuracy_pct is None:
+    if sample_size < min_sample or sample_size <= 0:
         return ()
 
+    # Compara as contagens exatas (acerto% = correct_count * 100 / sample_size) sem arredondar:
+    # 94,996% não vira 95,00% antes do corte. O arredondamento é só da exibição.
     flags: list[QuestionUsageFlag] = []
-    if first_attempt_accuracy_pct < low_accuracy_pct:
+    if correct_count * 100 < low_accuracy_pct * sample_size:
         flags.append("low_accuracy")
-    if first_attempt_accuracy_pct > high_accuracy_pct:
+    if correct_count * 100 > high_accuracy_pct * sample_size:
         flags.append("high_accuracy")
 
     correct_set = set(correct_keys)

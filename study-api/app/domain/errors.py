@@ -15,6 +15,10 @@ class NotFoundError(DomainError):
     """Recurso inexistente ou pertencente a outro aluno (mapeado para 404 na camada api)."""
 
 
+class InconsistentDataError(DomainError):
+    """Dado persistido fora do formato esperado (ex.: questão corrompida); sem dados sensíveis."""
+
+
 class ConflictError(DomainError):
     """Conflito de estado (ex.: questão não servida, simulado finalizado; mapeado para 409)."""
 

@@ -206,12 +206,17 @@ class ActiveQuestionMetadata:
 
 
 @dataclass(frozen=True)
-class FirstAttemptRow:
-    """Primeira tentativa de um aluno em uma questão ativa (sem `user_id` nem nome, RNF-30)."""
+class FirstAttemptGroup:
+    """Contagem agregada em SQL de primeiras tentativas com a mesma resposta (RNF-30).
+
+    Cada linha representa `count` alunos cuja primeira tentativa na questão teve o mesmo
+    `correct` e o mesmo conjunto `selected`; não carrega `user_id` nem nome de aluno.
+    """
 
     question_id: str
     correct: bool
     selected: tuple[str, ...]
+    count: int
 
 
 @dataclass(frozen=True)
@@ -225,10 +230,11 @@ class FinishedFullMockRepeatedStats:
 class BankReportQueryRepository(Protocol):
     """Consultas agregadas somente leitura para o relatório do banco (RF-33, RF-34, issue #85)."""
 
+    def begin_read_only_snapshot(self) -> None: ...
     def list_active_questions_metadata(self) -> list[ActiveQuestionMetadata]: ...
     def count_students_exhausted_by_domain(self) -> dict[DomainId, int]: ...
     def get_finished_full_mock_repeated_stats(self) -> FinishedFullMockRepeatedStats: ...
-    def list_first_attempts_on_active_questions(self) -> list[FirstAttemptRow]: ...
+    def count_first_attempts_by_answer(self) -> list[FirstAttemptGroup]: ...
 
 
 class UnitOfWork(Protocol):

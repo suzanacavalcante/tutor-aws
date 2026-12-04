@@ -10,11 +10,12 @@ Somente leitura, sem HTTP e sem nome de aluno:
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Any
 
-from app.application.ports import BankReportQueryRepository
+from app.application.ports import BankReportQueryRepository, FirstAttemptGroup
+from app.domain.errors import InconsistentDataError
 from app.domain.exam_spec import DOMAIN_IDS, DOMAINS_BY_ID, DomainId, TopicId
 from app.domain.rules import (
     BANK_REPORT_HIGH_ACCURACY_PCT,
@@ -77,13 +78,17 @@ class GenerateBankReportUseCase:
         self._high_accuracy_pct = high_accuracy_pct
 
     def execute(self) -> BankReport:
+        # 1º comando da sessão: snapshot único e somente leitura (ADR-0016).
+        self._query_repo.begin_read_only_snapshot()
         active_questions = self._query_repo.list_active_questions_metadata()
         exhausted_by_domain = self._query_repo.count_students_exhausted_by_domain()
         repeated_stats = self._query_repo.get_finished_full_mock_repeated_stats()
-        first_attempts = self._query_repo.list_first_attempts_on_active_questions()
+        first_attempt_groups = self._query_repo.count_first_attempts_by_answer()
 
         active_count_by_domain: dict[DomainId, int] = {dom: 0 for dom in DOMAIN_IDS}
         for q in active_questions:
+            if q.domain not in active_count_by_domain:
+                raise InconsistentDataError(f"questão {q.id} com domínio desconhecido")
             active_count_by_domain[q.domain] += 1
 
         by_domain = tuple(
@@ -98,60 +103,57 @@ class GenerateBankReportUseCase:
             for dom in DOMAIN_IDS
         )
 
-        # Agrega 1ª tentativa por questão ativa
-        attempts_by_q: dict[str, list[tuple[bool, tuple[str, ...]]]] = defaultdict(list)
-        for row in first_attempts:
-            attempts_by_q[row.question_id].append((row.correct, row.selected))
+        # Os acertos e a amostra vêm agregados do SQL (GROUP BY); aqui só se somam os grupos.
+        groups_by_q: dict[str, list[FirstAttemptGroup]] = {}
+        for group in first_attempt_groups:
+            groups_by_q.setdefault(group.question_id, []).append(group)
 
-        question_items: list[QuestionBankReportItem] = []
+        scored_items: list[tuple[Fraction | None, QuestionBankReportItem]] = []
         for q in active_questions:
-            rows = attempts_by_q.get(q.id, [])
-            sample_size = len(rows)
-            distribution = {k: 0 for k in q.option_keys}
+            sample_size = 0
             correct_count = 0
-            for is_correct, selected in rows:
-                if is_correct:
-                    correct_count += 1
-                for key in selected:
-                    distribution[key] = distribution.get(key, 0) + 1
+            distribution = {k: 0 for k in q.option_keys}
+            for group in groups_by_q.get(q.id, []):
+                sample_size += group.count
+                if group.correct:
+                    correct_count += group.count
+                for key in group.selected:
+                    distribution[key] = distribution.get(key, 0) + group.count
 
-            accuracy_pct = (
-                round((correct_count / sample_size) * 100.0, 2) if sample_size > 0 else None
-            )
+            # Arredonda só para exibir; classificação e ordenação usam as contagens exatas.
+            ratio = Fraction(correct_count, sample_size) if sample_size > 0 else None
+            accuracy_pct = round(float(ratio) * 100.0, 2) if ratio is not None else None
             flags = classify_question_usage_flags(
                 sample_size=sample_size,
-                first_attempt_accuracy_pct=accuracy_pct,
+                correct_count=correct_count,
                 option_distribution=distribution,
                 correct_keys=q.correct_keys,
                 min_sample=self._min_sample,
                 low_accuracy_pct=self._low_accuracy_pct,
                 high_accuracy_pct=self._high_accuracy_pct,
             )
-            question_items.append(
-                QuestionBankReportItem(
-                    question_id=q.id,
-                    domain=q.domain,
-                    topic=q.topic,
-                    sample_size=sample_size,
-                    first_attempt_accuracy_pct=accuracy_pct,
-                    option_distribution=distribution,
-                    correct_keys=q.correct_keys,
-                    flags=flags,
+            scored_items.append(
+                (
+                    ratio,
+                    QuestionBankReportItem(
+                        question_id=q.id,
+                        domain=q.domain,
+                        topic=q.topic,
+                        sample_size=sample_size,
+                        first_attempt_accuracy_pct=accuracy_pct,
+                        option_distribution=distribution,
+                        correct_keys=q.correct_keys,
+                        flags=flags,
+                    ),
                 )
             )
 
-        # D-60 (opção C): ordenado pelo acerto na 1ª tentativa (menor primeiro; sem amostra no fim)
-        question_items.sort(
-            key=lambda item: (
-                item.first_attempt_accuracy_pct is None,
-                (
-                    item.first_attempt_accuracy_pct
-                    if item.first_attempt_accuracy_pct is not None
-                    else 0.0
-                ),
-                item.question_id,
-            )
+        # D-60 (opção C): ordenado pelo acerto exato na 1ª tentativa (menor primeiro; sem amostra
+        # no fim); empate pelo id da questão.
+        scored_items.sort(
+            key=lambda pair: (pair[0] is None, pair[0] or Fraction(0), pair[1].question_id)
         )
+        question_items = [item for _, item in scored_items]
 
         avg_rep = (
             round(repeated_stats.avg_repeated_scored_count, 2)
