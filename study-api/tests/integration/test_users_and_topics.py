@@ -155,7 +155,7 @@ def test_topics_lista_fechada_com_banco_vazio_e_com_seed(
         assert all(d["question_count"] == 0 for d in body["domains"])
         assert all(t["question_count"] == 0 for t in all_topics)
 
-    # Com seed carregado: contagens 16, 19, 22, 8 e todos os 19 tópicos com >= 2
+    # Com seed carregado (lote 2): contagens 32, 38, 44, 16 e todos os 19 tópicos com >= 4
     with _client_with_clock(
         settings,
         db_engine,
@@ -165,10 +165,10 @@ def test_topics_lista_fechada_com_banco_vazio_e_com_seed(
         resp_seeded = client_seeded.get("/topics")
         assert resp_seeded.status_code == 200
         seeded_body = resp_seeded.json()
-        assert [d["question_count"] for d in seeded_body["domains"]] == [16, 19, 22, 8]
+        assert [d["question_count"] for d in seeded_body["domains"]] == [32, 38, 44, 16]
         for dom in seeded_body["domains"]:
             assert sum(t["question_count"] for t in dom["topics"]) == dom["question_count"]
-            assert all(t["question_count"] >= 2 for t in dom["topics"])
+            assert all(t["question_count"] >= 4 for t in dom["topics"])
 
 
 # --- Data da prova: fonte única no caso de uso, com Clock injetado (RNF-15, INV-03) -----

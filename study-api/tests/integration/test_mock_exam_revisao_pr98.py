@@ -31,6 +31,7 @@ from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
     SQLAlchemyMockExamRepository,
     SQLAlchemyReviewStateRepository,
+    SQLAlchemyServedQuestionRepository,
 )
 from app.infrastructure.unit_of_work import SQLAlchemyUnitOfWork
 from app.main import create_app
@@ -206,9 +207,11 @@ def test_envio_perdedor_nao_grava_tentativas_nem_estado_de_revisao(
         SQLAlchemyMockExamRepository, "get_by_id", lambda _self, _id: stale_snapshot
     )
     calls = _record_writes(monkeypatch)
+    gabarito = _gabarito(db_engine)
+    stale_answers = {item.question_id: gabarito[item.question_id] for item in stale_snapshot.items}
     resp = client.post(
         f"/users/{uid}/mock-exams/{exam_id}/submit",
-        json={"answers": {q: g for q, g in _gabarito(db_engine).items()}},
+        json={"answers": stale_answers},
     )
 
     assert resp.status_code == 409
@@ -347,9 +350,11 @@ def test_next_libera_estudo_avulso_quando_o_simulado_completo_vence(
 ) -> None:
     uid = _user(client)
     exam_id = client.post(f"/users/{uid}/mock-exams", json={"kind": "full"}).json()["id"]
+    locked_ids = {item.question_id for item in _exam(db_engine, exam_id).items}
 
     clock.advance(timedelta(minutes=91))  # passou do prazo, dentro da carência de 2 min
-    assert client.post(f"/users/{uid}/questions/next", json={"n": 3}).json() == []
+    while_locked = client.post(f"/users/{uid}/questions/next", json={"n": 20}).json()
+    assert locked_ids.isdisjoint({q["id"] for q in while_locked})
     assert _status(db_engine, exam_id) == "in_progress"
 
     clock.advance(timedelta(minutes=2))  # 93 min: vencido (90 + 2 de carência)
@@ -365,19 +370,21 @@ def test_next_libera_estudo_avulso_quando_o_simulado_de_dominio_passa_de_7_dias(
     exam_id = client.post(
         f"/users/{uid}/mock-exams", json={"kind": "domain", "domain": "billing_pricing_support"}
     ).json()["id"]
+    locked_ids = {item.question_id for item in _exam(db_engine, exam_id).items}
 
     clock.advance(timedelta(days=6))
     body = client.post(
         f"/users/{uid}/questions/next", json={"n": 20, "domain": "billing_pricing_support"}
     ).json()
-    assert body == []
+    assert locked_ids.isdisjoint({q["id"] for q in body})
+    assert len(body) == 6  # 16 no domínio - 10 presas no simulado
     assert _status(db_engine, exam_id) == "in_progress"
 
     clock.advance(timedelta(days=2))
     body = client.post(
         f"/users/{uid}/questions/next", json={"n": 20, "domain": "billing_pricing_support"}
     ).json()
-    assert len(body) == 8
+    assert len(body) == 16
     assert _status(db_engine, exam_id) == "abandoned"
 
 
@@ -385,8 +392,12 @@ def test_answers_libera_a_questao_quando_o_simulado_vence(
     client: TestClient, db_engine: Engine, clock: _MutableClock
 ) -> None:
     uid = _user(client)
-    qid = client.post(f"/users/{uid}/questions/next", json={"n": 1}).json()[0]["id"]
-    exam_id = client.post(f"/users/{uid}/mock-exams", json={"kind": "full"}).json()["id"]
+    created = client.post(f"/users/{uid}/mock-exams", json={"kind": "full"}).json()
+    exam_id = created["id"]
+    qid = created["questions"][0]["id"]
+    with create_session_factory(db_engine)() as session:
+        SQLAlchemyServedQuestionRepository(session).serve(uid, qid, clock.now())
+        session.commit()
     answer = {"question_id": qid, "selected": _gabarito(db_engine)[qid]}
 
     # INV-17: com o simulado em andamento a questão não pode ser respondida avulsa
@@ -440,9 +451,10 @@ def test_criar_abandona_o_de_dominio_somente_apos_7_dias(
 ) -> None:
     uid = _user(client)
     body = {"kind": "domain", "domain": "billing_pricing_support"}
+    # Com 16 questões no domínio, o 1º prende 10 e o 2º prende as 6 restantes até completar 7 dias
+    assert client.post(f"/users/{uid}/mock-exams", json=body).status_code == 201
     assert client.post(f"/users/{uid}/mock-exams", json=body).status_code == 201
     clock.advance(timedelta(days=days))
-    # as 8 questões do domínio seguem presas ao primeiro enquanto ele não é abandonado
     assert client.post(f"/users/{uid}/mock-exams", json=body).status_code == expected
 
 
@@ -476,15 +488,15 @@ def test_resultado_do_simulado_de_dominio_com_valores_exatos(
     ).json()
     gabarito = _gabarito(db_engine)
     ids = [q["id"] for q in created["questions"]]
-    assert len(ids) == 8
-    answers = {qid: gabarito[qid] for qid in ids[:6]}  # 6 de 8 certas
+    assert len(ids) == 10
+    answers = {qid: gabarito[qid] for qid in ids[:7]}  # 7 de 10 certas (70.0%)
 
     resp = client.post(f"/users/{uid}/mock-exams/{created['id']}/submit", json={"answers": answers})
 
     assert resp.status_code == 200
     result = resp.json()
     assert result["kind"] == "domain"
-    assert result["score_pct"] == 75.0
+    assert result["score_pct"] == 70.0
     assert result["estimated_scaled_score"] is None
     assert result["passed"] is None
     assert result["repeated_scored_count"] is None
@@ -495,15 +507,15 @@ def test_resultado_do_simulado_de_dominio_com_valores_exatos(
         {
             "domain": "billing_pricing_support",
             "name_pt": result["by_domain"][0]["name_pt"],
-            "correct": 6,
-            "total": 8,
-            "accuracy_pct": 75.0,
+            "correct": 7,
+            "total": 10,
+            "accuracy_pct": 70.0,
             "band": "atencao",
-            "low_sample_warning": True,
+            "low_sample_warning": False,
         }
     ]
     assert all(q["scored"] for q in result["questions"])
-    assert [q["correct"] for q in result["questions"]] == [True] * 6 + [False] * 2
+    assert [q["correct"] for q in result["questions"]] == [True] * 7 + [False] * 3
     assert client.get(f"/users/{uid}/mock-exams/{created['id']}").json() == result
 
 
@@ -545,7 +557,8 @@ def test_nota_maxima_quando_todas_as_pontuadas_estao_certas(
 ) -> None:
     uid = _user(client)
     created = client.post(f"/users/{uid}/mock-exams", json={"kind": "full"}).json()
-    answers = {q: k for q, k in _gabarito(db_engine).items()}
+    gabarito = _gabarito(db_engine)
+    answers = {q["id"]: gabarito[q["id"]] for q in created["questions"]}
     result = client.post(
         f"/users/{uid}/mock-exams/{created['id']}/submit", json={"answers": answers}
     ).json()

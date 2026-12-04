@@ -16,3 +16,6 @@ node_modules/
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/.graphify_*.json.tmp
+
+# Ferramenta local de rascunhos de questões (ADR-0015, INV-74: rascunhos nunca entram no Git)
+/question-drafts/

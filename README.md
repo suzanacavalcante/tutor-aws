@@ -57,7 +57,7 @@ curl http://127.0.0.1:8001/health                   # {"status":"ok","database":
 **(b) Testar.** Independe do servidor (usa SQLite em memória), então pode rodar sem o `uvicorn` no ar:
 
 ```bash
-pytest -q                                           # 510 passed, 8 skipped (SQLite)
+pytest -q                                           # 513 passed, 8 skipped (SQLite); 521 com PostgreSQL
 ```
 
 Variáveis de ambiente, lista de endpoints, testes em PostgreSQL, qualidade (`ruff`, `bandit`, `pip-audit`), estrutura de pastas e o aviso de que o banco ainda não tem migração (só `create_all`) estão no [README da study-api](study-api/README.md). Docker Compose do sistema completo ainda não existe (Fase 6).
@@ -77,8 +77,8 @@ Aceito por delegação e aprovado por quem responde pelo projeto em 2026-11-25 (
 
 **Fase 1, `study-api` (issues #11 a #25, PRs #88 a #103 no `main`):** 
 
-- **Entregue:** 12 rotas (usuários, tópicos, estudo avulso, revisão espaçada, simulados e progresso); 65 questões originais no seed (`bank_version` 1.0.1); 510 testes passando (8 de PostgreSQL pulados no SQLite), 96% de cobertura de linhas e ramos, `ruff` e `bandit` sem achados. Detalhes em [lld/study-api.md](docs/lld/study-api.md), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e [DAS](docs/das.md#3-status-por-fase).
-- **Pendente:** aprovação do fechamento da fase por quem responde pelo projeto; revisão factual das 65 questões; conferência do ADR-0016; lote 2 do banco (130 questões, #76, futuro).
+- **Entregue:** 12 rotas (usuários, tópicos, estudo avulso, revisão espaçada, simulados e progresso); 130 questões originais no seed (`bank_version` 2.0.0; lotes 1 e 2: 32, 38, 44 e 16 por domínio); 513 testes passando no SQLite (8 de PostgreSQL pulados; 521 com PostgreSQL), 96% de cobertura de linhas e ramos (medida no fechamento da Fase 1, 2026-12-02), `ruff` e `bandit` sem achados. Detalhes em [lld/study-api.md](docs/lld/study-api.md), [ADR-0016](docs/adr/0016-consistencia-e-concorrencia-na-study-api.md) e [DAS](docs/das.md#3-status-por-fase).
+- **Pendente:** aprovação do fechamento da fase por quem responde pelo projeto; revisão factual humana das 130 questões (ADR-0015); conferência do ADR-0016.
 - **Não medido ou ausente:** p95 sob carga (RNF-13); CI; migração de banco ([débito técnico](docs/debito-tecnico.md)).
 
 **Fase 0.5** (arquitetura e domínio, antes de qualquer código), com as issues #1 a #10, #63, #64, #73 e #80 concluídas; a #9 entregou o threat model v1; a #73, o requisito das questões não pontuadas do simulado completo (RN-10 e RF-31 em [requisitos.md](docs/requisitos.md)); a #80, o banco de questões que cresce com qualidade (RF-32 a RF-36, RN-11, RN-12 e ADR-0015); e a #10, o DAS v1 com a matriz de rastreabilidade. A fase foi aprovada por quem responde pelo projeto em 2026-11-26 ([DAS, seção 7](docs/das.md#7-aprovação-por-fase)). Na #7, os ADRs 0001 a 0008, 0010 e 0011 estão aceitos, e o 0009 foi aceito em 2026-11-25, depois da revisão da #73; na #8, a RFC-0001 foi aceita por delegação em 2026-11-25, assim como os ADRs 0012 a 0014, todos aprovados por quem responde pelo projeto em 2026-11-25:
