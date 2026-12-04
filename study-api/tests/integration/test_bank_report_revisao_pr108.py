@@ -400,3 +400,57 @@ def test_cli_nenhuma_saida_traz_nome_ou_id_de_aluno(
         captured = capsys.readouterr()
         for forbidden in ("Aluna Sigilosa", "Sigilosa", "zz0", "zz1"):
             assert forbidden not in captured.out + captured.err
+
+
+# ------------------------------------------------------ ramos restantes do tratamento de erros
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected"),
+    [
+        (OSError("contém postgresql://u:SenhaSuperSecreta123@h/db"), "OSError"),
+        (KeyError("chave"), "KeyError"),
+        (AttributeError("x"), "AttributeError"),
+    ],
+)
+def test_cli_erros_inesperados_viram_mensagem_curta_sem_o_texto_original(
+    raised: Exception,
+    expected: str,
+    db_engine: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def _boom(*_args: Any, **_kwargs: Any) -> str:
+        raise raised
+
+    monkeypatch.setattr(cli, "run_bank_report", _boom)
+    assert bank_report_main([], engine=db_engine) == 2
+    err = capsys.readouterr().err
+    assert expected in err
+    assert SENHA not in err and "Traceback" not in err
+
+
+def test_reconfigure_que_falha_nao_derruba_o_comando(monkeypatch: pytest.MonkeyPatch) -> None:
+    stream = MagicMock()
+    stream.reconfigure.side_effect = ValueError("fluxo fechado")
+    monkeypatch.setattr(sys, "stdout", stream)
+    monkeypatch.setattr(sys, "stderr", stream)
+    cli._use_utf8_output()
+
+
+def test_dominio_desconhecido_vira_erro_de_dados_com_o_id_da_questao() -> None:
+    from app.application.ports import ActiveQuestionMetadata
+    from app.domain.errors import InconsistentDataError
+
+    repo = MagicMock()
+    repo.list_active_questions_metadata.return_value = [
+        ActiveQuestionMetadata(
+            id="q-estranha",
+            domain="dominio_inexistente",  # type: ignore[arg-type]
+            topic="pricing_models",
+            option_keys=("A",),
+            correct_keys=("A",),
+        )
+    ]
+    with pytest.raises(InconsistentDataError, match="q-estranha"):
+        GenerateBankReportUseCase(repo).execute()
