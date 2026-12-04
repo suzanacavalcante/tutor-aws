@@ -34,9 +34,11 @@ class DraftToolSettings(BaseSettings):
     # Recuo documentado (D-64, opção A): segundo modelo local de família diferente
     ollama_reviewer_model: str = "llama3.1:8b"
 
-    # Revisor no Bedrock (D-64, opção C: Sonnet 5.5 ou modelo configurado)
+    # Revisor no Bedrock (D-64, opção C: Sonnet 5.5). O ID Bedrock documentado para o Sonnet 5.5
+    # é `anthropic.claude-sonnet-5-5`; se a conta exigir inference profile regional (`us.`/
+    # `global.`), sobrescreva com QD_BEDROCK_REVIEWER_MODEL_ID.
     bedrock_region: str = "us-east-1"
-    bedrock_reviewer_model_id: str = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    bedrock_reviewer_model_id: str = "anthropic.claude-sonnet-5-5"
 
     # Limites operacionais e de segurança (AM-33, D-62)
     max_batch_size: int = Field(default=MAX_DRAFTS_PER_BATCH, ge=1, le=MAX_DRAFTS_PER_BATCH)

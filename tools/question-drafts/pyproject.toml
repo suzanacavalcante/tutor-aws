@@ -9,13 +9,13 @@ description = "Ferramenta local de rascunhos de questões CLF-C02, revisor no Be
 requires-python = ">=3.12"
 dependencies = [
     "httpx==0.29.0",
-    "pydantic>=2.10.0",
-    "pydantic-settings>=2.7.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
 ]
 
 [project.optional-dependencies]
 bedrock = [
-    "boto3>=1.35.0",
+    "boto3==1.44.18",
 ]
 dev = [
     "pytest==9.2.0",

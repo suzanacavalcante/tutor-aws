@@ -19,7 +19,9 @@ from pydantic import ValidationError
 
 from question_drafts.config import MAX_DRAFTS_PER_BATCH
 from question_drafts.exam_spec import validate_domain_and_topic
+from question_drafts.json_utils import extract_json_payload
 from question_drafts.llm_clients import LLMClient
+from question_drafts.paths import checked_output_dir
 from question_drafts.prompts import build_generator_messages
 from question_drafts.schemas import DraftQuestion, coerce_draft_payload, is_official_aws_https_url
 
@@ -47,19 +49,6 @@ class GenerationResult:
     output_path: Path | None = None
 
 
-def _extract_json_payload(raw_text: str) -> Any:
-    """Faz parse estrito de JSON, tolerando apenas cercas ```json ... ``` se o modelo emitir."""
-    cleaned = raw_text.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        cleaned = "\n".join(lines).strip()
-    return json.loads(cleaned)
-
-
 class DraftGenerator:
     """Orquestra a geração, validação e gravação de rascunhos em `question-drafts/`."""
 
@@ -83,6 +72,7 @@ class DraftGenerator:
         source_text: str,
         count: int,
         output_dir: Path | None = None,
+        allow_outside: bool = False,
     ) -> GenerationResult:
         validate_domain_and_topic(domain, topic)
         if not is_official_aws_https_url(source_ref):
@@ -96,6 +86,9 @@ class DraftGenerator:
             )
         if not source_text.strip():
             raise ValueError("Conteúdo da fonte não pode ser vazio.")
+        if output_dir is not None:
+            # Falha cedo, antes de gastar uma chamada ao LLM
+            checked_output_dir(output_dir, allow_outside=allow_outside)
 
         system_prompt, user_prompt = build_generator_messages(
             domain=domain,
@@ -110,8 +103,8 @@ class DraftGenerator:
         discarded: list[DiscardedDraft] = []
 
         try:
-            parsed = _extract_json_payload(raw_response)
-        except json.JSONDecodeError as exc:
+            parsed = extract_json_payload(raw_response)
+        except ValueError as exc:  # inclui json.JSONDecodeError
             discarded.append(
                 DiscardedDraft(index=-1, reason=f"JSON inválido retornado pelo LLM: {exc}")
             )
@@ -131,7 +124,15 @@ class DraftGenerator:
                 items = []
 
         seen_ids: set[str] = set()
-        for idx, item in enumerate(items[: self._max_batch_size]):
+        # O teto vale para o `count` pedido (D-62): excedente devolvido pelo LLM é descartado
+        for idx in range(count, len(items)):
+            discarded.append(
+                DiscardedDraft(
+                    index=idx,
+                    reason=f"excedente descartado: LLM devolveu mais de {count} item(ns) pedido(s)",
+                )
+            )
+        for idx, item in enumerate(items[:count]):
             try:
                 draft = coerce_draft_payload(
                     item,
@@ -152,9 +153,11 @@ class DraftGenerator:
             valid_drafts.append(draft)
 
         written_path: Path | None = None
-        if output_dir is not None:
+        # Sem rascunho válido não se grava arquivo (evita lotes vazios no diretório)
+        if output_dir is not None and valid_drafts:
             written_path = self._write_batch(
                 output_dir=output_dir,
+                allow_outside=allow_outside,
                 domain=domain,
                 topic=topic,
                 source_ref=source_ref,
@@ -177,19 +180,15 @@ class DraftGenerator:
         self,
         *,
         output_dir: Path,
+        allow_outside: bool,
         domain: str,
         topic: str,
         source_ref: str,
         drafts: list[DraftQuestion],
     ) -> Path:
-        resolved = output_dir.resolve()
-        if resolved.name == "seed":
-            raise ValueError(
-                "Proibido gravar rascunhos dentro de seed/ (ADR-0015, INV-74). "
-                "Use question-drafts/."
-            )
+        resolved = checked_output_dir(output_dir, allow_outside=allow_outside)
         resolved.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         out_path = resolved / f"drafts_{stamp}_{topic}.json"
         document = {
             "generated_at": datetime.now(UTC).isoformat(),
@@ -200,7 +199,7 @@ class DraftGenerator:
             "source_ref": source_ref,
             "questions": [d.model_dump(mode="json") for d in drafts],
         }
-        out_path.write_text(
-            json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        # Modo "x": nunca sobrescreve um lote existente
+        with out_path.open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(document, ensure_ascii=False, indent=2) + "\n")
         return out_path

@@ -15,7 +15,9 @@ from typing import Literal
 
 import httpx
 
-SourceStatus = Literal["ok", "redirect", "not_found", "http_error", "network_error"]
+from question_drafts.schemas import is_official_aws_https_url
+
+SourceStatus = Literal["ok", "redirect", "not_found", "http_error", "network_error", "invalid_host"]
 
 
 @dataclass(frozen=True)
@@ -96,9 +98,19 @@ class SourceCheckReport:
                 lines.append(f"- [404 NOT FOUND] {entry.url} (questões: {qids})")
             elif entry.status == "http_error":
                 lines.append(f"- [HTTP {entry.http_status}] {entry.url} (questões: {qids})")
+            elif entry.status == "invalid_host":
+                lines.append(
+                    f"- [HOST INVÁLIDO] {_printable(entry.url)} "
+                    f"(fora de https://*.aws.amazon.com; sem requisição) (questões: {qids})"
+                )
             else:
                 lines.append(f"- [NETWORK ERROR] {entry.url} ({entry.error}) (questões: {qids})")
         return "\n".join(lines)
+
+
+def _printable(url: str) -> str:
+    """Escapa quebras de linha e controles para a URL não forjar linhas no relatório."""
+    return url.encode("unicode_escape").decode("ascii")
 
 
 class SourceChecker:
@@ -143,7 +155,14 @@ class SourceChecker:
         entries: list[SourceCheckEntry] = []
         try:
             for url in sorted(url_to_qids):
-                entries.append(self._check_one(client, url, tuple(url_to_qids[url])))
+                qids = tuple(url_to_qids[url])
+                if not is_official_aws_https_url(url):
+                    # Sem requisição: evita SSRF/exfiltração a partir de um seed adulterado
+                    entries.append(
+                        SourceCheckEntry(url=url, question_ids=qids, status="invalid_host")
+                    )
+                    continue
+                entries.append(self._check_one(client, url, qids))
         finally:
             if owns_client:
                 client.close()
@@ -161,7 +180,7 @@ class SourceChecker:
             response = client.head(url, headers=headers, follow_redirects=False)
             if response.status_code in (405, 501):
                 response = client.get(url, headers=headers, follow_redirects=False)
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL) as exc:
             return SourceCheckEntry(
                 url=url,
                 question_ids=question_ids,

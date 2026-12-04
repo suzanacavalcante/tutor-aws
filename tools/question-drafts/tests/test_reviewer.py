@@ -106,11 +106,11 @@ def test_bedrock_client_com_runtime_fake_sem_rede() -> None:
             return {"output": {"message": {"content": [{"text": '{"suspicions": []}'}]}}}
 
     client = BedrockClient(
-        model_id="us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+        model_id="anthropic.claude-sonnet-5-5",
         runtime_client=FakeBedrockRuntime(),
     )
     assert client.complete_json("sys", "usr") == '{"suspicions": []}'
-    assert captured["modelId"] == "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    assert captured["modelId"] == "anthropic.claude-sonnet-5-5"
 
 
 def test_format_approval_stats_calcula_proporcao_e_valida_limites() -> None:

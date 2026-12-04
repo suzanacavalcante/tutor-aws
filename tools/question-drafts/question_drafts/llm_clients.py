@@ -83,10 +83,12 @@ class BedrockClient:
         *,
         model_id: str,
         region_name: str = "us-east-1",
+        timeout_seconds: float = 120.0,
         runtime_client: Any | None = None,
     ) -> None:
         self._model_id = model_id
         self._region_name = region_name
+        self._timeout = timeout_seconds
         self._runtime_client = runtime_client
 
     @property
@@ -107,7 +109,17 @@ class BedrockClient:
                 "boto3 não instalado. Instale o extra bedrock (`pip install -e .[bedrock]`) "
                 "ou use o recuo local com `--provider ollama` (D-64)."
             ) from exc
-        self._runtime_client = boto3.client("bedrock-runtime", region_name=self._region_name)
+        from botocore.config import Config  # type: ignore[import-not-found]
+
+        # Timeout de leitura alinhado ao da ferramenta e poucas tentativas: evita travar o lote
+        config = Config(
+            read_timeout=self._timeout,
+            connect_timeout=min(self._timeout, 10.0),
+            retries={"max_attempts": 2, "mode": "standard"},
+        )
+        self._runtime_client = boto3.client(
+            "bedrock-runtime", region_name=self._region_name, config=config
+        )
         return self._runtime_client
 
     def complete_json(self, system_prompt: str, user_prompt: str) -> str:

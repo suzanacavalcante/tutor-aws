@@ -16,9 +16,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import httpx
+
 from question_drafts.config import DraftToolSettings
 from question_drafts.generator import DraftGenerator
 from question_drafts.llm_clients import BedrockClient, LLMClient, OllamaClient
+from question_drafts.paths import checked_output_file
 from question_drafts.reviewer import DraftReviewer, format_approval_stats
 from question_drafts.source_checker import SourceChecker
 from question_drafts.source_fetcher import fetch_aws_doc_text
@@ -44,7 +47,11 @@ def _build_llm_client(
         )
     if provider == "bedrock":
         chosen_model = model or settings.bedrock_reviewer_model_id
-        return BedrockClient(model_id=chosen_model, region_name=settings.bedrock_region)
+        return BedrockClient(
+            model_id=chosen_model,
+            region_name=settings.bedrock_region,
+            timeout_seconds=settings.llm_timeout_seconds,
+        )
     raise ValueError(f"Provedor não suportado: {provider!r}. Use 'ollama' ou 'bedrock'.")
 
 
@@ -84,6 +91,11 @@ def _build_parser(settings: DraftToolSettings) -> argparse.ArgumentParser:
         help="Diretório de saída (padrão: question-drafts/, fora de seed/).",
     )
     gen.add_argument(
+        "--allow-outside",
+        action="store_true",
+        help="Permite saída fora de question-drafts/ (nunca dentro de seed/).",
+    )
+    gen.add_argument(
         "--provider",
         choices=("ollama", "bedrock"),
         default="ollama",
@@ -104,6 +116,16 @@ def _build_parser(settings: DraftToolSettings) -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Caminho do relatório Markdown (padrão: <drafts-file>_review_report.md).",
+    )
+    rev.add_argument(
+        "--allow-outside",
+        action="store_true",
+        help="Permite relatório fora de question-drafts/ (nunca dentro de seed/).",
+    )
+    rev.add_argument(
+        "--force",
+        action="store_true",
+        help="Permite sobrescrever um relatório já existente (nunca o arquivo de rascunhos).",
     )
     rev.add_argument(
         "--provider",
@@ -143,7 +165,60 @@ def _build_parser(settings: DraftToolSettings) -> argparse.ArgumentParser:
     return parser
 
 
+def _short_error(exc: BaseException) -> str:
+    """Mensagem curta e sem detalhes sensíveis (sem traceback, URLs ou respostas de serviço)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code} ao acessar serviço externo."
+    if isinstance(exc, (httpx.HTTPError, httpx.InvalidURL)):
+        return f"falha de rede/HTTP ({type(exc).__name__})."
+    if isinstance(exc, FileNotFoundError):
+        return f"arquivo não encontrado: {exc.filename}"
+    if isinstance(exc, (ValueError, RuntimeError)):
+        first_line = (str(exc).splitlines() or [""])[0]
+        return first_line[:300] or type(exc).__name__
+    if isinstance(exc, OSError):
+        return f"erro de E/S ({type(exc).__name__})."
+    return f"falha no provedor de LLM ({type(exc).__name__})."
+
+
+def _expected_errors() -> tuple[type[BaseException], ...]:
+    errors: tuple[type[BaseException], ...] = (
+        ValueError,
+        RuntimeError,
+        OSError,
+        httpx.HTTPError,
+        httpx.InvalidURL,
+    )
+    try:
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError:  # extra bedrock não instalado
+        return errors
+    return (*errors, BotoCoreError, ClientError)
+
+
 def main(
+    argv: Sequence[str] | None = None,
+    *,
+    settings: DraftToolSettings | None = None,
+    generator_client: LLMClient | None = None,
+    reviewer_client: LLMClient | None = None,
+    source_checker: SourceChecker | None = None,
+) -> int:
+    """Ponto de entrada: erros esperados viram mensagem curta em stderr com rc=2."""
+    try:
+        return _run(
+            argv,
+            settings=settings,
+            generator_client=generator_client,
+            reviewer_client=reviewer_client,
+            source_checker=source_checker,
+        )
+    except _expected_errors() as exc:
+        print(f"erro: {_short_error(exc)}", file=sys.stderr)
+        return 2
+
+
+def _run(
     argv: Sequence[str] | None = None,
     *,
     settings: DraftToolSettings | None = None,
@@ -178,6 +253,7 @@ def main(
             source_text=source_text,
             count=args.count,
             output_dir=args.output_dir,
+            allow_outside=args.allow_outside,
         )
         print(
             f"Rascunhos válidos: {len(result.drafts)}/{result.requested_count} | "
@@ -203,8 +279,11 @@ def main(
                 "Informe --source-file ou garanta 'source_ref' no arquivo de rascunhos."
             )
 
-        report_path = args.output or args.drafts_file.with_name(
-            f"{args.drafts_file.stem}_review_report.md"
+        report_path = checked_output_file(
+            args.output or args.drafts_file.with_name(f"{args.drafts_file.stem}_review_report.md"),
+            protected=args.drafts_file,
+            allow_outside=args.allow_outside,
+            force=args.force,
         )
         llm = reviewer_client or _build_llm_client(
             provider=args.provider,

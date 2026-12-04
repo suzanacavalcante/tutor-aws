@@ -12,6 +12,7 @@ O revisor:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,10 +20,31 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from question_drafts.generator import _extract_json_payload
+from question_drafts.config import MAX_DRAFTS_PER_BATCH
+from question_drafts.json_utils import extract_json_payload
 from question_drafts.llm_clients import LLMClient
 from question_drafts.prompts import build_reviewer_messages
 from question_drafts.schemas import DraftReviewItem, ReviewSuspicion
+
+#: Chaves de "veredito" que o revisor jamais pode emitir (ADR-0015): resposta é descartada.
+_VERDICT_KEYS = frozenset({"approved", "approve", "approval", "verdict", "rejected", "status"})
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()<>#+!|~&])")
+_MAX_ERROR_CHARS = 300
+
+
+def _md_escape(text: str) -> str:
+    """Neutraliza Markdown/HTML em texto vindo de LLM ou do rascunho (títulos, listas, tags).
+
+    Quebras de linha viram espaço, então nenhuma linha do relatório pode começar com `#`, `-`
+    ou `1.` por conta de conteúdo não confiável.
+    """
+    flat = " ".join(str(text).split())
+    return _MD_SPECIAL.sub(r"\\\1", flat)
+
+
+def _code_span(text: str) -> str:
+    """Conteúdo seguro para ficar entre crases (sem crase nem quebra de linha)."""
+    return " ".join(str(text).replace("`", "'").split())[:120]
 
 
 @dataclass(frozen=True)
@@ -57,7 +79,8 @@ class ReviewReport:
             "por quem responde pelo projeto antes de entrar em `study-api/seed/questions.json`.",
             "",
             f"- **Data (UTC):** {self.reviewed_at}",
-            f"- **Revisor:** `{self.reviewer_provider}` / `{self.reviewer_model}`",
+            f"- **Revisor:** `{_code_span(self.reviewer_provider)}` / "
+            f"`{_code_span(self.reviewer_model)}`",
             f"- **Rascunhos analisados:** {self.total_drafts}",
             f"- **Rascunhos com suspeitas:** {self.drafts_with_suspicions}",
             f"- **Total de suspeitas apontadas:** {self.total_suspicions}",
@@ -66,9 +89,12 @@ class ReviewReport:
             "",
         ]
         for item in self.items:
-            lines.append(f"### `{item.question_id}`")
+            lines.append(f"### `{_code_span(item.question_id)}`")
             if item.reviewer_error:
-                lines.append(f"- **[erro do revisor — revisar manualmente]** {item.reviewer_error}")
+                lines.append(
+                    "- **[erro do revisor — revisar manualmente]** "
+                    f"{_md_escape(item.reviewer_error)}"
+                )
             elif not item.suspicions:
                 lines.append(
                     "- Nenhuma suspeita apontada automaticamente (ainda exige conferência humana "
@@ -78,7 +104,7 @@ class ReviewReport:
                 for suspicion in item.suspicions:
                     lines.append(
                         f"- **[{suspicion.severity.upper()} | `{suspicion.category}`]** "
-                        f"{suspicion.detail}"
+                        f"{_md_escape(suspicion.detail)}"
                     )
             lines.append("")
 
@@ -112,8 +138,11 @@ def format_approval_stats(generated: int, approved: int) -> str:
 class DraftReviewer:
     """Executa revisão de suspeitas sem jamais modificar os rascunhos nem aprová-los."""
 
-    def __init__(self, llm_client: LLMClient) -> None:
+    def __init__(
+        self, llm_client: LLMClient, *, max_batch_size: int = MAX_DRAFTS_PER_BATCH
+    ) -> None:
         self._llm = llm_client
+        self._max_batch_size = max_batch_size
 
     def review_drafts(
         self,
@@ -123,6 +152,14 @@ class DraftReviewer:
         drafts_file: Path | None = None,
         report_output_path: Path | None = None,
     ) -> ReviewReport:
+        if len(drafts) > self._max_batch_size:
+            raise ValueError(
+                f"Arquivo com {len(drafts)} rascunhos excede o limite de "
+                f"{self._max_batch_size} por revisão (D-62): cada rascunho é uma chamada paga ao "
+                "revisor. Divida o lote."
+            )
+        if not all(isinstance(d, dict) for d in drafts):
+            raise ValueError("Cada rascunho deve ser um objeto JSON.")
         items: list[DraftReviewItem] = []
         for idx, draft in enumerate(drafts):
             qid = str(draft.get("id") or f"<draft-{idx}>")
@@ -134,14 +171,29 @@ class DraftReviewer:
             )
             try:
                 raw_response = self._llm.complete_json(system_prompt, user_prompt)
-                parsed = _extract_json_payload(raw_response)
+                parsed = extract_json_payload(raw_response)
                 suspicions = self._parse_suspicions(parsed)
-            except (json.JSONDecodeError, ValueError, ValidationError) as exc:
+            except (ValueError, ValidationError) as exc:  # inclui json.JSONDecodeError
                 items.append(
                     DraftReviewItem(
                         question_id=qid,
                         suspicions=[],
-                        reviewer_error=f"Saída inválida do revisor descartada: {exc}",
+                        reviewer_error=(
+                            f"Saída inválida do revisor descartada: {str(exc)[:_MAX_ERROR_CHARS]}"
+                        ),
+                    )
+                )
+            except Exception as exc:
+                # Falha externa (rede, Bedrock, Ollama): o lote continua com relatório parcial.
+                # Só o tipo da exceção entra no relatório, para não vazar detalhes de conta/URL.
+                items.append(
+                    DraftReviewItem(
+                        question_id=qid,
+                        suspicions=[],
+                        reviewer_error=(
+                            f"Falha ao consultar o revisor ({type(exc).__name__}); "
+                            "revisar manualmente."
+                        ),
                     )
                 )
             else:
@@ -182,4 +234,6 @@ class DraftReviewer:
     def _parse_suspicions(parsed: Any) -> list[ReviewSuspicion]:
         if not isinstance(parsed, dict) or not isinstance(parsed.get("suspicions"), list):
             raise ValueError("Esperado objeto JSON com chave 'suspicions' (lista).")
+        if _VERDICT_KEYS & {str(k).lower() for k in parsed}:
+            raise ValueError("Revisor emitiu veredito de aprovação; ignorado (ADR-0015).")
         return [ReviewSuspicion.model_validate(item) for item in parsed["suspicions"]]

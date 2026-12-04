@@ -47,7 +47,7 @@ def test_cli_generate_review_check_sources_e_promote_stats_sem_rede(
     assert len(draft_files) == 1
 
     rev_llm = FakeLLM(json.dumps({"suspicions": []}), provider="bedrock", model="sonnet-fake")
-    report_file = tmp_path / "review.md"
+    report_file = out_dir / "review.md"
     rc_rev = main(
         [
             "review",

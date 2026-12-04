@@ -46,8 +46,12 @@ def is_official_aws_https_url(value: str) -> bool:
     """Retorna True somente para URL HTTPS em `aws.amazon.com` ou subdomínio, sem credenciais."""
     if not isinstance(value, str) or not value.strip():
         return False
+    candidate = value.strip()
+    # Espaços, quebras de linha e caracteres de controle no meio da URL nunca são legítimos
+    if any(c.isspace() or unicodedata.category(c) == "Cc" for c in candidate):
+        return False
     try:
-        parsed = urlparse(value.strip())
+        parsed = urlparse(candidate)
         host = parsed.hostname
         port = parsed.port
     except ValueError:

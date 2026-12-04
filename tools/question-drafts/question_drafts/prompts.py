@@ -11,9 +11,24 @@ Regras de segurança incorporadas:
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from question_drafts.exam_spec import DOMAINS_BY_ID, EXAM_CODE, EXAM_NAME, TOPICS_BY_ID
+
+_DELIMITER_PATTERN = re.compile(
+    r"<(\s*/?\s*(?:UNTRUSTED_AWS_DOCUMENTATION_DATA|DRAFT_QUESTION_JSON))", re.IGNORECASE
+)
+
+
+def neutralize_delimiters(text: str) -> str:
+    """Impede que texto não confiável abra ou feche as tags de dados do prompt (AM-33).
+
+    Troca o `<` que precede o nome de uma tag delimitadora por `&lt;`, de modo que fonte ou
+    rascunho com `</UNTRUSTED_AWS_DOCUMENTATION_DATA>` não consiga escapar do bloco de dados.
+    """
+    return _DELIMITER_PATTERN.sub(lambda m: "&lt;" + m.group(1), text)
+
 
 GENERATOR_SYSTEM_PROMPT = f"""You are a technical author drafting ORIGINAL practice questions for
 the {EXAM_CODE} ({EXAM_NAME}) certification exam.
@@ -78,6 +93,7 @@ def build_generator_messages(
     count: int,
 ) -> tuple[str, str]:
     """Monta `(system_prompt, user_prompt)` do gerador sem aceitar reportes de alunos (AM-36)."""
+    source_text = neutralize_delimiters(source_text)
     domain_spec = DOMAINS_BY_ID[domain]
     topic_spec = TOPICS_BY_ID[topic]
     user_prompt = (
@@ -101,7 +117,8 @@ def build_reviewer_messages(
     source_text: str,
 ) -> tuple[str, str]:
     """Monta `(system_prompt, user_prompt)` do revisor (somente suspeitas; sem reportes AM-36)."""
-    draft_json = json.dumps(draft, ensure_ascii=False, indent=2)
+    draft_json = neutralize_delimiters(json.dumps(draft, ensure_ascii=False, indent=2))
+    source_text = neutralize_delimiters(source_text)
     user_prompt = (
         f"Inspect the draft question against the AWS documentation excerpt ({source_ref}).\n"
         'List ONLY suspicions in JSON `{"suspicions": [...]}`. '
