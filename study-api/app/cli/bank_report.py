@@ -1,7 +1,7 @@
 """Comando somente leitura do relatório do banco de questões (RF-33, RF-34, D-60, issue #85).
 
-Executar no contêiner via `docker compose exec study-api python -m app.cli.bank_report`
-(ou localmente com `python -m app.cli.bank_report [--json]`).
+Executar via `python -m app.cli.bank_report [--json]` (no contêiner da study-api;
+`docker compose exec` só vale quando existir o Compose, Fase 6).
 Não abre porta HTTP, não escreve no banco e não expõe nomes de alunos (RC-07, RNF-07, RNF-30).
 
 Códigos de saída:
