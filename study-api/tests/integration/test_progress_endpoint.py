@@ -456,52 +456,67 @@ def test_progresso_historico_simulados_taxa_aprovacao_rf32_e_isolamento(tmp_path
         assert m1_res["repeated_scored_count"] == 0
         assert m1_res["repeated_warning"] is None
 
-        # Simulado 2 (completo, reprovado: tudo em branco -> 0%, 50 repetidas -> aviso RF-32)
+        # Simulado 2 (completo, aprovado: com 130 questões, 2º simulado completo não repete nada)
         clock.advance(minutes=5)
         m2 = client.post(f"/users/{user_a}/mock-exams", json={"kind": "full"}).json()
         clock.advance(minutes=10)
         m2_res = client.post(
             f"/users/{user_a}/mock-exams/{m2['id']}/submit",
-            json={"answers": {}, "finish_mode": "manual"},
+            json={
+                "answers": {q["id"]: correct_map[q["id"]] for q in m2["questions"]},
+                "finish_mode": "manual",
+            },
         ).json()
-        assert m2_res["passed"] is False
-        assert m2_res["repeated_scored_count"] == 50
-        assert m2_res["repeated_warning"] == "estimativa menos confiável: questões repetidas"
+        assert m2_res["passed"] is True
+        assert m2_res["repeated_scored_count"] == 0
+        assert m2_res["repeated_warning"] is None
 
-        # Simulado 3 (domínio, finalizado: não entra na taxa de aprovação e não tem aviso RF-32)
+        # Simulado 3 (completo, reprovado: tudo em branco -> 0%, 50 repetidas -> aviso RF-32)
         clock.advance(minutes=5)
-        m3 = client.post(
-            f"/users/{user_a}/mock-exams",
-            json={"kind": "domain", "domain": "cloud_concepts"},
-        ).json()
-        clock.advance(minutes=5)
+        m3 = client.post(f"/users/{user_a}/mock-exams", json={"kind": "full"}).json()
+        clock.advance(minutes=10)
         m3_res = client.post(
             f"/users/{user_a}/mock-exams/{m3['id']}/submit",
             json={"answers": {}, "finish_mode": "manual"},
         ).json()
-        assert m3_res["passed"] is None
+        assert m3_res["passed"] is False
+        assert m3_res["repeated_scored_count"] == 50
+        assert m3_res["repeated_warning"] == "estimativa menos confiável: questões repetidas"
 
-        # Simulado 4 (completo, abandonado: avança 95 min sem submeter)
+        # Simulado 4 (domínio, finalizado: não entra na taxa de aprovação e não tem aviso RF-32)
+        clock.advance(minutes=5)
+        m4 = client.post(
+            f"/users/{user_a}/mock-exams",
+            json={"kind": "domain", "domain": "cloud_concepts"},
+        ).json()
+        clock.advance(minutes=5)
+        m4_res = client.post(
+            f"/users/{user_a}/mock-exams/{m4['id']}/submit",
+            json={"answers": {}, "finish_mode": "manual"},
+        ).json()
+        assert m4_res["passed"] is None
+
+        # Simulado 5 (completo, abandonado: avança 95 min sem submeter)
         clock.advance(minutes=5)
         client.post(f"/users/{user_a}/mock-exams", json={"kind": "full"})
         clock.advance(minutes=95)
 
-        # Simulado 5 (completo, em andamento: deve aparecer em active_mock_exam)
-        m5 = client.post(f"/users/{user_a}/mock-exams", json={"kind": "full"}).json()
+        # Simulado 6 (completo, em andamento: deve aparecer em active_mock_exam)
+        m6 = client.post(f"/users/{user_a}/mock-exams", json={"kind": "full"}).json()
 
         prog_a = client.get(f"/users/{user_a}/progress").json()
 
-        # INV-57: 1 aprovado / 2 completos finalizados = 50.0% (domínio e abandonado fora)
-        assert prog_a["mock_pass_rate_pct"] == 50.0
+        # INV-57: 2 aprovados / 3 completos finalizados = 66.67% (domínio e abandonado fora)
+        assert prog_a["mock_pass_rate_pct"] == 66.67
 
         # D-49 + INV-69: simulado em andamento com deadline_at, sem marcador `scored`
         assert prog_a["active_mock_exam"] is not None
-        assert prog_a["active_mock_exam"]["id"] == m5["id"]
-        assert prog_a["active_mock_exam"]["deadline_at"] == m5["deadline_at"]
+        assert prog_a["active_mock_exam"]["id"] == m6["id"]
+        assert prog_a["active_mock_exam"]["deadline_at"] == m6["deadline_at"]
 
-        # RF-30 + RF-32 + INV-60 + INV-73: histórico dos 3 finalizados (mais recente ao mais antigo)
+        # RF-30 + RF-32 + INV-60 + INV-73: histórico dos 4 finalizados (mais recente ao mais antigo)
         history = prog_a["mock_history"]
-        assert [h["id"] for h in history] == [m3["id"], m2["id"], m1["id"]]
+        assert [h["id"] for h in history] == [m4["id"], m3["id"], m2["id"], m1["id"]]
 
         # Domínio sem nota estimada, sem passed, sem aviso RF-32
         assert history[0]["kind"] == "domain"
@@ -512,16 +527,21 @@ def test_progresso_historico_simulados_taxa_aprovacao_rf32_e_isolamento(tmp_path
         assert history[0]["repeated_warning"] is None
 
         # Completos com mesmos valores de RF-32 gravados no resultado
-        assert history[1]["estimated_scaled_score"] == m2_res["estimated_scaled_score"]
+        assert history[1]["estimated_scaled_score"] == m3_res["estimated_scaled_score"]
         assert history[1]["passed"] is False
-        assert history[1]["repeated_scored_count"] == m2_res["repeated_scored_count"]
-        assert history[1]["repeated_warning"] == m2_res["repeated_warning"]
+        assert history[1]["repeated_scored_count"] == m3_res["repeated_scored_count"]
+        assert history[1]["repeated_warning"] == m3_res["repeated_warning"]
         assert history[1]["estimate_warning"]
 
-        assert history[2]["estimated_scaled_score"] == m1_res["estimated_scaled_score"]
+        assert history[2]["estimated_scaled_score"] == m2_res["estimated_scaled_score"]
         assert history[2]["passed"] is True
-        assert history[2]["repeated_scored_count"] == m1_res["repeated_scored_count"]
-        assert history[2]["repeated_warning"] == m1_res["repeated_warning"]
+        assert history[2]["repeated_scored_count"] == m2_res["repeated_scored_count"]
+        assert history[2]["repeated_warning"] == m2_res["repeated_warning"]
+
+        assert history[3]["estimated_scaled_score"] == m1_res["estimated_scaled_score"]
+        assert history[3]["passed"] is True
+        assert history[3]["repeated_scored_count"] == m1_res["repeated_scored_count"]
+        assert history[3]["repeated_warning"] == m1_res["repeated_warning"]
 
         # INV-10 + INV-69: varredura do JSON bruto sem campos proibidos nem marcador não pontuada
         all_keys = _collect_keys(prog_a)

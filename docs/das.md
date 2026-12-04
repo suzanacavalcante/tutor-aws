@@ -22,7 +22,7 @@ Como ler as colunas:
 |---|---|---|---|---|---|---|---|
 | RF-01 | Must | F1-03 (#13), F1-04 (#14), F1-09 (#19), F2-02 (#27), F4-01 (#36) | -- | D-02, D-47 | study-api, mcp-server, eval | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
 | RF-02 | Must | F1-01 (#11), F1-09 (#19), F2-02 (#27) | -- | D-12 | study-api, mcp-server | parcial: `study-api/tests/integration/test_users_and_topics.py` (#19); demais a definir | planejado |
-| RF-03 | Must | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0010, ADR-0015 | D-12, D-37, D-54, D-58, Q-04 | study-api (`seed/questions.json` e carregador) | parcial: `study-api/tests/integration/test_seed.py` (#18), `study-api/tests/unit/test_seed_validation.py` (#23); expansão para 130 na #76 | planejado |
+| RF-03 | Must | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0010, ADR-0015 | D-12, D-37, D-54, D-58, Q-04 | study-api (`seed/questions.json` e carregador) | `study-api/tests/integration/test_seed.py` (#18, #76 — 130 ativas, `bank_version` 2.0.0, upgrade 65→130), `study-api/tests/unit/test_seed_validation.py` (#23, #76 — 0 avisos); revisão factual humana das 130 questões pendente (ADR-0015, RN-11) | parcial |
 | RF-04 | Must | F1-04 (#14), F1-10 (#20), F1-14 (#24), F2-02 (#27) | ADR-0001, RFC-0001 | D-12 | study-api, mcp-server | parcial: `study-api/tests/integration/test_study_endpoints.py` (#20), `study-api/tests/architecture/test_anti_leak.py` (#24); demais a definir | planejado |
 | RF-05 | Must | F1-05 (#15) | -- | D-08 | study-api (`rules.py`: `pick_next_questions`) | `study-api/tests/unit/test_pick_next_questions.py` | verificado |
 | RF-06 | Must | F1-07 (#17), F1-10 (#20) | ADR-0001, RFC-0001 | D-26 | study-api (`rules.py`: `grade`) | `study-api/tests/unit/test_exam_rules.py`, `study-api/tests/integration/test_study_endpoints.py` | verificado |
@@ -50,7 +50,7 @@ Como ler as colunas:
 | RF-28 | Should (prioridade: premissa) | F1-03 (#13), F1-10 (#20), F1-12 (#22) | -- | D-26, D-53 | study-api | `test_study_endpoints.py`, `test_progress_endpoint.py` | verificado |
 | RF-29 | Should (prioridade: premissa) | F1-03 (#13), F1-11 (#21), F3-06 (#34), F5-03 (#41) | ADR-0014 | D-07, D-49, D-50 | study-api, agent-api, frontend | a definir | planejado |
 | RF-30 | Should (prioridade: premissa) | F1-11 (#21), F1-12 (#22), F5-03 (#41) | -- | D-09, D-13, D-49, D-51, D-56 | study-api, frontend | parcial: `study-api/tests/integration/test_mock_exam_endpoints.py` (#21), `test_progress_endpoint.py` e `test_progress_revisao_pr99.py` (#22); frontend (#41) a definir | planejado |
-| RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | parcial: `test_seed.py` (#18), `test_mock_exam_endpoints.py` (#21), `test_seed_validation.py` (#23); demais a definir | planejado |
+| RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | parcial: `test_seed.py` (#18, #76 — 130 ativas), `test_mock_exam_endpoints.py` (#21), `test_seed_validation.py` (#23, #76); demais a definir | planejado |
 | RF-32 | Should (prioridade: premissa) | F1-07 (#17), F1-11 (#21), F1-12 (#22), F2-02 (#27), F3-05 (#33), F4-01 (#36), F5-03 (#41) | ADR-0009, ADR-0015 | D-51, D-59 | study-api, mcp-server, agent-api, eval, frontend | parcial: `study-api/tests/unit/test_exam_rules.py` (#17), `test_progress_endpoint.py` (#22); demais a definir | planejado |
 | RF-33 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015), F7-01 (#48) | ADR-0015 | -- | study-api (comando do relatório do banco), README | a definir | planejado |
 | RF-34 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015) | ADR-0015 | D-37, D-60 | study-api (comando do relatório do banco) | a definir | planejado |
@@ -78,7 +78,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (parcial: sem N+1 comprovado: 10 SELECT fixos com 3000 tentativas); p95 < 300 ms sob carga (QA-09) **não medido** | implementado |
 | RNF-14 | Should | F3-05 (#33), F3-06 (#34), F3-03 (#31) | ADR-0006 | D-25, D-28 | agent-api | a definir (QA-10) | planejado |
 | RNF-15 | Must | F1-02 (#12), F1-05 (#15) a F1-07 (#17), F1-14 (#24) | ADR-0005, ADR-0008, ADR-0009, RFC-0001 | -- | study-api | `test_dependencies.py` (#12, #24), `test_pick_next_questions.py`, `test_leitner.py`, `test_exam_rules.py` | verificado |
-| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global (510 passed, 8 skipped), 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
+| RNF-16 | Should | F1-05 (#15), F1-15 (#25), F2-03 (#28), F3-07 (#35) | -- | -- | study-api, mcp-server, agent-api | parcial: `study-api` 96% global no fechamento de 2026-12-02; hoje 513 passed, 8 skipped (SQLite), 521 com PostgreSQL; 100% em `rules.py`, `exam_spec.py`, `seed.py` (#25); demais serviços a definir | planejado |
 | RNF-17 | Must | F1-07 (#17), F2-03 (#28), F3-07 (#35) | ADR-0005, ADR-0015 | -- | study-api, mcp-server, agent-api | a definir | planejado |
 | RNF-18 | Must | F3-03 (#31) | ADR-0007 | -- | agent-api | a definir (QA-03) | planejado |
 | RNF-19 | Must | F1-09 (#19), F3-06 (#34), F6-02 (#44) | ADR-0002 | -- | study-api, agent-api, Compose e configuração | a definir (QA-04) | planejado |
@@ -110,7 +110,7 @@ As invariantes (INV-) não entram na matriz: o destino de cada uma está em [agr
 | RN-08 | F1-08 (#18), F3-05 (#33) | ADR-0010, ADR-0015 | -- | study-api, agent-api | a definir | planejado |
 | RN-09 | F1-04 (#14), F1-10 (#20) | ADR-0001 | -- | study-api | `study-api/tests/unit/test_schemas.py`, `study-api/tests/integration/test_study_endpoints.py` | verificado |
 | RN-10 | F1-01 (#11), F1-03 (#13), F1-04 (#14), F1-07 (#17), F1-08 (#18), F1-11 (#21), F1-12 (#22), F1-14 (#24), F1-16 (#76), F4-01 (#36) | ADR-0009 | D-04, D-05, D-11, D-13, D-51, D-52, D-57, D-58 | study-api, eval | parcial: `study-api/tests/unit/test_exam_rules.py` (#17), `test_progress_endpoint.py` e `test_progress_revisao_pr99.py` (#22), `study-api/tests/architecture/test_anti_leak.py` (#24); demais a definir | planejado |
-| RN-11 | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0015 | D-12 | study-api | parcial: `study-api/tests/unit/test_seed_validation.py` (#23, itens 4, 6 e 7 + equilíbrio de letras); demais conferência humana por lote | planejado |
+| RN-11 | F1-08 (#18), F1-13 (#23), F1-16 (#76) | ADR-0015 | D-12 | study-api | parcial: `study-api/tests/unit/test_seed_validation.py` (#23, #76 — 130 ativas, itens 4, 6 e 7 + equilíbrio de letras); revisão factual humana das 130 questões (lotes 1 e 2) pendente | planejado |
 | RN-12 | F1-08 (#18), F1-13 (#23), F1-16 (#76), issue a abrir (ferramenta de rascunhos) | ADR-0010, ADR-0015 | D-54 | study-api, ferramenta de rascunhos (fora dos serviços) | parcial: `test_seed.py` (#18), `test_seed_validation.py` (#23, bloqueio `draft: true`); ferramenta na #84 | planejado |
 
 ### 1.4 Restrições
@@ -257,7 +257,7 @@ O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi co
 |---|---|---|---|---|
 | 0 | Fundação | concluída | | Repositório, `.gitignore` e README provisório |
 | 0.5 | Arquitetura e Domínio | aprovada | 2026-11-26 | DAS v1 (#10); aprovada por quem responde pelo projeto ([seção 7](#7-aprovação-por-fase)) |
-| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 510 testes passando, 8 de PostgreSQL pulados no SQLite, cobertura de 96% ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 65 questões e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
+| 1 | study-api | concluída | 2026-12-02 | Aguardando aprovação. Implementada e testada: 513 testes passando, 8 de PostgreSQL pulados no SQLite (521 com PostgreSQL), cobertura de 96% medida no fechamento de 2026-12-02 ([LLD, seção 9](lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente (revisão factual das 130 questões do seed e conferência do ADR-0016). A coluna Status da matriz ainda não foi revisada requisito a requisito |
 | 2 | mcp-server | não iniciada | | |
 | 3 | agent-api | não iniciada | | |
 | 4 | eval (E2E com BDD) | não iniciada | | |

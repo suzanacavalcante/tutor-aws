@@ -32,29 +32,24 @@ from app.main import create_app
 PRICE_PATTERN = re.compile(r"(\$|USD\b|R\$|\b\d+\s*(dollars?|cents?)\b)", re.IGNORECASE)
 
 
-def test_seed_lote_1_tem_65_questoes_19_topicos_e_atende_minimos_d_58(db_engine: Engine) -> None:
+def test_seed_lote_2_tem_130_questoes_19_topicos_e_atinge_meta_d_58(db_engine: Engine) -> None:
     session_factory = create_session_factory(db_engine)
     report = load_seed(session_factory, DEFAULT_SEED_PATH)
 
-    assert report.bank_version
-    assert report.loaded >= 65
+    assert report.bank_version == "2.0.0"
+    assert report.loaded >= 130
     assert report.skipped_drafts == ()
     assert report.below_batch1_min == {}
-    assert report.below_target_130 == {
-        "cloud_concepts": 16,
-        "security_compliance": 19,
-        "cloud_technology_services": 22,
-        "billing_pricing_support": 8,
-    }
+    assert report.below_target_130 == {}
 
     _, _, min_by_domain = full_mock_exam_targets()
     for dom in DOMAIN_IDS:
-        assert report.active_by_domain[dom] >= min_by_domain[dom]
+        assert report.active_by_domain[dom] >= min_by_domain[dom] * 2
 
     with session_factory() as session:
         active = SQLAlchemyQuestionRepository(session).list_active()
 
-    assert len(active) >= 65
+    assert len(active) >= 130
     covered_topics = {q.topic for q in active}
     assert covered_topics == set(TOPIC_IDS), set(TOPIC_IDS) - covered_topics
 
@@ -183,7 +178,7 @@ def test_inv_74_rascunho_nunca_e_carregado_e_gera_log_com_id(
         assert q_repo.get_by_id("draft-999") is None
         active = q_repo.list_active()
 
-    assert len(active) == 65
+    assert len(active) == 130
     now = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
     picked = pick_next_questions(active, {}, [], n=65, now=now, seed=1)
     assert "draft-999" not in {q.id for q in picked}
@@ -411,3 +406,94 @@ def test_carregador_valida_entrada_e_recusa_mudanca_de_gabarito_d37(
         stored = SQLAlchemyQuestionRepository(session).get_by_id(base_item["id"])
         assert stored is not None
         assert list(stored.correct_keys) == base_item["correct_keys"]
+
+
+def test_upgrade_lote_1_para_lote_2_preserva_tentativas_e_permite_dois_simulados_sem_repetir(
+    db_engine: Engine,
+    tmp_path: Path,
+) -> None:
+    """Atualização idempotente 65 -> 130 (issue #76; INV-09, INV-64, D-58)."""
+    session_factory = create_session_factory(db_engine)
+    raw_lote_2 = json.loads(DEFAULT_SEED_PATH.read_text(encoding="utf-8"))
+    _, _, min_by_domain = full_mock_exam_targets()
+
+    # Monta o lote 1 (primeiras 16/19/22/8 questões por domínio = 65) e carrega no banco
+    batch1_questions: list[dict[str, Any]] = []
+    counts: dict[str, int] = {dom: 0 for dom in DOMAIN_IDS}
+    for q in raw_lote_2["questions"]:
+        dom = q["domain"]
+        if counts[dom] < min_by_domain[dom]:
+            batch1_questions.append(q)
+            counts[dom] += 1
+    batch1_path = tmp_path / "lote1.json"
+    batch1_path.write_text(
+        json.dumps({"bank_version": "1.0.1", "questions": batch1_questions}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    rep1 = load_seed(session_factory, batch1_path)
+    assert rep1.loaded == 65
+    assert rep1.below_batch1_min == {}
+    assert len(rep1.below_target_130) == 4
+
+    # Registra aluno e tentativas sobre questões do lote 1 antes da atualização
+    with session_factory() as session:
+        SQLAlchemyUserRepository(session).create(User(id="u-upg", name="Suzana", level="iniciante"))
+        attempt_repo = SQLAlchemyAttemptRepository(session)
+        attempt_repo.add(
+            Attempt(
+                id="att-lote1-1",
+                user_id="u-upg",
+                question_id="cc-001",
+                selected=("B",),
+                correct=True,
+                answered_at=datetime(2026, 12, 1, 12, 0, tzinfo=UTC),
+                scored=True,
+            )
+        )
+        attempt_repo.add(
+            Attempt(
+                id="att-lote1-2",
+                user_id="u-upg",
+                question_id="bp-008",
+                selected=("C",),
+                correct=True,
+                answered_at=datetime(2026, 12, 1, 12, 5, tzinfo=UTC),
+                scored=True,
+            )
+        )
+        session.commit()
+
+    # Aplica o lote 2 (130 questões) sobre o mesmo banco
+    rep2 = load_seed(session_factory, DEFAULT_SEED_PATH)
+    assert rep2.bank_version == "2.0.0"
+    assert rep2.loaded == 130
+    assert rep2.below_batch1_min == {}
+    assert rep2.below_target_130 == {}
+
+    with session_factory() as session:
+        active = SQLAlchemyQuestionRepository(session).list_active()
+        attempts = SQLAlchemyAttemptRepository(session).list_by_user("u-upg")
+
+    assert len(active) == 130
+    assert [a.id for a in attempts] == ["att-lote1-1", "att-lote1-2"]
+
+    # D-58: 2 simulados completos seguidos sem repetir nenhuma questão
+    sim1 = select_mock_exam_items(active, [], kind="full", seed=10)
+    seen_after_sim1 = [
+        Attempt(
+            id=f"a-s1-{i}",
+            user_id="u-upg",
+            question_id=item.question_id,
+            selected=("A",),
+            correct=True,
+            answered_at=datetime(2026, 12, 2, 12, 0, tzinfo=UTC),
+            mock_exam_id="sim-1",
+            scored=item.scored,
+        )
+        for i, item in enumerate(sim1)
+    ]
+    sim2 = select_mock_exam_items(active, seen_after_sim1, kind="full", seed=20)
+    assert len(sim1) == 65
+    assert len(sim2) == 65
+    assert {i.question_id for i in sim1}.isdisjoint({i.question_id for i in sim2})
