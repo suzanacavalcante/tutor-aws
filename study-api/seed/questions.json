@@ -1963,7 +1963,7 @@
       "services": [
         "AWS Cloud"
       ],
-      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/cloud-operations-and-platform-enablement.html",
+      "source_ref": "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/six-advantages-of-cloud-computing.html",
       "is_active": true
     },
     {
