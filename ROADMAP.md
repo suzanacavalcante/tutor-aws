@@ -56,7 +56,7 @@ As dúvidas e decisões citadas como D-NN estão em [duvidas-em-aberto.md](docs/
 ## Fase 1: study-api (porta 8001)
 Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de uso), `infrastructure` (SQLAlchemy, HTTP).
 
-**Status (2026-12-02):** implementada (PRs #88 a #103 no `main`); 510 testes passando e 8 de PostgreSQL pulados no SQLite, cobertura de 96% (ver [LLD, seção 9](docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). **Fechamento pendente da aprovação de quem responde pelo projeto**; itens 1.5 (revisão factual das 65 questões; lote 2, #76) seguem abertos. Como rodar: [README da study-api](study-api/README.md).
+**Status (2026-12-02):** implementada (PRs #88 a #103 no `main`); 510 testes passando e 8 de PostgreSQL pulados no SQLite, cobertura de 96% (ver [LLD, seção 9](docs/lld/study-api.md#9-fechamento-da-fase-1-cobertura-e-análise-estática-issue-25)). **Fechamento pendente da aprovação de quem responde pelo projeto**; o item 1.5 segue aberto só na revisão factual humana das 130 questões (lote 2, #76, entregue no seed). Como rodar: [README da study-api](study-api/README.md).
 
 - [x] **1.1 Verificação do exame** (#11, conferido em 2026-11-27: CLF-C02 segue vigente, guia v1.3). Pesquisar no guia oficial a versão vigente (CLF-C02 ou sucessor), os domínios, os pesos, o nº de questões, a duração e a nota de aprovação. Se a versão mudou, o usuário decide. Os valores vão para `exam_spec.py`.
 - [x] **1.2 Esqueleto** (#12). `config.py`, `db.py` e `main.py` com `/health`, mais `Dockerfile` e dependências.
@@ -68,7 +68,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - [x] `grade` (inclui multi-select; #17)
   - [x] `score_exam`, faixas por domínio, ponto fraco e limiar de repetidas (no completo, só sobre as 50 pontuadas: RN-10, ADR-0009; #17)
   - [x] `readiness` (#17)
-- [ ] **1.5 Seed.** Lote 1 (#18) entregue: 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Segue aberto: a **revisão factual das 65 questões por quem responde pelo projeto** (depende de aprovação) e o **lote 2 (#76)**, fase futura: ampliar até 130 questões originais, com pelo menos 32, 38, 44 e 16 por domínio (D-58).
+- [ ] **1.5 Seed.** Lote 1 (#18) entregue: 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Lote 2 (#76) entregue: 130 questões originais (`bank_version` 2.0.0; 32, 38, 44 e 16 por domínio, D-58). Segue aberta a **revisão factual das 130 questões por quem responde pelo projeto** (ADR-0015, RN-11; depende de aprovação).
 - [x] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
 - [x] **1.7 Testes.**
   - Unitários das regras.
