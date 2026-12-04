@@ -1022,3 +1022,19 @@ def test_falha_quando_campo_gigante_excede_limite() -> None:
     q["text"] = "x " * 25_000  # 50 mil caracteres
     with pytest.raises(AssertionError, match=f"questão {q['id']}: text excede"):
         validate_seed_document(raw)
+
+
+def test_falha_quando_letra_do_gabarito_concentrada_acima_de_40_pct() -> None:
+    """RN-11 item 2: concentrar o gabarito em uma letra reprova o seed."""
+    raw = _load_raw_seed()
+    singles = [q for q in raw["questions"] if q["multi_select"] is False]
+    for q in singles[:60]:
+        old = q["correct_keys"][0]
+        if old == "A":
+            continue
+        # troca as alternativas A e `old`, mantendo a coerência de options e why_wrong
+        q["options"]["A"], q["options"][old] = q["options"][old], q["options"]["A"]
+        q["why_wrong"][old] = q["why_wrong"].pop("A", "x")
+        q["correct_keys"] = ["A"]
+    with pytest.raises(AssertionError, match="letra A concentrada acima de 40%"):
+        validate_seed_document(raw)

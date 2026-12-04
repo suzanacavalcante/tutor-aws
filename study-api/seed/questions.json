@@ -1915,9 +1915,9 @@
       "difficulty": "medium",
       "text": "Because AWS aggregates usage from hundreds of thousands of customers worldwide, it achieves lower pay-as-you-go prices for individual organizations. Which AWS Cloud advantage does this describe?",
       "options": {
-        "A": "Stop guessing capacity",
-        "B": "Increase speed and agility",
-        "C": "Go global in minutes",
+        "A": "Stop guessing capacity for peak demand",
+        "B": "Increase speed and agility of deployments",
+        "C": "Go global in minutes across Regions",
         "D": "Benefit from massive economies of scale"
       },
       "correct_keys": [
@@ -1940,7 +1940,7 @@
       "id": "cc-020",
       "domain": "cloud_concepts",
       "topic": "cloud_benefits",
-      "difficulty": "hard",
+      "difficulty": "medium",
       "text": "A company migrates its ERP workload from an on-premises data center to AWS so its IT staff can focus on customer-facing features instead of racking servers and managing power cooling. Which TWO cloud concepts best represent this shift? (Select TWO.)",
       "options": {
         "A": "Reducing undifferentiated heavy lifting",
@@ -2001,27 +2001,27 @@
       "domain": "cloud_concepts",
       "topic": "cloud_design_principles",
       "difficulty": "medium",
-      "text": "An architect redesigns a monolithic order-processing service into independent components communicating through Amazon SQS so that a slowdown in invoicing does not block order intake. Which cloud design principle is being applied?",
+      "text": "A team defines its infrastructure and operational procedures as code so they can be versioned, reviewed, and run automatically, reducing the risk of human error. Which Well-Architected design principle does this describe?",
       "options": {
-        "A": "Vertical scaling",
-        "B": "Loose coupling",
-        "C": "Single-AZ deployment",
-        "D": "Manual failover"
+        "A": "Run manual changes in production",
+        "B": "Perform operations as code",
+        "C": "Keep procedures in static wiki pages",
+        "D": "Depend on one expert's knowledge"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "O acoplamento fraco (loose coupling) desacopla componentes usando filas como Amazon SQS para que falhas ou lentidão em um componente não derrubem os demais.",
+      "explanation": "'Perform operations as code' é um princípio de design do pilar Excelência Operacional do Well-Architected: definir a carga de trabalho e as operações como código para executá-las de forma automatizada e reduzir erros humanos.",
       "why_wrong": {
-        "A": "Escala vertical aumenta CPU/memória de uma única instância, sem desacoplar componentes.",
-        "C": "Implantar em uma única AZ aumenta o risco de indisponibilidade.",
-        "D": "Failover manual atrasa a recuperação; o ideal na nuvem é recuperação automática."
+        "A": "Mudanças manuais em produção aumentam o risco de erro humano e contrariam a automação.",
+        "C": "Procedimentos só em páginas estáticas não são executáveis nem versionados como código.",
+        "D": "Depender do conhecimento de uma única pessoa cria um ponto único de falha operacional."
       },
       "services": [
-        "Amazon SQS"
+        "AWS Well-Architected Framework"
       ],
-      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/design-principles.html",
+      "source_ref": "https://docs.aws.amazon.com/wellarchitected/latest/operational-excellence-pillar/design-principles.html",
       "is_active": true
     },
     {
@@ -2181,7 +2181,7 @@
         "A": "AWS Backup",
         "B": "AWS Storage Gateway",
         "C": "Amazon S3 Transfer Acceleration",
-        "D": "AWS Database Migration Service (AWS DMS)"
+        "D": "AWS Database Migration Service"
       },
       "correct_keys": [
         "D"
@@ -2324,25 +2324,26 @@
       "domain": "security_compliance",
       "topic": "shared_responsibility",
       "difficulty": "easy",
-      "text": "Under the AWS Shared Responsibility Model, which task is always the responsibility of AWS regardless of the service used?",
+      "text": "A company runs workloads on Amazon EC2. Under the AWS Shared Responsibility Model, which task does AWS perform for these instances?",
       "options": {
-        "A": "Physical security and environmental controls of AWS data centers",
-        "B": "Configuring IAM least-privilege policies for application users",
-        "C": "Encrypting client-side data before uploading it to Amazon S3",
-        "D": "Patching custom application libraries running on Amazon EC2"
+        "A": "Securing the hypervisor that virtualizes the instances",
+        "B": "Encrypting application data stored on attached EBS volumes",
+        "C": "Defining inbound rules for security groups",
+        "D": "Restricting which IAM users can launch instances"
       },
       "correct_keys": [
         "A"
       ],
       "multi_select": false,
-      "explanation": "A AWS é sempre responsável pela 'segurança DA nuvem', o que inclui a proteção física, controle de acesso e controles ambientais dos data centers.",
+      "explanation": "No Amazon EC2, a AWS é responsável pela segurança 'DA' nuvem: infraestrutura física, host e camada de virtualização (hypervisor). O cliente cuida do sistema operacional convidado, da rede, do IAM e dos dados.",
       "why_wrong": {
-        "B": "Políticas IAM e gestão de identidades são responsabilidade do cliente.",
-        "C": "Criptografia no lado do cliente é configurada e gerenciada pelo cliente.",
-        "D": "Atualizar bibliotecas da aplicação em EC2 é responsabilidade do cliente."
+        "B": "Habilitar e gerenciar a criptografia dos dados da aplicação em volumes EBS é decisão do cliente.",
+        "C": "As regras de entrada dos security groups são configuradas pelo cliente.",
+        "D": "Definir quais usuários IAM podem lançar instâncias é gestão de identidades e acessos, responsabilidade do cliente."
       },
       "services": [
-        "AWS Shared Responsibility Model"
+        "AWS Shared Responsibility Model",
+        "Amazon EC2"
       ],
       "source_ref": "https://aws.amazon.com/compliance/shared-responsibility-model/",
       "is_active": true
@@ -2436,27 +2437,27 @@
       "domain": "security_compliance",
       "topic": "security_governance_compliance",
       "difficulty": "easy",
-      "text": "An auditor asks a company for AWS's latest SOC 2 and ISO 27001 compliance reports as well as signed Business Associate Agreements (BAA). Which AWS service provides self-service, on-demand access to these documents?",
+      "text": "A company is creating many AWS accounts and wants to manage them centrally, group them into organizational units (OUs), and apply policies from a single management account. Which AWS service provides this?",
       "options": {
-        "A": "AWS Artifact",
+        "A": "AWS Organizations",
         "B": "AWS CloudTrail",
         "C": "Amazon GuardDuty",
-        "D": "AWS Secrets Manager"
+        "D": "AWS Resource Access Manager"
       },
       "correct_keys": [
         "A"
       ],
       "multi_select": false,
-      "explanation": "O AWS Artifact é o portal central de autoatendimento para baixar relatórios de conformidade da AWS (como SOC 2 e ISO 27001) e gerenciar acordos como BAA.",
+      "explanation": "O AWS Organizations permite gerenciar várias contas AWS de forma centralizada, agrupá-las em unidades organizacionais (OUs) e aplicar políticas a partir da conta de gerenciamento.",
       "why_wrong": {
-        "B": "CloudTrail registra auditoria de chamadas de API na conta, não relatórios de certificação da AWS.",
-        "C": "GuardDuty faz detecção contínua de ameaças, não fornece relatórios de auditoria.",
-        "D": "Secrets Manager armazena e rotaciona segredos de aplicações."
+        "B": "O CloudTrail registra chamadas de API para auditoria, não organiza contas em OUs.",
+        "C": "O GuardDuty detecta ameaças, não gerencia a estrutura de contas.",
+        "D": "O AWS RAM compartilha recursos entre contas, mas não agrupa contas em OUs nem aplica políticas organizacionais."
       },
       "services": [
-        "AWS Artifact"
+        "AWS Organizations"
       ],
-      "source_ref": "https://docs.aws.amazon.com/artifact/latest/ug/what-is-aws-artifact.html",
+      "source_ref": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_introduction.html",
       "is_active": true
     },
     {
@@ -2464,27 +2465,27 @@
       "domain": "security_compliance",
       "topic": "security_governance_compliance",
       "difficulty": "medium",
-      "text": "A security team wants to continuously record configuration changes across AWS resources and automatically evaluate whether Amazon S3 buckets comply with corporate encryption rules. Which AWS service should they enable?",
+      "text": "A company wants to set up a secure, well-governed multi-account AWS environment quickly, using prescriptive guardrails and a preconfigured landing zone instead of building everything by hand. Which AWS service should it use?",
       "options": {
-        "A": "Amazon Inspector",
-        "B": "AWS Config",
-        "C": "AWS Shield",
-        "D": "AWS KMS"
+        "A": "AWS CloudFormation StackSets",
+        "B": "AWS Control Tower",
+        "C": "Amazon Inspector",
+        "D": "AWS Artifact"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "O AWS Config registra o histórico de configurações dos recursos AWS e avalia continuamente a conformidade contra regras gerenciadas ou customizadas.",
+      "explanation": "O AWS Control Tower automatiza a criação de um ambiente multi-conta (landing zone) seguindo boas práticas e aplica guardrails prescritivos de governança.",
       "why_wrong": {
-        "A": "Amazon Inspector analisa vulnerabilidades de software em EC2, ECR e Lambda.",
-        "C": "AWS Shield protege contra ataques DDoS.",
-        "D": "AWS KMS cria e gerencia chaves criptográficas, sem auditar histórico de configurações."
+        "A": "O StackSets implanta templates do CloudFormation em várias contas, mas não entrega landing zone nem guardrails prontos.",
+        "C": "O Inspector faz varredura de vulnerabilidades em cargas de trabalho, não estrutura um ambiente multi-conta.",
+        "D": "O Artifact fornece relatórios de conformidade da AWS, não configura contas nem guardrails."
       },
       "services": [
-        "AWS Config"
+        "AWS Control Tower"
       ],
-      "source_ref": "https://docs.aws.amazon.com/config/latest/developerguide/WhatIsConfig.html",
+      "source_ref": "https://docs.aws.amazon.com/controltower/latest/userguide/what-is-control-tower.html",
       "is_active": true
     },
     {
@@ -2521,28 +2522,27 @@
       "domain": "security_compliance",
       "topic": "security_governance_compliance",
       "difficulty": "medium",
-      "text": "A healthcare organization stores millions of customer documents in Amazon S3 and needs an automated way to discover and classify personally identifiable information (PII) inside those buckets. Which AWS service meets this need?",
+      "text": "A compliance team must continuously collect evidence of its AWS usage to simplify audit preparation against frameworks such as PCI DSS and HIPAA, instead of gathering screenshots manually. Which AWS service helps automate this evidence collection?",
       "options": {
-        "A": "AWS WAF",
-        "B": "AWS CloudHSM",
+        "A": "AWS Artifact",
+        "B": "AWS Trusted Advisor",
         "C": "Amazon Detective",
-        "D": "Amazon Macie"
+        "D": "AWS Audit Manager"
       },
       "correct_keys": [
         "D"
       ],
       "multi_select": false,
-      "explanation": "O Amazon Macie usa machine learning e correspondência de padrões para descobrir e proteger dados sensíveis (como PII) armazenados no Amazon S3.",
+      "explanation": "O AWS Audit Manager audita continuamente o uso da AWS, coleta evidências automaticamente e usa frameworks prontos para simplificar a avaliação de conformidade.",
       "why_wrong": {
-        "A": "AWS WAF filtra tráfego HTTP/HTTPS malicioso na camada de aplicação.",
-        "B": "CloudHSM fornece módulos de segurança de hardware dedicados para chaves.",
-        "C": "Amazon Detective auxilia na investigação de causa raiz de eventos de segurança, não na descoberta de PII em S3."
+        "A": "O Artifact entrega os relatórios de conformidade da própria AWS, não coleta evidências do ambiente do cliente.",
+        "B": "O Trusted Advisor verifica boas práticas de custo, segurança e desempenho, sem gerar evidências de auditoria.",
+        "C": "O Detective investiga a causa de achados de segurança, não prepara auditorias de conformidade."
       },
       "services": [
-        "Amazon Macie",
-        "Amazon S3"
+        "AWS Audit Manager"
       ],
-      "source_ref": "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+      "source_ref": "https://docs.aws.amazon.com/audit-manager/latest/userguide/what-is.html",
       "is_active": true
     },
     {
@@ -2579,27 +2579,28 @@
       "domain": "security_compliance",
       "topic": "access_management",
       "difficulty": "easy",
-      "text": "A company wants its employees to sign in once with their existing corporate identity provider and access multiple AWS accounts and business applications without managing separate IAM users per account. Which AWS service should they use?",
+      "text": "A developer needs to call AWS services from the AWS CLI on a laptop using an IAM user's long-term credentials. Which credentials does the CLI use for this programmatic access?",
       "options": {
-        "A": "Amazon Cognito",
-        "B": "AWS IAM Identity Center",
-        "C": "AWS Secrets Manager",
-        "D": "AWS Certificate Manager"
+        "A": "The password used to sign in to the AWS Management Console",
+        "B": "An access key ID and a secret access key",
+        "C": "The email address of the AWS account root user",
+        "D": "An Amazon EC2 key pair (.pem file)"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "O AWS IAM Identity Center (sucessor do AWS SSO) centraliza o acesso de força de trabalho (workforce) a múltiplas contas do AWS Organizations e aplicações, integrando-se a provedores de identidade corporativos.",
+      "explanation": "O acesso programático (CLI, SDKs, APIs) usa chaves de acesso (access key ID e secret access key); a senha serve para entrar no console.",
       "why_wrong": {
-        "A": "Amazon Cognito é voltado à autenticação de clientes finais em aplicações web e móveis.",
-        "C": "Secrets Manager armazena segredos e credenciais de aplicações, não faz SSO corporativo.",
-        "D": "AWS Certificate Manager provisiona certificados SSL/TLS."
+        "A": "A senha de console autentica o login na interface web, não as chamadas programáticas.",
+        "C": "O e-mail do usuário raiz apenas identifica a conta no login; não é uma credencial de API.",
+        "D": "O par de chaves do EC2 serve para acessar instâncias por SSH, não para chamar APIs da AWS."
       },
       "services": [
-        "AWS IAM Identity Center"
+        "AWS IAM",
+        "AWS CLI"
       ],
-      "source_ref": "https://docs.aws.amazon.com/singlesignon/latest/userguide/what-is.html",
+      "source_ref": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
       "is_active": true
     },
     {
@@ -2721,28 +2722,27 @@
       "domain": "security_compliance",
       "topic": "security_components",
       "difficulty": "easy",
-      "text": "A company hosts a public e-commerce website behind Amazon CloudFront and wants to block SQL injection and cross-site scripting (XSS) attacks at the HTTP layer. Which AWS service should they deploy?",
+      "text": "A company wants all of its internet-facing applications on AWS to be protected automatically against common network- and transport-layer DDoS attacks, at no additional charge. Which AWS service provides this baseline protection?",
       "options": {
-        "A": "AWS Shield Standard",
-        "B": "AWS WAF",
+        "A": "AWS WAF",
+        "B": "AWS Shield Standard",
         "C": "Amazon GuardDuty",
-        "D": "AWS KMS"
+        "D": "AWS Network Firewall"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "O AWS WAF (Web Application Firewall) protege aplicações web contra explorações na camada HTTP/HTTPS, como injeção de SQL e cross-site scripting (XSS).",
+      "explanation": "O AWS Shield Standard protege automaticamente todos os clientes AWS, sem custo adicional, contra os ataques DDoS mais comuns das camadas de rede e transporte.",
       "why_wrong": {
-        "A": "AWS Shield Standard protege contra DDoS nas camadas 3 e 4, não inspeciona payloads SQLi/XSS.",
-        "C": "GuardDuty detecta ameaças de forma passiva, mas não bloqueia requisições HTTP em linha como um WAF.",
-        "D": "AWS KMS gerencia chaves de criptografia."
+        "A": "O AWS WAF filtra requisições web na camada de aplicação e é um serviço cobrado à parte.",
+        "C": "O GuardDuty detecta atividade suspeita, mas não mitiga ataques DDoS.",
+        "D": "O Network Firewall é um firewall gerenciado para VPCs, contratado e cobrado separadamente."
       },
       "services": [
-        "AWS WAF",
-        "Amazon CloudFront"
+        "AWS Shield"
       ],
-      "source_ref": "https://docs.aws.amazon.com/waf/latest/developerguide/waf-chapter.html",
+      "source_ref": "https://docs.aws.amazon.com/waf/latest/developerguide/ddos-overview.html",
       "is_active": true
     },
     {
@@ -2750,28 +2750,29 @@
       "domain": "security_compliance",
       "topic": "security_components",
       "difficulty": "medium",
-      "text": "An application needs to store Amazon RDS database credentials securely and automatically rotate the password every month without manual intervention. Which AWS service is best suited for this requirement?",
+      "text": "A company needs to create, rotate, and control the cryptographic keys it uses to encrypt data in Amazon S3 and Amazon EBS, with every use of a key recorded in AWS CloudTrail. Which AWS service should it use?",
       "options": {
         "A": "AWS Certificate Manager",
-        "B": "AWS Artifact",
-        "C": "AWS Secrets Manager",
-        "D": "Amazon S3"
+        "B": "Amazon Macie",
+        "C": "AWS Key Management Service",
+        "D": "AWS Identity and Access Management"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O AWS Secrets Manager armazena segredos criptografados e oferece rotação automática nativa integrada a serviços como Amazon RDS.",
+      "explanation": "O AWS KMS cria e gerencia chaves de criptografia, integra-se a serviços como S3 e EBS e registra o uso das chaves no AWS CloudTrail.",
       "why_wrong": {
-        "A": "Certificate Manager gerencia certificados TLS/SSL, não senhas de banco de dados.",
-        "B": "AWS Artifact fornece relatórios de conformidade da AWS.",
-        "D": "Amazon S3 armazena objetos, sem rotação automática nativa de credenciais RDS."
+        "A": "O ACM provisiona e renova certificados SSL/TLS, não chaves de criptografia de dados em repouso.",
+        "B": "O Macie descobre dados sensíveis no S3, não gerencia chaves.",
+        "D": "O IAM controla identidades e permissões, mas não cria nem gerencia chaves de criptografia de dados."
       },
       "services": [
-        "AWS Secrets Manager",
-        "Amazon RDS"
+        "AWS KMS",
+        "Amazon S3",
+        "Amazon EBS"
       ],
-      "source_ref": "https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html",
+      "source_ref": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
       "is_active": true
     },
     {
@@ -2779,29 +2780,28 @@
       "domain": "security_compliance",
       "topic": "security_components",
       "difficulty": "medium",
-      "text": "A DevSecOps team wants automated, continuous scanning of Amazon EC2 instances and Amazon ECR container images for known software vulnerabilities (CVEs) and unintended network exposure. Which AWS service provides this capability?",
+      "text": "A security team using AWS Organizations wants to centrally configure and enforce AWS WAF rules and security group policies across all accounts and resources, including accounts created in the future. Which AWS service provides this central management?",
       "options": {
-        "A": "AWS CloudTrail",
+        "A": "AWS WAF",
         "B": "Amazon Macie",
-        "C": "AWS Shield",
-        "D": "Amazon Inspector"
+        "C": "Amazon Route 53 Resolver DNS Firewall",
+        "D": "AWS Firewall Manager"
       },
       "correct_keys": [
         "D"
       ],
       "multi_select": false,
-      "explanation": "O Amazon Inspector realiza varredura contínua e automatizada de vulnerabilidades de software (CVEs) e exposição de rede em instâncias EC2, imagens ECR e funções Lambda.",
+      "explanation": "O AWS Firewall Manager centraliza a configuração e a aplicação de regras do AWS WAF, políticas de security groups e outras proteções em todas as contas de uma organização, inclusive as novas.",
       "why_wrong": {
-        "A": "CloudTrail registra chamadas de API, não escaneia pacotes em busca de CVEs.",
-        "B": "Macie descobre dados sensíveis (PII) em buckets S3.",
-        "C": "AWS Shield protege contra ataques DDoS."
+        "A": "O AWS WAF cria as regras de filtragem, mas a gestão central e a aplicação em várias contas são feitas pelo Firewall Manager.",
+        "B": "O Macie descobre dados sensíveis no S3, não gerencia firewalls.",
+        "C": "O DNS Firewall filtra consultas DNS originadas na VPC; não é o serviço usado para impor políticas de WAF e security groups em toda a organização."
       },
       "services": [
-        "Amazon Inspector",
-        "Amazon EC2",
-        "Amazon ECR"
+        "AWS Firewall Manager",
+        "AWS Organizations"
       ],
-      "source_ref": "https://docs.aws.amazon.com/inspector/latest/user/what-is-inspector.html",
+      "source_ref": "https://docs.aws.amazon.com/waf/latest/developerguide/fms-chapter.html",
       "is_active": true
     },
     {
@@ -2868,27 +2868,27 @@
       "domain": "cloud_technology_services",
       "topic": "deploy_operate_methods",
       "difficulty": "easy",
-      "text": "A startup wants to deploy a Python web application quickly by uploading its source code while letting AWS automatically handle capacity provisioning, load balancing, auto scaling, and health monitoring. Which service fits best?",
+      "text": "A DevOps engineer wants to run repeatable AWS administration tasks from shell scripts on a Linux workstation instead of clicking through the web console each time. Which tool should the engineer use?",
       "options": {
-        "A": "AWS Elastic Beanstalk",
-        "B": "Amazon VPC",
-        "C": "AWS CloudTrail",
-        "D": "Amazon Route 53"
+        "A": "AWS Command Line Interface (AWS CLI)",
+        "B": "AWS Management Console in a web browser",
+        "C": "AWS Billing and Cost Management console",
+        "D": "AWS Trusted Advisor checks"
       },
       "correct_keys": [
         "A"
       ],
       "multi_select": false,
-      "explanation": "O AWS Elastic Beanstalk é um serviço gerenciado de orquestração que provisiona automaticamente EC2, balanceamento, Auto Scaling e monitoramento a partir do código.",
+      "explanation": "O AWS CLI é uma ferramenta de linha de comando para gerenciar serviços AWS; ela permite automatizar tarefas repetitivas em scripts, em vez de depender do console web de forma manual.",
       "why_wrong": {
-        "B": "Amazon VPC fornece rede virtual isolada, não implantação automática de aplicações.",
-        "C": "CloudTrail registra auditoria de chamadas de API.",
-        "D": "Route 53 é um serviço de DNS e roteamento de tráfego."
+        "B": "O Console de Gerenciamento é uma interface gráfica, usada de forma interativa, e não para execução em scripts.",
+        "C": "O console de Billing and Cost Management serve para acompanhar custos e faturas, não para administrar recursos por scripts.",
+        "D": "O Trusted Advisor emite recomendações de boas práticas, não executa tarefas de administração por linha de comando."
       },
       "services": [
-        "AWS Elastic Beanstalk"
+        "AWS CLI"
       ],
-      "source_ref": "https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/Welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-welcome.html",
       "is_active": true
     },
     {
@@ -2901,7 +2901,7 @@
         "A": "AWS CloudShell",
         "B": "AWS Systems Manager",
         "C": "AWS CodeDeploy",
-        "D": "AWS Config"
+        "D": "AWS Elastic Beanstalk"
       },
       "correct_keys": [
         "B"
@@ -2911,7 +2911,7 @@
       "why_wrong": {
         "A": "CloudShell é um terminal no navegador para rodar comandos AWS CLI, não gerencia patches de instâncias.",
         "C": "CodeDeploy automatiza implantações de código, não acesso shell interativo nem gestão de patches de SO.",
-        "D": "AWS Config audita conformidade de configurações, não abre sessões administrativas."
+        "D": "O Elastic Beanstalk implanta e gerencia aplicações web, não aplica patches de SO nem abre sessões shell em instâncias."
       },
       "services": [
         "AWS Systems Manager"
@@ -2924,27 +2924,27 @@
       "domain": "cloud_technology_services",
       "topic": "deploy_operate_methods",
       "difficulty": "hard",
-      "text": "A platform team wants to repeatably deploy an identical multi-tier VPC, ALB, and RDS stack across development, staging, and production accounts using declarative YAML templates stored in Git. Which AWS service should they choose?",
+      "text": "A team wants every commit to its Git repository to automatically move through source, build, test, and deployment stages as a modeled release process. Which AWS service orchestrates this continuous delivery workflow?",
       "options": {
         "A": "AWS CodeBuild",
-        "B": "AWS Artifact",
-        "C": "AWS CloudFormation",
-        "D": "Amazon Inspector"
+        "B": "AWS CodeDeploy",
+        "C": "AWS CodePipeline",
+        "D": "AWS CloudFormation"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O AWS CloudFormation permite modelar e provisionar recursos AWS de forma repetível e declarativa usando templates JSON ou YAML (Infraestrutura como Código).",
+      "explanation": "O AWS CodePipeline é o serviço de entrega contínua que modela e automatiza as etapas de origem, build, teste e implantação a cada mudança de código.",
       "why_wrong": {
-        "A": "CodeBuild compila e testa código em pipelines de CI/CD, não provisiona stacks declarativos.",
-        "B": "AWS Artifact disponibiliza relatórios de conformidade.",
-        "D": "Amazon Inspector escaneia vulnerabilidades de segurança."
+        "A": "O CodeBuild compila o código e executa testes, mas é apenas uma etapa; não orquestra o fluxo completo.",
+        "B": "O CodeDeploy automatiza a implantação em servidores, Lambda ou ECS, sendo uma etapa do pipeline.",
+        "D": "O CloudFormation provisiona infraestrutura a partir de templates, não orquestra um pipeline de entrega."
       },
       "services": [
-        "AWS CloudFormation"
+        "AWS CodePipeline"
       ],
-      "source_ref": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/codepipeline/latest/userguide/welcome.html",
       "is_active": true
     },
     {
@@ -3036,28 +3036,27 @@
       "domain": "cloud_technology_services",
       "topic": "compute_services",
       "difficulty": "easy",
-      "text": "A developer wants to run short event-driven Python code automatically whenever a new image is uploaded to an Amazon S3 bucket, without provisioning or managing servers. Which AWS service should they use?",
+      "text": "A company needs virtual servers in the cloud where it can choose the operating system, instance type, and size, with full administrative control over the installed software. Which AWS service provides these resizable compute instances?",
       "options": {
-        "A": "Amazon EC2",
-        "B": "Amazon Lightsail",
-        "C": "AWS Lambda",
-        "D": "Amazon Elastic File System"
+        "A": "AWS Lambda",
+        "B": "AWS Elastic Beanstalk",
+        "C": "Amazon EC2 instances",
+        "D": "AWS Fargate"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O AWS Lambda executa código orientado a eventos de forma serverless (sem provisionar ou gerenciar servidores), integrando-se nativamente a eventos do S3.",
+      "explanation": "O Amazon EC2 oferece capacidade de computação redimensionável em servidores virtuais, com escolha de sistema operacional, tipo e tamanho da instância e controle administrativo.",
       "why_wrong": {
-        "A": "Amazon EC2 exige provisionar e gerenciar instâncias virtuais.",
-        "B": "Amazon Lightsail provê servidores virtuais pré-configurados, não execução serverless por evento.",
-        "D": "Amazon EFS é um sistema de arquivos compartilhado, não serviço de computação."
+        "A": "O Lambda executa funções sem servidores para gerenciar, portanto não há controle sobre o sistema operacional.",
+        "B": "O Elastic Beanstalk implanta aplicações e gerencia a infraestrutura por você, em vez de dar controle direto sobre servidores.",
+        "D": "O Fargate executa contêineres sem que o cliente gerencie servidores ou instâncias."
       },
       "services": [
-        "AWS Lambda",
-        "Amazon S3"
+        "Amazon EC2"
       ],
-      "source_ref": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html",
       "is_active": true
     },
     {
@@ -3070,7 +3069,7 @@
         "A": "AWS App Runner",
         "B": "AWS Batch",
         "C": "Amazon Lightsail",
-        "D": "Amazon Elastic Kubernetes Service (Amazon EKS)"
+        "D": "Amazon EKS"
       },
       "correct_keys": [
         "D"
@@ -3121,27 +3120,27 @@
       "domain": "cloud_technology_services",
       "topic": "database_services",
       "difficulty": "easy",
-      "text": "A gaming leaderboard requires single-digit millisecond reads and writes at massive scale using a serverless key-value and document data model. Which AWS database service fits best?",
+      "text": "A read-heavy web application keeps querying its database for the same data. The team wants to reduce latency by caching frequently accessed data in memory. Which AWS service should it use?",
       "options": {
         "A": "Amazon Redshift",
-        "B": "Amazon DynamoDB",
-        "C": "Amazon RDS",
-        "D": "Amazon Neptune"
+        "B": "Amazon ElastiCache",
+        "C": "Amazon Neptune",
+        "D": "AWS Database Migration Service"
       },
       "correct_keys": [
         "B"
       ],
       "multi_select": false,
-      "explanation": "O Amazon DynamoDB é um banco de dados NoSQL chave-valor e documento totalmente gerenciado e serverless, projetado para latência de milissegundos em qualquer escala.",
+      "explanation": "O Amazon ElastiCache é um serviço gerenciado de cache em memória que reduz a latência de leitura e alivia o banco de dados principal.",
       "why_wrong": {
-        "A": "Amazon Redshift é um data warehouse analítico (OLAP), não um banco NoSQL de baixa latência.",
-        "C": "Amazon RDS executa bancos relacionais SQL tradicionais.",
-        "D": "Amazon Neptune é um banco de dados orientado a grafos."
+        "A": "O Redshift é um data warehouse para análises, não um cache em memória.",
+        "C": "O Neptune é um banco de dados de grafos.",
+        "D": "O AWS DMS migra bancos de dados entre origens e destinos, não faz cache de dados."
       },
       "services": [
-        "Amazon DynamoDB"
+        "Amazon ElastiCache"
       ],
-      "source_ref": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "source_ref": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html",
       "is_active": true
     },
     {
@@ -3149,27 +3148,27 @@
       "domain": "cloud_technology_services",
       "topic": "database_services",
       "difficulty": "medium",
-      "text": "A business intelligence team needs a petabyte-scale managed data warehouse to run complex SQL analytical queries across historical sales data. Which AWS service is designed for this OLAP workload?",
+      "text": "A team stores application data as JSON documents and wants a fully managed database that is compatible with MongoDB workloads and drivers. Which AWS service fits?",
       "options": {
         "A": "Amazon ElastiCache",
-        "B": "Amazon DocumentDB",
-        "C": "Amazon Redshift",
-        "D": "Amazon DynamoDB"
+        "B": "Amazon Redshift",
+        "C": "Amazon DocumentDB",
+        "D": "Amazon Neptune"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O Amazon Redshift é o data warehouse gerenciado em nuvem da AWS otimizado para consultas analíticas SQL complexas em grande escala (OLAP).",
+      "explanation": "O Amazon DocumentDB (com compatibilidade com MongoDB) é um banco de dados de documentos totalmente gerenciado, compatível com cargas de trabalho e drivers do MongoDB.",
       "why_wrong": {
-        "A": "ElastiCache é um serviço de cache em memória para aceleração de leituras frequentes.",
-        "B": "DocumentDB é um banco NoSQL orientado a documentos compatível com MongoDB.",
-        "D": "DynamoDB é voltado a cargas transacionais chave-valor/documento de baixa latência."
+        "A": "O ElastiCache é um cache em memória, não um banco de documentos compatível com MongoDB.",
+        "B": "O Redshift é um data warehouse relacional para análises.",
+        "D": "O Neptune é um banco de dados de grafos."
       },
       "services": [
-        "Amazon Redshift"
+        "Amazon DocumentDB"
       ],
-      "source_ref": "https://docs.aws.amazon.com/redshift/latest/mgmt/welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/documentdb/latest/developerguide/what-is.html",
       "is_active": true
     },
     {
@@ -3263,7 +3262,7 @@
       "difficulty": "hard",
       "text": "A global enterprise has dozens of VPCs across multiple accounts and wants a single central network hub to simplify routing between all VPCs and its on-premises data centers instead of managing a full mesh of peering links. Which service should they deploy?",
       "options": {
-        "A": "AWS PrivateLink",
+        "A": "AWS Site-to-Site VPN",
         "B": "Amazon CloudFront",
         "C": "AWS Transit Gateway",
         "D": "Amazon API Gateway"
@@ -3274,7 +3273,7 @@
       "multi_select": false,
       "explanation": "O AWS Transit Gateway atua como um roteador de nuvem central (topologia hub-and-spoke), interconectando dezenas ou milhares de VPCs e redes on-premises sem precisar de malha completa de VPC Peering.",
       "why_wrong": {
-        "A": "AWS PrivateLink expõe serviços específicos de forma privada entre VPCs, não é um hub geral de roteamento.",
+        "A": "O Site-to-Site VPN conecta uma rede on-premises a uma VPC por túneis IPsec, mas não é um hub central de roteamento entre dezenas de VPCs.",
         "B": "CloudFront é uma CDN para distribuição de conteúdo estático e dinâmico.",
         "D": "API Gateway gerencia endpoints de APIs HTTP/REST/WebSocket."
       },
@@ -3295,7 +3294,7 @@
         "A": "Amazon EBS",
         "B": "Amazon EC2 Instance Store",
         "C": "Amazon S3 Glacier Deep Archive",
-        "D": "Amazon Elastic File System (Amazon EFS)"
+        "D": "Amazon EFS"
       },
       "correct_keys": [
         "D"
@@ -3376,27 +3375,27 @@
       "domain": "cloud_technology_services",
       "topic": "ai_ml_analytics_services",
       "difficulty": "medium",
-      "text": "A product team wants to build a generative AI assistant using foundation models from multiple providers through a single managed API, without managing GPU clusters or model hosting infrastructure. Which AWS service should they use?",
+      "text": "A company wants to analyze thousands of customer reviews to automatically detect sentiment, key phrases, and named entities using natural language processing, without building its own ML models. Which AWS service should it use?",
       "options": {
-        "A": "Amazon Comprehend",
-        "B": "Amazon Athena",
-        "C": "Amazon Bedrock",
-        "D": "AWS Glue"
+        "A": "Amazon Rekognition",
+        "B": "Amazon Polly",
+        "C": "Amazon Comprehend",
+        "D": "Amazon Transcribe"
       },
       "correct_keys": [
         "C"
       ],
       "multi_select": false,
-      "explanation": "O Amazon Bedrock é o serviço totalmente gerenciado que disponibiliza foundation models de múltiplos provedores via API única para construir aplicações de IA generativa sem gerenciar infraestrutura.",
+      "explanation": "O Amazon Comprehend usa processamento de linguagem natural para extrair sentimento, frases-chave e entidades de textos, sem exigir que o cliente treine modelos.",
       "why_wrong": {
-        "A": "Amazon Comprehend faz processamento de linguagem natural (sentimento, entidades), não hospeda foundation models generativos.",
-        "B": "Amazon Athena executa consultas SQL serverless diretamente sobre dados no S3.",
-        "D": "AWS Glue é um serviço serverless de integração e ETL de dados."
+        "A": "O Rekognition analisa imagens e vídeos, não textos de avaliações.",
+        "B": "O Polly converte texto em fala.",
+        "D": "O Transcribe converte fala em texto, não extrai sentimento de textos."
       },
       "services": [
-        "Amazon Bedrock"
+        "Amazon Comprehend"
       ],
-      "source_ref": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+      "source_ref": "https://docs.aws.amazon.com/comprehend/latest/dg/what-is.html",
       "is_active": true
     },
     {
@@ -3404,28 +3403,27 @@
       "domain": "cloud_technology_services",
       "topic": "ai_ml_analytics_services",
       "difficulty": "medium",
-      "text": "Data analysts need to run ad-hoc SQL queries directly against Parquet and CSV files stored in Amazon S3 without provisioning servers or loading the data into a separate database. Which AWS service should they use?",
+      "text": "A business team wants to build interactive dashboards and visualizations from its data and share them with colleagues through a browser, using a serverless business intelligence (BI) service. Which AWS service should it use?",
       "options": {
         "A": "Amazon Kinesis Data Streams",
-        "B": "Amazon QuickSight",
-        "C": "Amazon SageMaker",
-        "D": "Amazon Athena"
+        "B": "Amazon SageMaker",
+        "C": "Amazon Athena",
+        "D": "Amazon QuickSight"
       },
       "correct_keys": [
         "D"
       ],
       "multi_select": false,
-      "explanation": "O Amazon Athena é um serviço de consulta interativa serverless que permite executar SQL padrão diretamente sobre arquivos armazenados no Amazon S3.",
+      "explanation": "O Amazon QuickSight é o serviço de business intelligence (BI) serverless da AWS para criar dashboards e visualizações interativas e compartilhá-los com outros usuários.",
       "why_wrong": {
-        "A": "Kinesis Data Streams ingere fluxos de dados em tempo real, não executa SQL ad-hoc sobre S3.",
-        "B": "QuickSight é uma ferramenta de visualização e dashboards de BI.",
-        "C": "Amazon SageMaker é uma plataforma para construir, treinar e implantar modelos de ML."
+        "A": "O Kinesis Data Streams ingere e processa fluxos de dados em tempo real, não cria dashboards de BI.",
+        "B": "O SageMaker serve para construir, treinar e implantar modelos de machine learning.",
+        "C": "O Athena executa consultas SQL sobre dados no Amazon S3, mas não é a ferramenta de visualização e dashboards."
       },
       "services": [
-        "Amazon Athena",
-        "Amazon S3"
+        "Amazon QuickSight"
       ],
-      "source_ref": "https://docs.aws.amazon.com/athena/latest/ug/what-is.html",
+      "source_ref": "https://docs.aws.amazon.com/quicksight/latest/user/welcome.html",
       "is_active": true
     },
     {
@@ -3435,7 +3433,7 @@
       "difficulty": "medium",
       "text": "An e-commerce backend needs to publish an 'OrderPlaced' event once and fan it out simultaneously to multiple independent subscribers, including an Amazon SQS queue, an AWS Lambda function, and an email notification. Which service enables this pub/sub fan-out pattern?",
       "options": {
-        "A": "Amazon Simple Notification Service (Amazon SNS)",
+        "A": "Amazon Simple Notification Service",
         "B": "Amazon Simple Email Service (Amazon SES)",
         "C": "AWS Step Functions",
         "D": "Amazon CloudWatch"
@@ -3463,30 +3461,29 @@
       "domain": "cloud_technology_services",
       "topic": "other_services",
       "difficulty": "hard",
-      "text": "Which TWO AWS services are commonly used together to monitor application performance metrics, trigger operational alarms, and coordinate multi-step serverless workflows? (Select TWO.)",
+      "text": "A team is evaluating the monitoring capabilities of Amazon CloudWatch. Which TWO capabilities does the service offer? (Select TWO.)",
       "options": {
-        "A": "AWS Artifact",
-        "B": "Amazon CloudWatch",
-        "C": "Amazon Route 53",
-        "D": "AWS Step Functions",
-        "E": "AWS Snowball Edge"
+        "A": "Recording every API call made in an account for auditing",
+        "B": "Collecting and tracking metrics from AWS resources and applications",
+        "C": "Providing on-demand access to AWS compliance reports",
+        "D": "Raising alarms that notify teams or trigger automated actions when a metric crosses a threshold",
+        "E": "Scanning workloads for known software vulnerabilities"
       },
       "correct_keys": [
         "B",
         "D"
       ],
       "multi_select": true,
-      "explanation": "O Amazon CloudWatch monitora métricas, logs e dispara alarmes operacionais, enquanto o AWS Step Functions orquestra fluxos de trabalho serverless de múltiplas etapas com tratamento de erros e retentativas.",
+      "explanation": "O Amazon CloudWatch coleta e acompanha métricas de recursos e aplicações e permite criar alarmes que notificam equipes ou disparam ações automatizadas quando uma métrica ultrapassa um limite.",
       "why_wrong": {
-        "A": "AWS Artifact fornece relatórios de conformidade da AWS.",
-        "C": "Route 53 é um serviço de DNS.",
-        "E": "Snowball Edge é um dispositivo físico para transferência offline e edge computing."
+        "A": "O registro de chamadas de API para auditoria é função do AWS CloudTrail.",
+        "C": "Os relatórios de conformidade da AWS são disponibilizados pelo AWS Artifact.",
+        "E": "A varredura de vulnerabilidades é função do Amazon Inspector."
       },
       "services": [
-        "Amazon CloudWatch",
-        "AWS Step Functions"
+        "Amazon CloudWatch"
       ],
-      "source_ref": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+      "source_ref": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
       "is_active": true
     },
     {
