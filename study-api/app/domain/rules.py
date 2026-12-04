@@ -672,10 +672,12 @@ def classify_question_usage_flags(
         flags.append("high_accuracy")
 
     correct_set = set(correct_keys)
-    if correct_set:
-        min_correct_votes = min(option_distribution.get(k, 0) for k in correct_set)
-        wrong_votes = [cnt for k, cnt in option_distribution.items() if k not in correct_set]
-        if wrong_votes and max(wrong_votes) > min_correct_votes:
-            flags.append("distractor_beats_key")
+    if not correct_set:
+        # Gabarito vazio é dado corrompido; falhar alto em vez de omitir a flag em silêncio.
+        raise ValueError("gabarito (correct_keys) vazio")
+    min_correct_votes = min(option_distribution.get(k, 0) for k in correct_set)
+    wrong_votes = [cnt for k, cnt in option_distribution.items() if k not in correct_set]
+    if wrong_votes and max(wrong_votes) > min_correct_votes:
+        flags.append("distractor_beats_key")
 
     return tuple(flags)

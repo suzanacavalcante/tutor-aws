@@ -872,6 +872,26 @@ class SQLAlchemyProgressQueryRepository:
         return result
 
 
+def _validated_correct_keys(
+    question_id: str, raw: object, option_keys: tuple[str, ...]
+) -> tuple[str, ...]:
+    """Valida o gabarito lido do banco: lista não vazia de strings, todas entre as opções.
+
+    Sem isso, `[]`, `null` ou a string JSON "AB" (fatiada em A,B) gerariam um relatório sem
+    flags e com exit 0, escondendo dado corrompido.
+    """
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or not all(isinstance(k, str) for k in raw)
+        or not set(raw) <= set(option_keys)
+    ):
+        raise InconsistentDataError(
+            f"questão {question_id} com gabarito (correct_keys) inválido ou fora das opções"
+        )
+    return tuple(raw)
+
+
 class SQLAlchemyBankReportQueryRepository:
     """Consultas SQL agregadas somente leitura para o relatório do banco (RF-33, RF-34, #85).
 
@@ -906,19 +926,20 @@ class SQLAlchemyBankReportQueryRepository:
         items: list[ActiveQuestionMetadata] = []
         for row in self._session.execute(stmt).all():
             try:
-                items.append(
-                    ActiveQuestionMetadata(
-                        id=str(row[0]),
-                        domain=cast(DomainId, row[1]),
-                        topic=cast(TopicId, row[2]),
-                        option_keys=tuple(sorted(str(k) for k in row[3].keys())),
-                        correct_keys=tuple(str(k) for k in row[4]),
-                    )
-                )
+                option_keys = tuple(sorted(str(k) for k in row[3].keys()))
             except (AttributeError, TypeError, KeyError, ValueError) as exc:
                 raise InconsistentDataError(
                     f"questão {row[0]} com opções ou gabarito fora do formato esperado"
                 ) from exc
+            items.append(
+                ActiveQuestionMetadata(
+                    id=str(row[0]),
+                    domain=cast(DomainId, row[1]),
+                    topic=cast(TopicId, row[2]),
+                    option_keys=option_keys,
+                    correct_keys=_validated_correct_keys(str(row[0]), row[4], option_keys),
+                )
+            )
         return items
 
     def count_students_exhausted_by_domain(self) -> dict[DomainId, int]:

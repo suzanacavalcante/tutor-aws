@@ -454,3 +454,103 @@ def test_dominio_desconhecido_vira_erro_de_dados_com_o_id_da_questao() -> None:
     ]
     with pytest.raises(InconsistentDataError, match="q-estranha"):
         GenerateBankReportUseCase(repo).execute()
+
+
+# ------------------------------------------------ gabarito inválido não passa em silêncio (QA)
+
+
+@pytest.mark.parametrize(
+    "raw_json",
+    ["[]", "null", '"AB"', '["Z"]', "[1]", '["A", 1]', '{"A": true}'],
+    ids=["vazio", "null", "string-AB", "fora-das-opcoes", "item-nao-string", "misto", "dict"],
+)
+def test_cli_gabarito_invalido_informa_a_questao_e_sai_com_2(
+    raw_json: str, file_db: Engine, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _seed(file_db, questions=(_question("q-ok"), _question("q-gabarito-ruim")))
+    with file_db.begin() as conn:
+        conn.execute(
+            text("UPDATE questions SET correct_keys = :v WHERE id = 'q-gabarito-ruim'"),
+            {"v": raw_json},
+        )
+    assert bank_report_main([]) == 2
+    captured = capsys.readouterr()
+    assert "dados inconsistentes" in captured.err
+    assert "q-gabarito-ruim" in captured.err
+    assert "Traceback" not in captured.err
+    assert captured.out == ""
+
+
+def test_gabarito_vazio_na_regra_de_dominio_falha_alto() -> None:
+    from app.domain.rules import classify_question_usage_flags
+
+    with pytest.raises(ValueError, match="correct_keys"):
+        classify_question_usage_flags(
+            sample_size=5, correct_count=0, option_distribution={"A": 5}, correct_keys=[]
+        )
+
+
+# ---------------------------------------- ordenação exata e agregação de grupos com count > 1
+
+
+def test_ordenacao_por_acerto_nao_arredonda_antes_de_comparar() -> None:
+    """9998/50000 = 19,996% e 10000/50000 = 20% arredondam ambos para 20,0; só a razão exata
+    põe a questão de id maior primeiro. Mutante: ordenar pelo percentual arredondado."""
+    from app.application.ports import ActiveQuestionMetadata, FirstAttemptGroup
+
+    def meta(qid: str) -> ActiveQuestionMetadata:
+        return ActiveQuestionMetadata(
+            id=qid,
+            domain="billing_pricing_support",
+            topic="pricing_models",
+            option_keys=("A", "B"),
+            correct_keys=("A",),
+        )
+
+    repo = MagicMock()
+    repo.list_active_questions_metadata.return_value = [meta("q-1"), meta("q-2")]
+    repo.count_students_exhausted_by_domain.return_value = {}
+    repo.get_finished_full_mock_repeated_stats.return_value = MagicMock(
+        finished_full_mocks_count=0, avg_repeated_scored_count=None
+    )
+    repo.count_first_attempts_by_answer.return_value = [
+        FirstAttemptGroup(question_id="q-1", correct=True, selected=("A",), count=10000),
+        FirstAttemptGroup(question_id="q-1", correct=False, selected=("B",), count=40000),
+        FirstAttemptGroup(question_id="q-2", correct=True, selected=("A",), count=9998),
+        FirstAttemptGroup(question_id="q-2", correct=False, selected=("B",), count=40002),
+    ]
+    report = GenerateBankReportUseCase(repo).execute()
+    assert [i.first_attempt_accuracy_pct for i in report.by_question] == [20.0, 20.0]
+    assert [i.question_id for i in report.by_question] == ["q-2", "q-1"]
+
+
+def test_distribuicao_soma_o_count_do_grupo_e_nao_um_por_grupo(db_engine: Engine) -> None:
+    """Mutante: somar 1 em vez de `group.count` na distribuição."""
+    _seed(db_engine, users=5, questions=(_question("q-1"),))
+    with create_session_factory(db_engine)() as session:
+        repo = SQLAlchemyAttemptRepository(session)
+        for i in range(3):  # 3 alunos no mesmo grupo (errada, B)
+            repo.add(_attempt(f"b{i}", f"zz{i}", "q-1", ("B",), correct=False))
+        for i in (3, 4):  # 2 alunos no mesmo grupo (certa, A)
+            repo.add(_attempt(f"a{i}", f"zz{i}", "q-1", ("A",), correct=True))
+        session.commit()
+    item = _report(db_engine)["by_question"][0]
+    assert item["sample_size"] == 5
+    assert item["option_distribution"] == {"A": 2, "B": 3, "C": 0, "D": 0}
+    assert item["first_attempt_accuracy_pct"] == 40.0
+
+
+# ------------------------------------------------------- URL malformada é erro de configuração
+
+
+def test_cli_url_com_porta_invalida_e_configuracao_invalida_sem_vazar_url(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", f"postgresql+psycopg://study_app:{SENHA}@db-secreto:abc/s")
+    assert bank_report_main([]) == 2
+    err = capsys.readouterr().err
+    assert "configuração inválida" in err
+    assert "dados inconsistentes" not in err
+    for segredo in (SENHA, "db-secreto", "study_app", "Traceback"):
+        assert segredo not in err

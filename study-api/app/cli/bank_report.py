@@ -20,7 +20,7 @@ from collections.abc import Sequence
 
 from pydantic import ValidationError as ConfigValidationError
 from sqlalchemy import Engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 from app.application.use_cases.bank_report import (
     GenerateBankReportUseCase,
@@ -83,7 +83,13 @@ def main(argv: Sequence[str] | None = None, *, engine: Engine | None = None) -> 
     db_engine: Engine | None = engine
     try:
         if db_engine is None:
-            db_engine = create_db_engine(get_settings().database_url)
+            database_url = get_settings().database_url
+            try:
+                db_engine = create_db_engine(database_url)
+            except (ArgumentError, ValueError):
+                # URL malformada (ex.: porta "abc") ou dialeto desconhecido: erro de configuração,
+                # não de dados. A mensagem do SQLAlchemy cita a URL, então não é repassada.
+                return _fail("configuração inválida; verifique o formato de DATABASE_URL.")
         output = run_bank_report(db_engine, as_json=args.as_json)
     except ConfigValidationError:
         return _fail("configuração inválida; defina DATABASE_URL no ambiente.")
