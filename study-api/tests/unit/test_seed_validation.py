@@ -581,18 +581,39 @@ def validate_seed_document(raw: dict[str, Any]) -> list[str]:
 # --- Validação do arquivo real `study-api/seed/questions.json` ------------------------
 
 
-def test_seed_real_valido_e_avisa_abaixo_da_meta_de_130() -> None:
-    """Valida o `seed/questions.json` real: passa em todas as regras e avisa abaixo de 130."""
+def test_seed_real_valido_e_atinge_meta_de_130() -> None:
+    """Valida o `seed/questions.json` real: passa em todas as regras e atinge a meta de 130."""
     raw = _load_raw_seed()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         warn_messages = validate_seed_document(raw)
 
-    # Um aviso por domínio ainda abaixo da meta de 130; derivado do próprio seed, não fixo no lote
-    below_target = _domains_below_target(raw)
-    assert len(warn_messages) == len(below_target)
-    assert len(caught) == len(below_target)
-    for dom in below_target:
+    assert len(raw["questions"]) >= 130
+    assert _domains_below_target(raw) == []
+    assert warn_messages == []
+    assert caught == []
+
+
+def test_inv_72_lote_1_com_65_questoes_emite_aviso_por_dominio() -> None:
+    """Subconjunto com exatamente o mínimo do lote 1 (65) é válido mas emite 4 avisos (INV-72)."""
+    raw = _load_raw_seed()
+    _, _, min_by_domain = full_mock_exam_targets()
+    subset: list[dict[str, Any]] = []
+    counts: dict[str, int] = {dom: 0 for dom in DOMAIN_IDS}
+    for q in raw["questions"]:
+        dom = q["domain"]
+        if counts[dom] < min_by_domain[dom]:
+            subset.append(q)
+            counts[dom] += 1
+    batch1 = {"bank_version": "1.0.1", "questions": subset}
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        warn_messages = validate_seed_document(batch1)
+
+    assert len(warn_messages) == len(DOMAIN_IDS)
+    assert len(caught) == len(DOMAIN_IDS)
+    for dom in DOMAIN_IDS:
         assert any(dom in msg for msg in warn_messages)
 
 
