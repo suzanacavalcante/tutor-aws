@@ -194,6 +194,43 @@ class ProgressQueryRepository(Protocol):
     ) -> dict[str, dict[DomainId, tuple[int, int]]]: ...
 
 
+@dataclass(frozen=True)
+class ActiveQuestionMetadata:
+    """Metadados mínimos de uma questão ativa para o relatório do banco (RF-34, INV-64)."""
+
+    id: str
+    domain: DomainId
+    topic: TopicId
+    option_keys: tuple[str, ...]
+    correct_keys: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FirstAttemptRow:
+    """Primeira tentativa de um aluno em uma questão ativa (sem `user_id` nem nome, RNF-30)."""
+
+    question_id: str
+    correct: bool
+    selected: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class FinishedFullMockRepeatedStats:
+    """Agregado de questões repetidas nos simulados completos finalizados (RF-32, RF-33)."""
+
+    finished_full_mocks_count: int
+    avg_repeated_scored_count: float | None
+
+
+class BankReportQueryRepository(Protocol):
+    """Consultas agregadas somente leitura para o relatório do banco (RF-33, RF-34, issue #85)."""
+
+    def list_active_questions_metadata(self) -> list[ActiveQuestionMetadata]: ...
+    def count_students_exhausted_by_domain(self) -> dict[DomainId, int]: ...
+    def get_finished_full_mock_repeated_stats(self) -> FinishedFullMockRepeatedStats: ...
+    def list_first_attempts_on_active_questions(self) -> list[FirstAttemptRow]: ...
+
+
 class UnitOfWork(Protocol):
     """Fronteira transacional atômica entre agregados (RNF-06, NM-01, NM-02)."""
 

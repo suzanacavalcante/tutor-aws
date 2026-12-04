@@ -52,8 +52,8 @@ Como ler as colunas:
 | RF-30 | Should (prioridade: premissa) | F1-11 (#21), F1-12 (#22), F5-03 (#41) | -- | D-09, D-13, D-49, D-51, D-56 | study-api, frontend | parcial: `study-api/tests/integration/test_mock_exam_endpoints.py` (#21), `test_progress_endpoint.py` e `test_progress_revisao_pr99.py` (#22); frontend (#41) a definir | planejado |
 | RF-31 | Should (prioridade: premissa) | F1-08 (#18), F1-11 (#21), F1-13 (#23), F1-16 (#76), F2-02 (#27), F3-05 (#33), F4-01 (#36), F7-01 (#48) | -- | D-54, D-58, Q-04 | study-api, mcp-server, agent-api, eval, README | parcial: `test_seed.py` (#18), `test_mock_exam_endpoints.py` (#21), `test_seed_validation.py` (#23); demais a definir | planejado |
 | RF-32 | Should (prioridade: premissa) | F1-07 (#17), F1-11 (#21), F1-12 (#22), F2-02 (#27), F3-05 (#33), F4-01 (#36), F5-03 (#41) | ADR-0009, ADR-0015 | D-51, D-59 | study-api, mcp-server, agent-api, eval, frontend | parcial: `study-api/tests/unit/test_exam_rules.py` (#17), `test_progress_endpoint.py` (#22); demais a definir | planejado |
-| RF-33 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015), F7-01 (#48) | ADR-0015 | -- | study-api (comando do relatório do banco), README | a definir | planejado |
-| RF-34 | Should (prioridade: premissa) | issue a abrir (relatório do banco, ADR-0015) | ADR-0015 | D-37, D-60 | study-api (comando do relatório do banco) | a definir | planejado |
+| RF-33 | Should (prioridade: premissa) | F1-18 (#85), F7-01 (#48) | ADR-0015 | -- | study-api (`app/cli/bank_report.py`), README | parcial: `study-api/tests/integration/test_bank_report.py` (#85); README na #48 | planejado |
+| RF-34 | Should (prioridade: premissa) | F1-18 (#85) | ADR-0015 | D-37, D-60 | study-api (`app/domain/rules.py`, `app/cli/bank_report.py`) | `study-api/tests/unit/test_bank_report_rules.py`, `study-api/tests/integration/test_bank_report.py` (#85) | verificado |
 | RF-35 | Should (prioridade: premissa) | issue a abrir (reporte), F2-02 (#27) e F3-05 (#33) (tool, D-61), F4-01 (#36) | ADR-0013 | D-26, D-37, D-61 | study-api (registro do reporte), mcp-server, agent-api, eval | a definir | planejado |
 | RF-36 | Should (prioridade: premissa) | issue a abrir (ferramenta de rascunhos e fontes, ADR-0015), F1-08 (#18), F1-16 (#76) | ADR-0010, ADR-0015 | D-37, D-54, D-63 | study-api, verificador de links (ferramenta de quem mantém o banco, fora dos serviços) | a definir | planejado |
 
@@ -221,6 +221,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | #73 | F0.5-13 | -- | Fase 0.5 (concluída): RN-10, RF-31, ADR-0009 revisto |
 | #76 | F1-16 | RF-03, RF-31, RF-36, RN-10, RN-11, RN-12 |  |
 | #80 | F0.5-14 | -- | Fase 0.5 (concluída): RF-32 a RF-36, RN-11, RN-12, ADR-0015 |
+| #85 | F1-18 | RF-33, RF-34, RNF-07, RNF-30, RC-07 | Relatório do banco somente leitura via CLI (`python -m app.cli.bank_report`) |
 | a abrir | -- | RF-33, RF-34, RF-35, RF-36, RN-12 | issues previstas em requisitos.md (relatório do banco, reporte, ferramenta de rascunhos e fontes) |
 
 ### 1.7 Critérios de aceite da matriz

@@ -12,9 +12,12 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.application.ports import (
+    ActiveQuestionMetadata,
     AttemptTotals,
     DueReviewPreviewRow,
+    FinishedFullMockRepeatedStats,
     FinishedMockExamRow,
+    FirstAttemptRow,
     TopicAggregate,
 )
 from app.domain.entities import (
@@ -864,3 +867,121 @@ class SQLAlchemyProgressQueryRepository:
             dom = cast(DomainId, row[1])
             result.setdefault(exam_id, {})[dom] = (int(row[2]), int(row[3]))
         return result
+
+
+class SQLAlchemyBankReportQueryRepository:
+    """Consultas SQL agregadas somente leitura para o relatório do banco (RF-33, RF-34, #85).
+
+    Executa um número constante de consultas SQL (sem N+1), ignora questões inativas (INV-64)
+    e nunca seleciona nomes de alunos (RNF-30).
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def list_active_questions_metadata(self) -> list[ActiveQuestionMetadata]:
+        stmt = (
+            select(
+                QuestionORM.id,
+                QuestionORM.domain,
+                QuestionORM.topic,
+                QuestionORM.options,
+                QuestionORM.correct_keys,
+            )
+            .where(QuestionORM.is_active.is_(True))
+            .order_by(QuestionORM.id.asc())
+        )
+        rows = self._session.execute(stmt).all()
+        return [
+            ActiveQuestionMetadata(
+                id=str(row[0]),
+                domain=cast(DomainId, row[1]),
+                topic=cast(TopicId, row[2]),
+                option_keys=tuple(sorted(str(k) for k in row[3].keys())),
+                correct_keys=tuple(str(k) for k in row[4]),
+            )
+            for row in rows
+        ]
+
+    def count_students_exhausted_by_domain(self) -> dict[DomainId, int]:
+        """Conta quantos alunos responderam todas as questões ativas de cada domínio (RF-33)."""
+        domain_totals = (
+            select(
+                QuestionORM.domain.label("domain"),
+                func.count(QuestionORM.id).label("total_active"),
+            )
+            .where(QuestionORM.is_active.is_(True))
+            .group_by(QuestionORM.domain)
+            .subquery("domain_totals")
+        )
+        per_user_domain = (
+            select(
+                QuestionORM.domain.label("domain"),
+                AttemptORM.user_id.label("user_id"),
+                func.count(func.distinct(AttemptORM.question_id)).label("answered_active"),
+            )
+            .join(QuestionORM, QuestionORM.id == AttemptORM.question_id)
+            .where(QuestionORM.is_active.is_(True))
+            .group_by(QuestionORM.domain, AttemptORM.user_id)
+            .subquery("per_user_domain")
+        )
+        stmt = (
+            select(
+                per_user_domain.c.domain,
+                func.count().label("exhausted_users"),
+            )
+            .join(domain_totals, domain_totals.c.domain == per_user_domain.c.domain)
+            .where(per_user_domain.c.answered_active == domain_totals.c.total_active)
+            .group_by(per_user_domain.c.domain)
+        )
+        rows = self._session.execute(stmt).all()
+        return {cast(DomainId, row[0]): int(row[1]) for row in rows}
+
+    def get_finished_full_mock_repeated_stats(self) -> FinishedFullMockRepeatedStats:
+        """Média de questões repetidas nos simulados completos finalizados (RF-32/33)."""
+        stmt = select(
+            func.count(MockExamORM.id),
+            func.avg(MockExamORM.repeated_scored_count),
+        ).where(
+            MockExamORM.kind == "full",
+            MockExamORM.status == "finished",
+            MockExamORM.repeated_scored_count.is_not(None),
+        )
+        row = self._session.execute(stmt).one()
+        return FinishedFullMockRepeatedStats(
+            finished_full_mocks_count=int(row[0] or 0),
+            avg_repeated_scored_count=float(row[1]) if row[1] is not None else None,
+        )
+
+    def list_first_attempts_on_active_questions(self) -> list[FirstAttemptRow]:
+        """Primeira tentativa de cada aluno em cada questão ativa (window function, sem N+1)."""
+        ranked = (
+            select(
+                AttemptORM.question_id.label("question_id"),
+                AttemptORM.correct.label("correct"),
+                AttemptORM.selected.label("selected"),
+                func.row_number()
+                .over(
+                    partition_by=(AttemptORM.user_id, AttemptORM.question_id),
+                    order_by=(AttemptORM.answered_at.asc(), AttemptORM.id.asc()),
+                )
+                .label("rn"),
+            )
+            .join(QuestionORM, QuestionORM.id == AttemptORM.question_id)
+            .where(QuestionORM.is_active.is_(True))
+            .subquery("ranked_attempts")
+        )
+        stmt = select(
+            ranked.c.question_id,
+            ranked.c.correct,
+            ranked.c.selected,
+        ).where(ranked.c.rn == 1)
+        rows = self._session.execute(stmt).all()
+        return [
+            FirstAttemptRow(
+                question_id=str(row[0]),
+                correct=bool(row[1]),
+                selected=tuple(str(k) for k in row[2]),
+            )
+            for row in rows
+        ]

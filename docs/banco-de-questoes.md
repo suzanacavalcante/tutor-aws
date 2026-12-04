@@ -69,4 +69,13 @@ Quatro sinais indicam quando e em qual domínio acrescentar questões:
 1. **Teste do seed (#23, INV-72):** falha se qualquer domínio ficar abaixo do mínimo do lote 1 (`16, 19, 22, 8` — composição do completo) e avisa abaixo da meta de 130 (`32, 38, 44, 16`).
 2. **Log de startup do carregador (`seed loaded`):** registra `bank_version`, `active_by_domain`, `below_batch1_min` e `below_target_130`.
 3. **Log estruturado `mock_exam_refused`:** gravado a cada 409 do simulado completo com `reason`, domínios em falta, quantas faltam e `bank_version`.
-4. **`GET /topics` e relatório do banco (RF-33, F1-18 / #85):** `GET /topics` mostra a contagem ativa por domínio e tópico; o relatório do banco mostra quantos alunos esgotaram cada domínio, a média de questões repetidas nos simulados completos e os reportes de questão (RF-35).
+4. **`GET /topics` e relatório do banco (RF-33, RF-34, F1-18 / #85):** `GET /topics` mostra a contagem ativa por domínio e tópico; o relatório do banco é um comando somente leitura da `study-api` (sem rota HTTP e sem nome de aluno, `RNF-30`) executado no contêiner ou localmente:
+   ```bash
+   # No Docker Compose:
+   docker compose exec study-api python -m app.cli.bank_report
+   # Saída estruturada em JSON:
+   docker compose exec study-api python -m app.cli.bank_report --json
+   # Localmente (em study-api/):
+   python -m app.cli.bank_report
+   ```
+   O relatório mostra, por domínio, quantos alunos já responderam todas as questões ativas e a média de questões repetidas nos simulados completos finalizados (`RF-33`); e, por questão ativa (`INV-64`), o acerto na **primeira tentativa** de cada aluno, tamanho da amostra e distribuição das alternativas escolhidas, ordenado do menor acerto para o maior (`RF-34`, `D-60`). Abaixo de 5 alunos reais, nenhuma faixa automática é aplicada; a partir de 5 alunos, a regra sinaliza `< 20%`, `> 95%` ou distrator mais escolhido que o gabarito. A seção de reportes de questão (`RF-35`) será acrescentada na issue do reporte (`F2-04`).
