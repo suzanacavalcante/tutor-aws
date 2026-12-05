@@ -1,9 +1,9 @@
 # LLD: mcp-server
 
 - **Status:** rascunho (em construção, issue a issue da Fase 2; o fechamento é da #28)
-- **Data:** 2026-12-02
+- **Data:** 2026-12-05
 - **Bounded context:** Integração / Camada Anticorrupção entre Conversa e Estudo ([ADR-0002](../adr/0002-mcp-como-camada-de-tools.md))
-- **Requisitos atendidos até agora:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14 parcial, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47).
+- **Requisitos atendidos até agora:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14 parcial, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 10 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32 parciais, PD-23).
 
 ## 1. Responsabilidade do serviço
 
@@ -19,6 +19,7 @@ flowchart TB
 
         subgraph Domain["domain/ (só stdlib)"]
             Err["errors.py<br/>ErrorCode, sanitize_message, make_error_dict"]
+            Val["validators.py<br/>validação local de argumentos das 10 tools"]
         end
 
         subgraph App["application/ (sem httpx)"]
@@ -29,14 +30,31 @@ flowchart TB
         subgraph Infra["infrastructure/ (único módulo com httpx)"]
             Client["study_api_client.py<br/>HttpxStudyApiClient"]
         end
+
+        subgraph MCP["mcp/ (adaptador FastMCP)"]
+            Desc["descriptions.py<br/>descrições e instruções para o LLM"]
+            Srv["server.py<br/>FastMCP streamable-http (:8002), /health e 10 tools"]
+        end
     end
 
+    Srv --> UC
+    Srv --> Val
+    Srv --> Desc
     UC --> Ports
     Client -.implementa.-> Ports
     Client --> Err
     Client --> Config
     Client --> Log
 ```
+
+## 2.1 Servidor FastMCP e as 10 tools (issue #27, RF-14, PD-23)
+
+- **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`MCP_SERVER_HOST`, `MCP_SERVER_PORT`), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
+- **Lista fechada de 10 tools:** `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue` e `get_progress`. Não inclui `get_mock_exam_result` (PD-23) nem `report_question` (entra na issue dedicada do reporte, D-61 / F2-04).
+- **Sem bloqueio do event loop:** as chamadas ao `StudyApiGateway` (cliente síncrono da #26) rodam via `anyio.to_thread.run_sync`.
+- **Envelope e pass-through fiel:** em sucesso, cada tool devolve o payload exatamente como veio da `study-api` (preservando campos `409 RF-31` e `RF-32`); em erro local de validação, devolve `make_error_dict("validation_error", ..., status=422)` sem acionar a `study-api` e sem levantar exceção não tratada ao LLM.
+- **Anti-vazamento:** `next_questions` e `start_mock_exam` não recebem nem expõem `correct_keys`, `explanation`, `why_wrong` ou `scored` (defesa garantida na `study-api` e verificada nos testes do `mcp-server`).
+- **Pendência para a #28:** teste de integração real contra a `study-api` em execução, validação de concorrência real e prazo total absoluto com cliente assíncrono (`asyncio.timeout`/`anyio.fail_after`, se necessário após medição).
 
 ## 3. Política de resiliência e tradução de erros (P-03, Q-02, RNF-09)
 
