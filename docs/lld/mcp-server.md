@@ -49,8 +49,24 @@ flowchart TB
 
 ## 2.1 Servidor FastMCP e as 10 tools (issue #27, RF-14, PD-23)
 
-- **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`MCP_SERVER_HOST`, `MCP_SERVER_PORT`), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
+- **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`HOST`, `PORT`; `Settings` não usa `env_prefix`), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
 - **Lista fechada de 10 tools:** `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue` e `get_progress`. Não inclui `get_mock_exam_result` (PD-23) nem `report_question` (entra na issue dedicada do reporte, D-61 / F2-04).
+- **Contrato das 10 tools** (`app/mcp/server.py`, `app/domain/validators.py`). Saída de sucesso: o `dict` do client sem alteração (`list[dict]` em `next_questions`). Em falha de validação local, a tool devolve `validation_error` com `status` 422 e **não chama a Study API**. Em seguida, os erros do client (tabela abaixo). Ids (`user_id`, `question_id`, `mock_exam_id`): string de 1 a 128 caracteres, sem `/`, `\`, `.`/`..` nem caracteres de controle.
+
+| Tool | Parâmetros (faixas) | Saída |
+| --- | --- | --- |
+| `create_user` | `name` (1 a 50 caracteres), `level` (`iniciante`/`intermediario`), `exam_date?` (ISO `YYYY-MM-DD`) | `dict` |
+| `update_user` | `user_id`, `name?`, `level?`, `exam_date?`, `clear_exam_date` (bool, padrão `False`; não combina com `exam_date`) | `dict` |
+| `get_user_profile` | `user_id` | `dict` |
+| `list_topics` | nenhum | `dict` |
+| `next_questions` | `user_id`, `n` (inteiro de 1 a 10, padrão 1), `domain?` (4 domínios CLF-C02), `topic?` (19 tópicos; deve pertencer ao `domain`, se ambos) | `list[dict]` |
+| `submit_answer` | `user_id`, `question_id`, `selected` (lista não vazia de strings não vazias) | `dict` |
+| `start_mock_exam` | `user_id`, `kind` (`full`/`domain`, padrão `full`), `domain` (obrigatório se `domain`; proibido se `full`) | `dict` |
+| `submit_mock_exam` | `user_id`, `mock_exam_id`, `answers` (`{question_id: [letras]}`), `finish_mode` (`manual`/`automatic`, padrão `manual`) | `dict` |
+| `get_review_queue` | `user_id` | `dict` |
+| `get_progress` | `user_id` | `dict` |
+
+Erros devolvidos como `{"ok": false, "error", "message", "status"}`: `validation_error` (422 local, ou 422 da Study API), `not_found` (404), `conflict` (409), `rate_limited` (429), `request_rejected` (outros 4xx), `upstream_error` (5xx), `timeout`, `unavailable` e `unexpected_error`. No 409 de `start_mock_exam` o `dict` traz também `reason` e `shortages` (RF-31) quando a Study API os envia em formato válido. `list_topics` não tem validação local; só os erros do client se aplicam.
 - **Sem bloqueio do event loop:** as chamadas ao `StudyApiGateway` (cliente síncrono da #26) rodam via `anyio.to_thread.run_sync`.
 - **Envelope e pass-through fiel:** em sucesso, cada tool devolve o payload exatamente como veio da `study-api` (preservando campos `409 RF-31` e `RF-32`); em erro local de validação, devolve `make_error_dict("validation_error", ..., status=422)` sem acionar a `study-api` e sem levantar exceção não tratada ao LLM.
 - **Anti-vazamento:** `next_questions` e `start_mock_exam` não recebem nem expõem `correct_keys`, `explanation`, `why_wrong` ou `scored` (defesa garantida na `study-api` e verificada nos testes do `mcp-server`).
