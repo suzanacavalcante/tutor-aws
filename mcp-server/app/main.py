@@ -24,6 +24,11 @@ def build_server(settings: Settings | None = None) -> FastMCP:
     return create_mcp_server(gateway, settings=cfg)
 
 
+def create_asgi_app(settings: Settings | None = None) -> object:
+    """Factory ASGI para execução via `uvicorn --factory app.main:create_asgi_app`."""
+    return build_server(settings).streamable_http_app()
+
+
 def main() -> None:
     """Sobe o servidor FastMCP sobre `streamable-http` na porta configurada (padrão 8002)."""
     cfg = get_settings()

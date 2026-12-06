@@ -24,6 +24,7 @@ from starlette.responses import JSONResponse
 
 from app.application.use_cases import StudyApiGateway
 from app.config import Settings
+from app.domain.anti_leak import strip_forbidden_fields
 from app.domain.errors import make_error_dict
 from app.domain.validators import (
     validate_create_user_args,
@@ -170,7 +171,7 @@ def create_mcp_server(
 
     @mcp.tool(name="list_topics", description=LIST_TOPICS_DESCRIPTION)
     async def list_topics() -> dict[str, Any]:
-        return await _run_sync(gateway.list_topics)
+        return strip_forbidden_fields(await _run_sync(gateway.list_topics))
 
     @mcp.tool(name="next_questions", description=NEXT_QUESTIONS_DESCRIPTION)
     async def next_questions(
@@ -197,13 +198,14 @@ def create_mcp_server(
         err = validate_next_questions_args(user_id, n, domain, topic)
         if err:
             return _validation_error(err)
-        return await _run_sync(
+        result = await _run_sync(
             gateway.next_questions,
             user_id,
             n=n,
             domain=domain,
             topic=topic,
         )
+        return strip_forbidden_fields(result)
 
     @mcp.tool(name="submit_answer", description=SUBMIT_ANSWER_DESCRIPTION)
     async def submit_answer(
@@ -245,12 +247,13 @@ def create_mcp_server(
         err = validate_start_mock_exam_args(user_id, kind, domain)
         if err:
             return _validation_error(err)
-        return await _run_sync(
+        result = await _run_sync(
             gateway.start_mock_exam,
             user_id,
             kind=kind,
             domain=domain,
         )
+        return strip_forbidden_fields(result)
 
     @mcp.tool(name="submit_mock_exam", description=SUBMIT_MOCK_EXAM_DESCRIPTION)
     async def submit_mock_exam(
@@ -283,7 +286,7 @@ def create_mcp_server(
         err = validate_identifier(user_id, "user_id")
         if err:
             return _validation_error(err)
-        return await _run_sync(gateway.get_review_queue, user_id)
+        return strip_forbidden_fields(await _run_sync(gateway.get_review_queue, user_id))
 
     @mcp.tool(name="get_progress", description=GET_PROGRESS_DESCRIPTION)
     async def get_progress(
@@ -292,6 +295,6 @@ def create_mcp_server(
         err = validate_identifier(user_id, "user_id")
         if err:
             return _validation_error(err)
-        return await _run_sync(gateway.get_progress, user_id)
+        return strip_forbidden_fields(await _run_sync(gateway.get_progress, user_id))
 
     return mcp
