@@ -1,4 +1,4 @@
-"""Descrições em português das 10 tools MCP (ADR-0001, RF-14, RF-31, RF-32, issue #27).
+"""Descrições em português das 11 tools MCP (ADR-0001, RF-14, RF-31, RF-32, issue #27).
 
 As descrições fazem parte do contrato de segurança do Tutor AWS: orientam o LLM a nunca
 inventar questões, gabaritos ou notas e a tratar a nota do simulado completo como estimativa.

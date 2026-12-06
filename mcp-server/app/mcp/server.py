@@ -1,7 +1,7 @@
-"""Servidor FastMCP do Tutor AWS com as 10 tools oficiais e `/health` (RF-14, issue #27).
+"""Servidor FastMCP do Tutor AWS com as 11 tools oficiais e `/health` (RF-14, issue #27).
 
 Regras estruturais:
-- Exatamente 10 tools (sem `get_mock_exam_result` — PD-23 — e sem `report_question` — D-61/F2-04).
+- Exatamente 11 tools (sem `get_mock_exam_result` — PD-23 —; `report_question` inclusa — D-61).
 - A saída de cada tool é exatamente o `dict` (ou `list[dict]` em `next_questions`) devolvido pelo
   client/gateway, sem reescrever nem omitir campos (incluindo 409 `RF-31` e repetidas `RF-32`).
 - Chamadas síncronas ao `StudyApiGateway` rodam em thread de trabalho (`anyio.to_thread.run_sync`)
@@ -87,7 +87,7 @@ def create_mcp_server(
     *,
     settings: Settings | None = None,
 ) -> FastMCP:
-    """Cria e configura o `FastMCP` com transporte `streamable-http`, `/health` e 10 tools."""
+    """Cria e configura o `FastMCP` com transporte `streamable-http`, `/health` e 11 tools."""
     cfg = settings or Settings()
     mcp = FastMCP(
         name="tutor-aws-mcp",

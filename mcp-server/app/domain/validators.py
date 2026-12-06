@@ -1,4 +1,4 @@
-"""Validação local de argumentos das 10 tools MCP (RF-14, D-02, D-12, D-47, D-51, issue #27).
+"""Validação local de argumentos das 11 tools MCP (RF-14, D-02, D-12, D-47, D-51, issue #27).
 
 Módulo puro de `domain/`: usa somente a biblioteca padrão.
 Valida presença, tipos e faixas dos argumentos antes de acionar a Study API;

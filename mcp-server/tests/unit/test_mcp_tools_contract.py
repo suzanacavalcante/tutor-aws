@@ -1,7 +1,7 @@
 """Testes de contrato, matriz de erros e defesa em profundidade anti-vazamento (issue #28).
 
 Cobre:
-- Todas as 10 tools com sucesso, 404, 409, 422, 500 e API fora do ar (ConnectError).
+- Todas as 11 tools com sucesso, 404, 409, 422, 500 e API fora do ar (ConnectError).
 - Garantia de que nenhuma resposta de erro de nenhuma tool vaza traceback, caminho ou URL interna.
 - Defesa em profundidade no ACL: `next_questions`, `start_mock_exam`, `get_review_queue`,
   `get_progress` e `list_topics` removem `correct_keys`, `explanation`, `why_wrong` e `scored`
@@ -136,10 +136,10 @@ def _collect_all_keys(obj: Any) -> set[str]:
 
 
 @pytest.mark.parametrize("tool_name", EXPECTED_TOOL_NAMES)
-def test_matriz_todas_as_10_tools_sucesso_404_409_422_500_e_api_fora_sem_traceback(
+def test_matriz_todas_as_11_tools_sucesso_404_409_422_500_e_api_fora_sem_traceback(
     tool_name: str,
 ) -> None:
-    """Cada uma das 10 tools trata sucesso, 404, 409, 422, 500 e API fora sem traceback."""
+    """Cada uma das 11 tools trata sucesso, 404, 409, 422, 500 e API fora sem traceback."""
     args, success_payload = VALID_CALLS[tool_name]
 
     # 1) Sucesso
@@ -291,7 +291,7 @@ def test_submit_answer_e_submit_mock_exam_preservam_feedback_oficial_apos_correc
         assert {"correct_keys", "explanation", "why_wrong"}.issubset(keys)
 
 
-def test_descricoes_das_10_tools_contem_regras_sempre_nunca_e_estimativa() -> None:
+def test_descricoes_das_11_tools_contem_regras_sempre_nunca_e_estimativa() -> None:
     srv = _make_server(lambda _req: httpx.Response(200, json={}))
     tools = {t.name: t.description or "" for t in asyncio.run(srv.list_tools())}
     assert tuple(tools.keys()) == EXPECTED_TOOL_NAMES
