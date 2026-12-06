@@ -20,7 +20,6 @@ import pytest
 
 from app.application.use_cases import StudyApiGateway
 from app.config import Settings
-from app.domain.anti_leak import FORBIDDEN_PRE_ANSWER_FIELDS
 from app.infrastructure.study_api_client import HttpxStudyApiClient
 from app.mcp.server import EXPECTED_TOOL_NAMES, create_mcp_server
 
@@ -256,7 +255,9 @@ def test_defesa_em_profundidade_acl_filtra_campos_proibidos_mesmo_se_api_vazar(
     """Contrato anti-vazamento (RNF-01, INV-10, INV-69, AM-12): ACL limpa campos proibidos."""
     srv = _make_server(lambda _req: httpx.Response(200, json=leaky_response))
     result = _call_tool_sync(srv, tool_name, args)
-    leaked = _collect_all_keys(result) & FORBIDDEN_PRE_ANSWER_FIELDS
+    # Conjunto literal (nao importado) para o teste nao ser tautologico com a constante de producao.
+    forbidden = {"correct_keys", "explanation", "why_wrong", "scored"}
+    leaked = _collect_all_keys(result) & forbidden
     assert not leaked, f"{tool_name} vazou campos proibidos: {leaked}"
 
 
