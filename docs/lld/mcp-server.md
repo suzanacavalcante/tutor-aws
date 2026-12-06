@@ -3,7 +3,7 @@
 - **Status:** fechado — Fase 2 (pronto para aprovação antes da Fase 3; issue #28)
 - **Data:** 2026-12-05
 - **Bounded context:** Integração / Camada Anticorrupção entre Conversa e Estudo ([ADR-0002](../adr/0002-mcp-como-camada-de-tools.md))
-- **Requisitos atendidos:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 10 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32, PD-23); defesa em profundidade anti-vazamento no ACL, matriz completa de contrato das 10 tools, fitness function de imports por `ast` (`D-24`/`D-38`/`RNF-22`), `Dockerfile` não-root, cobertura e análise estática (issue #28; RNF-01, RNF-16, RNF-22, RNF-28, AM-12).
+- **Requisitos atendidos:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 11 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32, PD-23); defesa em profundidade anti-vazamento no ACL, matriz completa de contrato das tools, fitness function de imports por `ast` (`D-24`/`D-38`/`RNF-22`), `Dockerfile` não-root, cobertura e análise estática (issue #28; RNF-01, RNF-16, RNF-22, RNF-28, AM-12).
 
 ## 1. Responsabilidade do serviço
 
@@ -19,7 +19,7 @@ flowchart TB
 
         subgraph Domain["domain/ (só stdlib)"]
             Err["errors.py<br/>ErrorCode, sanitize_message, make_error_dict"]
-            Val["validators.py<br/>validação local de argumentos das 10 tools"]
+            Val["validators.py<br/>validação local de argumentos das 11 tools"]
             AL["anti_leak.py<br/>filtro recursivo de campos proibidos (defesa em profundidade)"]
         end
 
@@ -34,7 +34,7 @@ flowchart TB
 
         subgraph MCP["mcp/ (adaptador FastMCP)"]
             Desc["descriptions.py<br/>descrições e instruções para o LLM"]
-            Srv["server.py<br/>FastMCP streamable-http (:8002), /health e 10 tools"]
+            Srv["server.py<br/>FastMCP streamable-http (:8002), /health e 11 tools"]
         end
     end
 
@@ -48,10 +48,21 @@ flowchart TB
     Client --> Log
 ```
 
-## 2.1 Servidor FastMCP e as 10 tools (issue #27, RF-14, PD-23)
+## 2.1 Servidor FastMCP e as 11 tools (issue #27, RF-14, PD-23)
 
 - **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`MCP_SERVER_HOST`, `MCP_SERVER_PORT`), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
 - **Lista fechada de 11 tools:** `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress` e `report_question` (11ª tool, D-61 / #86 / [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)). Não inclui `get_mock_exam_result` (PD-23).
+- **Contrato da 11ª tool, `report_question` (issue #86, RF-35, D-61, INV-75, AM-36):**
+
+| Item | Valor |
+|---|---|
+| Entrada | `user_id` e `question_id` (identificadores válidos, ver validação local) e `category` fechada: `wrong_key`, `ambiguous`, `outdated_source` ou `other`. Sem texto livre |
+| Rota na `study-api` | `POST /users/{user_id}/question-reports` |
+| Saída | `201` com `id`, `question_id`, `category`, `reported_at` e `message` (confirmação fixa); nunca devolve gabarito nem explicação |
+| Erros | `validation_error` local (identificador ou categoria inválida, sem chamar a API) e, da `study-api`, `not_found` (404, aluno ou questão), `validation_error` (422, questão não servida nem respondida, ou de simulado em andamento) e `conflict` (409, reporte repetido) |
+| Retry | **Nenhum**: é escrita (`POST`), fora da exceção de `questions/next` |
+| Anti-vazamento | A resposta passa por `strip_forbidden_fields`; a descrição orienta o LLM a só confirmar o registro, sem afirmar erro nem citar outro gabarito |
+
 - **Sem bloqueio do event loop:** as chamadas ao `StudyApiGateway` (cliente síncrono da #26) rodam via `anyio.to_thread.run_sync`.
 - **Envelope e pass-through fiel:** em sucesso, cada tool devolve o payload exatamente como veio da `study-api` (preservando campos `409 RF-31` e `RF-32`); em erro local de validação, devolve `make_error_dict("validation_error", ..., status=422)` sem acionar a `study-api` e sem levantar exceção não tratada ao LLM.
 - **Anti-vazamento (defesa em profundidade no ACL, decisão da #28, RNF-01, INV-10, INV-69, AM-12):** `app/domain/anti_leak.py` (`strip_forbidden_fields`) remove recursivamente `correct_keys`, `explanation`, `why_wrong` e `scored` das respostas de `next_questions`, `start_mock_exam`, `get_review_queue`, `get_progress` e `list_topics` mesmo que a `study-api` (ou um mock) os devolva por engano. `submit_answer` e `submit_mock_exam` preservam integralmente o feedback oficial após a correção.
@@ -70,7 +81,7 @@ flowchart TB
 - **Prazo por tentativa (aproximado):** `1.5 s` (`STUDY_API_TIMEOUT_SECONDS`). O timeout do `httpx` vale por fase (um servidor que goteja bytes o contornava: 35 s medidos pelo QA), então o cliente lê o corpo em streaming e confere `time.monotonic` a cada pedaço recebido; passado o prazo, a tentativa vira `timeout`. Corpo acima de 1 MiB ou JSON aninhado demais vira `unexpected_error`. Como o prazo só é conferido quando chega um pedaço, o corpo gotejado pode passar de 1,5 s por tentativa, e cabeçalhos gotejados não têm limite no cliente síncrono (ver pior caso abaixo).
 - **Retry com backoff linear (`STUDY_API_MAX_RETRIES = 1`, `STUDY_API_RETRY_BACKOFF_SECONDS = 0.2`; espera = backoff x nº da tentativa):**
   - **Permitido** apenas em erros transitórios (`5xx`, timeout, `ConnectError`/`NetworkError`/`RemoteProtocolError`) para métodos `GET` e para a exceção explícita `POST /users/{id}/questions/next` (desde a `D-26`, repetir apenas renova `served_at` em `served_questions`).
-  - **Proibido** em `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/answers`, `POST /users/{id}/mock-exams`, `POST /users/{id}/mock-exams/{mid}/submit` e em qualquer `4xx`.
+  - **Proibido** em `POST /users`, `PATCH /users/{id}`, `POST /users/{id}/answers`, `POST /users/{id}/question-reports`, `POST /users/{id}/mock-exams`, `POST /users/{id}/mock-exams/{mid}/submit` e em qualquer `4xx`.
   - **Pior caso:** 3,2 s (2 x 1,5 s + 0,2 s de backoff) quando o servidor não responde (timeout por fase). Se o corpo é gotejado, o prazo total só é conferido quando chega cada pedaço, então cada tentativa pode passar de 1,5 s (medido: 3,8 a 5,8 s no total com 1 retry; teórico ~6,2 s). Cabeçalhos gotejados não têm limite no cliente síncrono (medido: dezenas de segundos até 207 s com servidor de teste). O RNF-09 de 3 s por tool não é garantido contra servidor malicioso ou degradado; o prazo total real (cliente assíncrono com `asyncio.timeout`/`anyio.fail_after`) fica para a #27. Observação registrada no [DAS](../das.md#6-riscos-aceitos-e-pendências); requisito inalterado.
 - **Formato padronizado de erro:** `{"ok": False, "error": "<tipo>", "message": "<mensagem em pt-BR>", "status": <http ou null>}`; o `409` do `RF-31` preserva `reason` (só `[a-z_]` até 40 caracteres) e `shortages` (só itens com `domain` texto e `missing` inteiro).
 - **Códigos:** `404` `not_found`; `409` `conflict`; `422` `validation_error`; `429` `rate_limited`; demais `4xx` (400, 401, 403, 405...) `request_rejected` ("Requisição não aceita pela API de estudo."); `5xx` `upstream_error`; timeout `timeout`; conexão `unavailable`. Viram `unexpected_error`: resposta `2xx` com JSON inválido ou fora do formato, corpo grande demais, `3xx`/`1xx`, e qualquer exceção não prevista do cliente.

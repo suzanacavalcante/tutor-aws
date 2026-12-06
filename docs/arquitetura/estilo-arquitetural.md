@@ -142,11 +142,11 @@ mcp-server/
 │   ├── main.py                  # composição
 │   ├── config.py                # STUDY_API_URL, timeouts, retries, porta
 │   ├── domain/                  # tipos de erro, política de repetição, validação de identidade (D-38)
-│   ├── application/             # casos de uso finos, um por tool (10), sobre a porta do cliente da Study API
+│   ├── application/             # casos de uso finos, um por tool (11), sobre a porta do cliente da Study API
 │   ├── infrastructure/
 │   │   └── study_api_client.py  # único módulo que usa httpx; erros viram dict (F2-01)
 │   └── api/
-│       └── server.py            # FastMCP e as 10 tools; saída = dict do client (F2-02)
+│       └── server.py            # FastMCP e as 11 tools; saída = dict do client (F2-02)
 └── tests/
 ```
 

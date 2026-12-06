@@ -58,7 +58,7 @@ flowchart TB
     subgraph compose["docker-compose (desenvolvimento)"]
         FE["frontend, porta 3000<br/>Next.js, TypeScript<br/>BC-04 Apresentação"]:::bc
         AG["agent-api, porta 8000<br/>FastAPI, LangGraph, Mem0<br/>BC-02 Conversa"]:::bc
-        MC["mcp-server, porta 8002<br/>FastMCP, 10 tools<br/>BC-03 Integração, ACL"]:::acl
+        MC["mcp-server, porta 8002<br/>FastMCP, 11 tools<br/>BC-03 Integração, ACL"]:::acl
         RD[("redis<br/>memória curta e estado da conversa")]:::dados
         LF["langfuse<br/>v2, self-hosted"]:::externo
 
@@ -86,7 +86,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 |---|---|---|---|
 | `frontend` | BC-04 Apresentação | Chat e painel de progresso; só alcança a `agent-api` pelas rotas de proxy `api/chat` e `api/progress` (RNF-07) | Next.js, App Router, com as quatro pastas adaptadas (D-38, confirmada em 2026-11-25) |
 | `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Clean/Hexagonal nas quatro pastas; portas `ShortMemory`, `LongMemory` e `LLMProvider` (D-27); nó de guarda (ADR-0013) |
-| `mcp-server` | BC-03 Integração | Expõe as 10 tools por MCP e chama a `study-api` com timeout e retry só em leitura (P-03) | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
+| `mcp-server` | BC-03 Integração | Expõe as 11 tools por MCP (a 11ª, `report_question`, registra o reporte de questão: RF-35, D-61, [ADR-0017](adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)) e chama a `study-api` com timeout e retry só em leitura (P-03); a escrita do reporte não tem retry | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
 | `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), aceito) |
 | `postgres` | Suporte | Bancos separados, cada um com usuário próprio: `study`, `memory` (`pgvector`) e `langfuse` (D-21) | `pgvector/pgvector:pg16` (RC-01) |
 | `redis` | Suporte | Memória curta por `thread_id`, a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) e o rascunho do simulado (ADR-0014) | Atrás da porta `ShortMemory` |
