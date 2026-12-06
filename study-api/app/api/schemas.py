@@ -28,6 +28,7 @@ from app.domain.entities import (
     MockExamKind,
     MockExamStatus,
     QuestionDifficulty,
+    ReportCategory,
     UserLevel,
     has_control_characters,
 )
@@ -563,3 +564,32 @@ class ProgressOut(BaseModel):
     active_mock_exam: ActiveMockExamOut | None = None
     mock_history: list[MockExamHistoryItem] = Field(max_length=10)
     server_time: datetime
+
+
+class QuestionReportIn(BaseModel):
+    """Entrada de `POST /users/{id}/question-reports` (RF-35, D-61, AM-36: sem texto livre)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question_id: str = Field(min_length=1, max_length=64)
+    category: ReportCategory
+
+    @field_validator("question_id")
+    @classmethod
+    def _clean_question_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned or has_control_characters(cleaned):
+            raise ValueError("Identificador de questão inválido.")
+        return cleaned
+
+
+class QuestionReportOut(BaseModel):
+    """Saída de `POST /users/{id}/question-reports`: somente confirmação, sem gabarito (INV-75)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    question_id: str
+    category: ReportCategory
+    reported_at: datetime
+    message: str

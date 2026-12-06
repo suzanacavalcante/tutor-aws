@@ -104,3 +104,16 @@ class StudyApiGateway:
 
     def get_progress(self, user_id: str) -> dict[str, Any]:
         return self._client.get_progress(user_id)
+
+    def report_question(
+        self,
+        user_id: str,
+        *,
+        question_id: str,
+        category: str,
+    ) -> dict[str, Any]:
+        return self._client.report_question(
+            user_id,
+            question_id=question_id,
+            category=category,
+        )

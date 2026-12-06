@@ -270,6 +270,18 @@ class HttpxStudyApiClient:
         path = f"/users/{_encode_segment(user_id)}/progress"
         return self._request_dict("GET", path, retryable=True)
 
+    @_guard_ids
+    def report_question(
+        self,
+        user_id: str,
+        *,
+        question_id: str,
+        category: str,
+    ) -> dict[str, Any]:
+        path = f"/users/{_encode_segment(user_id)}/question-reports"
+        payload = {"question_id": question_id, "category": category}
+        return self._request_dict("POST", path, json_body=payload, retryable=False)
+
     # --- Motor HTTP resiliente e tradução de erros ------------------------------------
 
     def _request_dict(

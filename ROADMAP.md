@@ -82,7 +82,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 ## Fase 2: mcp-server (porta 8002)
 - [ ] `client.py`: cliente HTTP da Study API, com timeout e retry. Erros HTTP e API fora do ar viram `dict` legível.
-- [ ] `server.py`: FastMCP com streamable-http e as 10 tools do RF-14 (`create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
+- [ ] `server.py`: FastMCP com streamable-http e as **11 tools** do RF-14 (`create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`, `report_question` pela #86/D-61). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
 - [ ] Testes com a Study API mockada: sucesso, 404/409 e API fora do ar.
 - [ ] LLD, ADRs e DAS atualizados.
 

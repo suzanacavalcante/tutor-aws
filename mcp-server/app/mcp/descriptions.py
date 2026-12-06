@@ -69,3 +69,11 @@ GET_PROGRESS_DESCRIPTION = (
     "acerto geral, desempenho por domínio e tópico, pontos fracos, prontidão, prévia de revisões "
     "vencidas, simulado ativo e histórico de simulados (incluindo contagem de repetidas e avisos)."
 )
+
+REPORT_QUESTION_DESCRIPTION = (
+    "Registra um reporte do aluno sobre uma questão (`user_id`, `question_id` e `category` "
+    "fechada: 'wrong_key', 'ambiguous', 'outdated_source' ou 'other', sem texto livre) para "
+    "revisão humana posterior. Use quando o aluno relatar suspeita de erro; NUNCA afirme que "
+    "o gabarito oficial está errado e NUNCA apresente outro gabarito — apenas confirme o "
+    "registro do reporte."
+)

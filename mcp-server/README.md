@@ -1,6 +1,6 @@
 # `mcp-server` — Servidor MCP do Tutor AWS
 
-Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (porta **8001**), expondo exatamente as **10 tools oficiais** da Fase 2 via **FastMCP** (`streamable-http` em `POST /mcp`) e `GET /health`.
+Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (porta **8001**), expondo exatamente as **11 tools oficiais** da Fase 2 via **FastMCP** (`streamable-http` em `POST /mcp`) e `GET /health`.
 
 ## Arquitetura (D-38, ADR-0002, ADR-0008)
 
@@ -9,7 +9,7 @@ Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (por
 - `app/infrastructure/` — cliente HTTP resiliente `HttpxStudyApiClient` (timeout 1,5 s por tentativa, 1 retry com backoff linear só em leituras + `questions/next`, propagação de `X-Request-ID`, sanitização de erros).
 - `app/mcp/` — servidor `FastMCP`, descrições para o LLM e endpoint `GET /health` (sem `httpx` nem `infrastructure`).
 
-## As 10 tools expostas (`RF-14`, `D-47`, `PD-23`)
+## As 11 tools expostas (`RF-14`, `D-47`, `PD-23`, `D-61`, `ADR-0017`)
 
 1. `create_user`
 2. `update_user`
@@ -21,8 +21,9 @@ Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (por
 8. `submit_mock_exam`
 9. `get_review_queue`
 10. `get_progress`
+11. `report_question`
 
-*(Sem `get_mock_exam_result` — PD-23; `report_question` entra na issue dedicada do reporte — D-61 / F2-04.)*
+*(Sem `get_mock_exam_result` — PD-23.)*
 
 ## Variáveis de ambiente
 

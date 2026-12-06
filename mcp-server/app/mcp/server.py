@@ -30,6 +30,7 @@ from app.domain.validators import (
     validate_create_user_args,
     validate_identifier,
     validate_next_questions_args,
+    validate_report_question_args,
     validate_start_mock_exam_args,
     validate_submit_answer_args,
     validate_submit_mock_exam_args,
@@ -42,6 +43,7 @@ from app.mcp.descriptions import (
     GET_USER_PROFILE_DESCRIPTION,
     LIST_TOPICS_DESCRIPTION,
     NEXT_QUESTIONS_DESCRIPTION,
+    REPORT_QUESTION_DESCRIPTION,
     START_MOCK_EXAM_DESCRIPTION,
     SUBMIT_ANSWER_DESCRIPTION,
     SUBMIT_MOCK_EXAM_DESCRIPTION,
@@ -55,7 +57,7 @@ MCP_INSTRUCTIONS = (
     "questões pontuadas."
 )
 
-#: Nomes canônicos das 10 tools expostas na Fase 2 (RF-14, D-47, PD-23).
+#: Nomes canônicos das 11 tools expostas na Fase 2 (RF-14, D-47, PD-23, D-61, ADR-0017).
 EXPECTED_TOOL_NAMES: tuple[str, ...] = (
     "create_user",
     "update_user",
@@ -67,6 +69,7 @@ EXPECTED_TOOL_NAMES: tuple[str, ...] = (
     "submit_mock_exam",
     "get_review_queue",
     "get_progress",
+    "report_question",
 )
 
 
@@ -296,5 +299,30 @@ def create_mcp_server(
         if err:
             return _validation_error(err)
         return strip_forbidden_fields(await _run_sync(gateway.get_progress, user_id))
+
+    @mcp.tool(name="report_question", description=REPORT_QUESTION_DESCRIPTION)
+    async def report_question(
+        user_id: Annotated[str, Field(description="Identificador obrigatório do aluno.")],
+        question_id: Annotated[str, Field(description="Identificador da questão reportada.")],
+        category: Annotated[
+            str,
+            Field(
+                description=(
+                    "Categoria fechada do reporte: 'wrong_key', 'ambiguous', "
+                    "'outdated_source' ou 'other'."
+                )
+            ),
+        ],
+    ) -> dict[str, Any]:
+        err = validate_report_question_args(user_id, question_id, category)
+        if err:
+            return _validation_error(err)
+        result = await _run_sync(
+            gateway.report_question,
+            user_id,
+            question_id=question_id,
+            category=category,
+        )
+        return strip_forbidden_fields(result)
 
     return mcp

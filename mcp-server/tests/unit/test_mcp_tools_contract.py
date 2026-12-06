@@ -84,6 +84,16 @@ VALID_CALLS: dict[str, tuple[dict[str, Any], Any]] = {
         {"user_id": "u1"},
         {"user_id": "u1", "total_answered": 0, "readiness": "inicial"},
     ),
+    "report_question": (
+        {"user_id": "u1", "question_id": "cc-001", "category": "ambiguous"},
+        {
+            "id": "r1",
+            "question_id": "cc-001",
+            "category": "ambiguous",
+            "reported_at": "2026-12-05T15:00:00Z",
+            "message": "Reporte registrado para revisão humana. A questão não foi alterada.",
+        },
+    ),
 }
 
 
@@ -246,6 +256,17 @@ def test_matriz_todas_as_10_tools_sucesso_404_409_422_500_e_api_fora_sem_traceba
                 "domains": [{"id": "cloud_concepts", "correct_keys": ["A"]}],
             },
         ),
+        (
+            "report_question",
+            {"user_id": "u1", "question_id": "cc-001", "category": "wrong_key"},
+            {
+                "id": "r1",
+                "question_id": "cc-001",
+                "category": "wrong_key",
+                "correct_keys": ["A"],
+                "explanation": "Vazou!",
+            },
+        ),
     ],
 )
 def test_defesa_em_profundidade_acl_filtra_campos_proibidos_mesmo_se_api_vazar(
@@ -278,6 +299,8 @@ def test_descricoes_das_10_tools_contem_regras_sempre_nunca_e_estimativa() -> No
     assert "ESTIMATIVA" in tools["start_mock_exam"]
     assert "ESTIMATIVA" in tools["submit_mock_exam"]
     assert "NUNCA" in tools["next_questions"]
+    assert "NUNCA" in tools["report_question"]
+    assert len(tools) == 11
 
 
 def test_create_asgi_app_factory_compoe_aplicacao_uvicorn() -> None:

@@ -186,11 +186,11 @@ def test_relatorio_do_banco_rf33_rf34_primeira_tentativa_inativa_e_sem_nome_alun
     finally:
         event.remove(db_engine, "before_cursor_execute", _capture)
 
-    # Somente leitura (nenhum INSERT/UPDATE/DELETE) e exatamente 4 SELECTs por execução (8 no total)
+    # Somente leitura (nenhum INSERT/UPDATE/DELETE) e 5 SELECTs por execução (10 no total)
     write_prefixes = ("INSERT", "UPDATE", "DELETE", "DROP", "ALTER", "CREATE")
     assert all(not sql.upper().startswith(write_prefixes) for sql in executed_sql)
     select_stmts = [sql for sql in executed_sql if sql.upper().startswith("SELECT")]
-    assert len(select_stmts) == 8  # 4 SELECTs agregados por chamada (sem N+1)
+    assert len(select_stmts) == 10  # 5 SELECTs agregados por chamada (sem N+1)
 
     # RNF-30: sem nomes nem ids de alunos em nenhuma saída
     for forbidden in ("Alice Secreta", "Bruno Oculto", "u-alice", "u-bruno"):

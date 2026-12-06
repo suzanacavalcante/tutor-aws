@@ -32,6 +32,8 @@ from app.domain.entities import (
     MockExamSubmitMode,
     Question,
     QuestionDifficulty,
+    QuestionReport,
+    ReportCategory,
     ReviewState,
     ServedQuestion,
     User,
@@ -48,10 +50,12 @@ from app.domain.errors import (
 from app.domain.exam_spec import DomainId, TopicId
 from app.infrastructure.models import (
     UQ_FULL_IN_PROGRESS,
+    UQ_QUESTION_REPORTS_USER_QUESTION,
     AttemptORM,
     MockExamItemORM,
     MockExamORM,
     QuestionORM,
+    QuestionReportORM,
     ReviewStateORM,
     ServedQuestionORM,
     UserORM,
@@ -1048,3 +1052,54 @@ class SQLAlchemyBankReportQueryRepository:
                 )
             )
         return groups
+
+    def count_reports_by_question_and_category(
+        self,
+    ) -> dict[str, dict[ReportCategory, int]]:
+        """Contagem agregada de reportes por questão ativa e categoria (RF-35, sem nomes RNF-30)."""
+        stmt = (
+            select(
+                QuestionReportORM.question_id,
+                QuestionReportORM.category,
+                func.count(QuestionReportORM.id),
+            )
+            .join(QuestionORM, QuestionORM.id == QuestionReportORM.question_id)
+            .where(QuestionORM.is_active.is_(True))
+            .group_by(QuestionReportORM.question_id, QuestionReportORM.category)
+        )
+        result: dict[str, dict[ReportCategory, int]] = {}
+        for question_id, category, count in self._session.execute(stmt).all():
+            result.setdefault(str(question_id), {})[cast(ReportCategory, category)] = int(count)
+        return result
+
+
+class SQLAlchemyQuestionReportRepository:
+    """Persistência de reportes de questão por aluno (RF-35, INV-75, D-61)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def create(self, report: QuestionReport) -> QuestionReport:
+        row = QuestionReportORM(
+            id=report.id,
+            user_id=report.user_id,
+            question_id=report.question_id,
+            category=report.category,
+            reported_at=report.reported_at,
+        )
+        self._session.add(row)
+        try:
+            with translate_transient_errors():
+                self._session.flush()
+        except IntegrityError as exc:
+            if _violates_index(exc, UQ_QUESTION_REPORTS_USER_QUESTION):
+                raise ConflictError("Você já reportou esta questão.") from None
+            raise
+        return report
+
+    def exists(self, user_id: str, question_id: str) -> bool:
+        stmt = select(QuestionReportORM.id).where(
+            QuestionReportORM.user_id == user_id,
+            QuestionReportORM.question_id == question_id,
+        )
+        return self._session.scalar(stmt) is not None

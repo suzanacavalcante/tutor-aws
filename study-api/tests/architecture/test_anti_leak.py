@@ -36,6 +36,7 @@ from app.api.schemas import (
     MockExamPublic,
     ProgressOut,
     QuestionPublic,
+    QuestionReportOut,
     ReviewQueueItem,
     ReviewQueueOut,
     ReviewQueuePreviewItem,
@@ -65,6 +66,7 @@ PUBLIC_SCHEMAS: tuple[type[BaseModel], ...] = (
     TopicOut,
     DomainTopicsOut,
     TopicsOut,
+    QuestionReportOut,
 )
 
 
@@ -304,6 +306,24 @@ def test_varredura_json_bruto_endpoints_publicos_sem_vazamento(tmp_path: Path) -
             forbidden_substrings=question_texts,
         )
         assert not leaks_preview, leaks_preview
+
+        # 6) POST /users/{id}/question-reports (RF-35, INV-75: confirmação sem gabarito)
+        full_mock_ids = {q["id"] for q in resp_full_mock.json()["questions"]}
+        reportable_qid = next(
+            q["id"] for q in dom_mock["questions"] if q["id"] not in full_mock_ids
+        )
+        resp_report = client.post(
+            f"/users/{user_id}/question-reports",
+            json={"question_id": reportable_qid, "category": "ambiguous"},
+        )
+        assert resp_report.status_code == 201
+        leaks_report = find_leaks_in_payload(
+            resp_report.json(),
+            forbidden_keys=all_forbidden_keys,
+            forbidden_substrings=secret_texts,
+            forbidden_lists=correct_lists,
+        )
+        assert not leaks_report, leaks_report
 
 
 # --- Autotestes: provam que introduzir um vazamento proposital faz falhar -------------

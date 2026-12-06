@@ -52,16 +52,16 @@ def _parse_tool_result(raw_result: Any) -> Any:
     return raw_result
 
 
-def test_lista_exatamente_10_tools_com_descricoes_de_seguranca_em_portugues() -> None:
+def test_lista_exatamente_11_tools_com_descricoes_de_seguranca_em_portugues() -> None:
     server, _ = _build_mocked_server(lambda _r: httpx.Response(200, json={"status": "ok"}))
     tools = asyncio.run(server.list_tools())
     names = [t.name for t in tools]
 
-    assert len(tools) == 10
+    assert len(tools) == 11
     assert tuple(names) == EXPECTED_TOOL_NAMES
-    # PD-23 e D-61: sem get_mock_exam_result e sem report_question nesta issue
+    # PD-23: sem get_mock_exam_result; D-61/ADR-0017: com report_question (11ª tool)
     assert "get_mock_exam_result" not in names
-    assert "report_question" not in names
+    assert "report_question" in names
 
     by_name = {t.name: t.description or "" for t in tools}
     assert (
