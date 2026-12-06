@@ -8,6 +8,7 @@ from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
     SQLAlchemyMockExamRepository,
     SQLAlchemyProgressQueryRepository,
+    SQLAlchemyQuestionReportRepository,
     SQLAlchemyQuestionRepository,
     SQLAlchemyReviewStateRepository,
     SQLAlchemyServedQuestionRepository,
@@ -31,6 +32,7 @@ class SQLAlchemyUnitOfWork:
         self.review_states = SQLAlchemyReviewStateRepository(self._session)
         self.mock_exams = SQLAlchemyMockExamRepository(self._session)
         self.served_questions = SQLAlchemyServedQuestionRepository(self._session)
+        self.question_reports = SQLAlchemyQuestionReportRepository(self._session)
         self.progress = SQLAlchemyProgressQueryRepository(self._session)
         return self
 

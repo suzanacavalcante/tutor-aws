@@ -15,6 +15,8 @@ from app.domain.entities import (
     MockExamKind,
     MockExamSubmitMode,
     Question,
+    QuestionReport,
+    ReportCategory,
     ReviewState,
     ServedQuestion,
     User,
@@ -227,14 +229,24 @@ class FinishedFullMockRepeatedStats:
     avg_repeated_scored_count: float | None
 
 
+class QuestionReportRepository(Protocol):
+    """Persistência de reportes de questão (RF-35, INV-75, D-61)."""
+
+    def create(self, report: QuestionReport) -> QuestionReport: ...
+    def exists(self, user_id: str, question_id: str) -> bool: ...
+
+
 class BankReportQueryRepository(Protocol):
-    """Consultas agregadas somente leitura para o relatório do banco (RF-33, RF-34, issue #85)."""
+    """Consultas agregadas somente leitura para o relatório do banco (RF-33, RF-34, RF-35)."""
 
     def begin_read_only_snapshot(self) -> None: ...
     def list_active_questions_metadata(self) -> list[ActiveQuestionMetadata]: ...
     def count_students_exhausted_by_domain(self) -> dict[DomainId, int]: ...
     def get_finished_full_mock_repeated_stats(self) -> FinishedFullMockRepeatedStats: ...
     def count_first_attempts_by_answer(self) -> list[FirstAttemptGroup]: ...
+    def count_reports_by_question_and_category(
+        self,
+    ) -> dict[str, dict[ReportCategory, int]]: ...
 
 
 class UnitOfWork(Protocol):
@@ -246,6 +258,7 @@ class UnitOfWork(Protocol):
     review_states: ReviewStateRepository
     mock_exams: MockExamRepository
     served_questions: ServedQuestionRepository
+    question_reports: QuestionReportRepository
     progress: ProgressQueryRepository
 
     def commit(self) -> None: ...

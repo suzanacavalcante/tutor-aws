@@ -1,4 +1,4 @@
-"""Validação local de argumentos das 10 tools MCP (RF-14, D-02, D-12, D-47, D-51, issue #27).
+"""Validação local de argumentos das 11 tools MCP (RF-14, D-02, D-12, D-47, D-51, issue #27).
 
 Módulo puro de `domain/`: usa somente a biblioteca padrão.
 Valida presença, tipos e faixas dos argumentos antes de acionar a Study API;
@@ -216,4 +216,25 @@ def validate_submit_mock_exam_args(
                 return f"Cada alternativa selecionada na questão {qid!r} deve ser string não vazia."
     if not isinstance(finish_mode, str) or finish_mode not in VALID_FINISH_MODES:
         return "Campo `finish_mode` deve ser 'manual' ou 'automatic'."
+    return None
+
+
+VALID_REPORT_CATEGORIES: frozenset[str] = frozenset(
+    {"wrong_key", "ambiguous", "outdated_source", "other"}
+)
+
+
+def validate_report_question_args(
+    user_id: Any,
+    question_id: Any,
+    category: Any,
+) -> str | None:
+    err = validate_identifier(user_id, "user_id") or validate_identifier(question_id, "question_id")
+    if err:
+        return err
+    if not isinstance(category, str) or category not in VALID_REPORT_CATEGORIES:
+        return (
+            "Campo `category` deve ser um de: 'wrong_key', 'ambiguous', "
+            "'outdated_source' ou 'other'."
+        )
     return None

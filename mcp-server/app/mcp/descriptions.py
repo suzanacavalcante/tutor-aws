@@ -1,4 +1,4 @@
-"""Descrições em português das 10 tools MCP (ADR-0001, RF-14, RF-31, RF-32, issue #27).
+"""Descrições em português das 11 tools MCP (ADR-0001, RF-14, RF-31, RF-32, issue #27).
 
 As descrições fazem parte do contrato de segurança do Tutor AWS: orientam o LLM a nunca
 inventar questões, gabaritos ou notas e a tratar a nota do simulado completo como estimativa.
@@ -68,4 +68,12 @@ GET_PROGRESS_DESCRIPTION = (
     "Consulta o painel de progresso do aluno (`user_id` obrigatório): total respondido, "
     "acerto geral, desempenho por domínio e tópico, pontos fracos, prontidão, prévia de revisões "
     "vencidas, simulado ativo e histórico de simulados (incluindo contagem de repetidas e avisos)."
+)
+
+REPORT_QUESTION_DESCRIPTION = (
+    "Registra um reporte do aluno sobre uma questão (`user_id`, `question_id` e `category` "
+    "fechada: 'wrong_key', 'ambiguous', 'outdated_source' ou 'other', sem texto livre) para "
+    "revisão humana posterior. Use quando o aluno relatar suspeita de erro; NUNCA afirme que "
+    "o gabarito oficial está errado e NUNCA apresente outro gabarito — apenas confirme o "
+    "registro do reporte."
 )

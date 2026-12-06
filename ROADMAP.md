@@ -69,7 +69,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
   - [x] `score_exam`, faixas por domínio, ponto fraco e limiar de repetidas (no completo, só sobre as 50 pontuadas: RN-10, ADR-0009; #17)
   - [x] `readiness` (#17)
 - [ ] **1.5 Seed.** Lote 1 (#18) entregue: 65 questões originais em `seed/questions.json` (16, 19, 22 e 8 por domínio, 19 tópicos) + carregador idempotente no startup com log de cobertura e bloqueio de rascunhos (`INV-74`). Lote 2 (#76) entregue: 130 questões originais (`bank_version` 2.0.0; 32, 38, 44 e 16 por domínio, D-58). Segue aberta a **revisão factual das 130 questões por quem responde pelo projeto** (ADR-0015, RN-11; depende de aprovação).
-- [x] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`. Erros 404, 422 e 409 tratados.
+- [x] **1.6 Endpoints.** Usuários (cadastro, consulta e alteração, D-47), tópicos, `questions/next`, `answers`, `review-queue`, simulados (criar e submeter, com `user_id` na rota: D-10; o completo recusado por falta de questões responde 409 com o motivo, os domínios e quantas faltam: RF-31) e `progress`, e `POST /users/{id}/question-reports` (reporte de questão: RF-35, D-61, #86; 409 se repetido, 422 se a questão não foi servida ao aluno). Erros 404, 422 e 409 tratados.
 - [x] **1.7 Testes.**
   - Unitários das regras.
   - Integração da API com o banco.
@@ -82,7 +82,7 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 
 ## Fase 2: mcp-server (porta 8002)
 - [ ] `client.py`: cliente HTTP da Study API, com timeout e retry. Erros HTTP e API fora do ar viram `dict` legível.
-- [ ] `server.py`: FastMCP com streamable-http e as 10 tools do RF-14 (`create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
+- [ ] `server.py`: FastMCP com streamable-http e as **11 tools** do RF-14 (`create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress`, `report_question` pela #86/D-61). As descrições têm os avisos "use SEMPRE… NUNCA invente…".
 - [ ] Testes com a Study API mockada: sucesso, 404/409 e API fora do ar.
 - [ ] LLD, ADRs e DAS atualizados.
 

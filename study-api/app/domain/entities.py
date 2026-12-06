@@ -311,3 +311,37 @@ class ServedQuestion:
         if self.answered_at is None:
             return None
         return (self.answered_at - self.served_at).total_seconds()
+
+
+#: Categorias fechadas para reporte de questão pelo aluno (RF-35, D-61, AM-36).
+ReportCategory = Literal["wrong_key", "ambiguous", "outdated_source", "other"]
+VALID_REPORT_CATEGORIES: frozenset[str] = frozenset(
+    {"wrong_key", "ambiguous", "outdated_source", "other"}
+)
+
+
+@dataclass(frozen=True)
+class QuestionReport:
+    """Registro de reporte de questão por aluno (RF-35, INV-75, D-61).
+
+    Não altera a questão, tentativas nem o estado de revisão. Sem texto livre (AM-36).
+    """
+
+    id: str
+    user_id: str
+    question_id: str
+    category: ReportCategory
+    reported_at: datetime
+
+    def __post_init__(self) -> None:
+        if not self.id.strip():
+            raise ValidationError("Id do reporte é obrigatório.")
+        if not self.user_id.strip():
+            raise ValidationError("user_id do reporte é obrigatório.")
+        if not self.question_id.strip():
+            raise ValidationError("question_id do reporte é obrigatório.")
+        if self.category not in VALID_REPORT_CATEGORIES:
+            raise ValidationError(
+                f"Categoria de reporte inválida: {self.category!r}. "
+                f"Aceitas: {sorted(VALID_REPORT_CATEGORIES)}."
+            )

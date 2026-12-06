@@ -255,3 +255,38 @@ class ServedQuestionORM(Base):
     )
     served_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
     answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+UQ_QUESTION_REPORTS_USER_QUESTION = "uq_question_reports_user_question"
+
+
+class QuestionReportORM(Base):
+    """Tabela `question_reports`: reporte de questão por aluno (RF-35, INV-75, D-61)."""
+
+    __tablename__ = "question_reports"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "question_id",
+            name=UQ_QUESTION_REPORTS_USER_QUESTION,
+        ),
+        CheckConstraint(
+            "category IN ('wrong_key', 'ambiguous', 'outdated_source', 'other')",
+            name="ck_question_reports_category",
+        ),
+        Index("ix_question_reports_question_category", "question_id", "category"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    question_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("questions.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    reported_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)

@@ -48,7 +48,7 @@ flowchart TB
             LF["langfuse v2<br/>traces com texto das conversas"]:::externo
         end
 
-        MC["mcp-server, 8002<br/>10 tools, ACL"]:::acl
+        MC["mcp-server, 8002<br/>11 tools, ACL"]:::acl
 
         subgraph confiavel["Zona confiável: campos proibidos só existem aqui"]
             ST["study-api, 8001<br/>correção, fonte da verdade"]:::bc
@@ -141,7 +141,7 @@ Legenda do controle: **(req.)** já é requisito em [requisitos.md](../requisito
 
 ### 5.1 Abuso de tools e `submit_answer` (AM-05, AM-06, AM-10)
 
-**Princípio** (nota de planejamento das issues #13, #20 e #33): quem escreve no registro do aluno não pode ser o LLM sozinho; o LLM propõe e código determinístico decide. A correção já é do código (`grade`, RF-06); o que falta proteger é **o que entra** nela: a resposta do aluno. Das dez tools, cinco escrevem (`create_user`, `update_user`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`); uma 11ª, `report_question`, decidida na D-61 e implementada na issue do reporte (com o ADR novo que revê a A1 do ADR-0013), escreve só o reporte, nunca a questão (INV-75). Pela D-27 (ADR-0013): `submit_answer` só com questão pendente e pela A2; `submit_mock_exam` só com simulado em andamento, montado pelo código a partir do rascunho; `create_user` só sem `user_id` (D-01); `update_user` e `start_mock_exam` sempre expostas com `user_id`.
+**Princípio** (nota de planejamento das issues #13, #20 e #33): quem escreve no registro do aluno não pode ser o LLM sozinho; o LLM propõe e código determinístico decide. A correção já é do código (`grade`, RF-06); o que falta proteger é **o que entra** nela: a resposta do aluno. Das onze tools, seis escrevem: cinco no registro do aluno (`create_user`, `update_user`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`) e `report_question` (D-61, #86, [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)), que escreve só o reporte, nunca a questão (INV-75). Pela D-27 (ADR-0013): `submit_answer` só com questão pendente e pela A2; `submit_mock_exam` só com simulado em andamento, montado pelo código a partir do rascunho; `create_user` só sem `user_id` (D-01); `update_user` e `start_mock_exam` sempre expostas com `user_id`.
 
 | Cenário | Controle em camadas | Falha de cada camada |
 |---|---|---|

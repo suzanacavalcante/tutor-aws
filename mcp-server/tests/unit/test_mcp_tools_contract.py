@@ -1,7 +1,7 @@
 """Testes de contrato, matriz de erros e defesa em profundidade anti-vazamento (issue #28).
 
 Cobre:
-- Todas as 10 tools com sucesso, 404, 409, 422, 500 e API fora do ar (ConnectError).
+- Todas as 11 tools com sucesso, 404, 409, 422, 500 e API fora do ar (ConnectError).
 - Garantia de que nenhuma resposta de erro de nenhuma tool vaza traceback, caminho ou URL interna.
 - Defesa em profundidade no ACL: `next_questions`, `start_mock_exam`, `get_review_queue`,
   `get_progress` e `list_topics` removem `correct_keys`, `explanation`, `why_wrong` e `scored`
@@ -83,6 +83,16 @@ VALID_CALLS: dict[str, tuple[dict[str, Any], Any]] = {
         {"user_id": "u1"},
         {"user_id": "u1", "total_answered": 0, "readiness": "inicial"},
     ),
+    "report_question": (
+        {"user_id": "u1", "question_id": "cc-001", "category": "ambiguous"},
+        {
+            "id": "r1",
+            "question_id": "cc-001",
+            "category": "ambiguous",
+            "reported_at": "2026-12-05T15:00:00Z",
+            "message": "Reporte registrado para revisão humana. A questão não foi alterada.",
+        },
+    ),
 }
 
 
@@ -125,10 +135,10 @@ def _collect_all_keys(obj: Any) -> set[str]:
 
 
 @pytest.mark.parametrize("tool_name", EXPECTED_TOOL_NAMES)
-def test_matriz_todas_as_10_tools_sucesso_404_409_422_500_e_api_fora_sem_traceback(
+def test_matriz_todas_as_11_tools_sucesso_404_409_422_500_e_api_fora_sem_traceback(
     tool_name: str,
 ) -> None:
-    """Cada uma das 10 tools trata sucesso, 404, 409, 422, 500 e API fora sem traceback."""
+    """Cada uma das 11 tools trata sucesso, 404, 409, 422, 500 e API fora sem traceback."""
     args, success_payload = VALID_CALLS[tool_name]
 
     # 1) Sucesso
@@ -245,6 +255,17 @@ def test_matriz_todas_as_10_tools_sucesso_404_409_422_500_e_api_fora_sem_traceba
                 "domains": [{"id": "cloud_concepts", "correct_keys": ["A"]}],
             },
         ),
+        (
+            "report_question",
+            {"user_id": "u1", "question_id": "cc-001", "category": "wrong_key"},
+            {
+                "id": "r1",
+                "question_id": "cc-001",
+                "category": "wrong_key",
+                "correct_keys": ["A"],
+                "explanation": "Vazou!",
+            },
+        ),
     ],
 )
 def test_defesa_em_profundidade_acl_filtra_campos_proibidos_mesmo_se_api_vazar(
@@ -271,7 +292,7 @@ def test_submit_answer_e_submit_mock_exam_preservam_feedback_oficial_apos_correc
         assert {"correct_keys", "explanation", "why_wrong"}.issubset(keys)
 
 
-def test_descricoes_das_10_tools_contem_regras_sempre_nunca_e_estimativa() -> None:
+def test_descricoes_das_11_tools_contem_regras_sempre_nunca_e_estimativa() -> None:
     srv = _make_server(lambda _req: httpx.Response(200, json={}))
     tools = {t.name: t.description or "" for t in asyncio.run(srv.list_tools())}
     assert tuple(tools.keys()) == EXPECTED_TOOL_NAMES
@@ -279,6 +300,8 @@ def test_descricoes_das_10_tools_contem_regras_sempre_nunca_e_estimativa() -> No
     assert "ESTIMATIVA" in tools["start_mock_exam"]
     assert "ESTIMATIVA" in tools["submit_mock_exam"]
     assert "NUNCA" in tools["next_questions"]
+    assert "NUNCA" in tools["report_question"]
+    assert len(tools) == 11
 
 
 def test_create_asgi_app_factory_compoe_aplicacao_uvicorn() -> None:

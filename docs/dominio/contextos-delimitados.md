@@ -98,7 +98,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 
 | Item | Conteúdo |
 |---|---|
-| Responsabilidade | **Camada anticorrupção (ACL)** entre o modelo da conversa e a API de estudo: expõe as 10 tools por MCP (streamable-http), chama a Study API com timeout e retry, traduz erros e exceções em um `dict` legível para o LLM, valida os argumentos e entrega a descrição de cada tool, que faz parte do contrato de segurança. |
+| Responsabilidade | **Camada anticorrupção (ACL)** entre o modelo da conversa e a API de estudo: expõe as **11 tools** por MCP (streamable-http), chama a Study API com timeout e retry, traduz erros e exceções em um `dict` legível para o LLM, valida os argumentos e entrega a descrição de cada tool, que faz parte do contrato de segurança. |
 | Fora da responsabilidade | Qualquer regra de negócio, qualquer decisão (correção, seleção, nota), qualquer estado ou memória (PD-15), conversar. |
 | Serviço e porta | `mcp-server`, porta 8002 (RC-06). |
 | Dono e equipe | Responsável do projeto, equipe de uma pessoa (PD-16). |
@@ -192,7 +192,7 @@ flowchart TB
     Aluno(["Aluno"]):::ator
     FE["BC-04 Apresentação<br/>frontend, porta 3000<br/>chat e painel; rotas api/chat e api/progress"]:::bc
     TUTOR["BC-02 Conversa<br/>agent-api, porta 8000<br/>Tutor: recall, agent, remember<br/>POST /chat, GET /history, GET /progress"]:::bc
-    ACL["BC-03 Integração<br/>mcp-server, porta 8002<br/>ACL: 10 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
+    ACL["BC-03 Integração<br/>mcp-server, porta 8002<br/>ACL: 11 tools MCP<br/>protocolo, erros e identidade traduzidos"]:::acl
     ESTUDO["BC-01 Estudo<br/>study-api, porta 8001<br/>regras de estudo, fonte única da verdade"]:::bc
 
     REDIS[("redis<br/>memória curta")]:::suporte
@@ -259,7 +259,7 @@ Erros: 404 (inexistente), 422 (entrada inválida) e 409 (conflito de simulado), 
 | `GET /users/{id}/progress` | `get_progress` | `id` na rota | `ProgressOut` | n/a | derivado, sem registro (PD-04); traz a contagem de revisões vencidas e uma prévia de até 5 itens, sem texto de questão (D-19), `mock_history`, o `deadline_at` do simulado em andamento e `server_time` (PD-22, D-49), o acerto geral e a taxa de aprovação nos simulados (D-52 item 1) |
 | `GET /health` | (não é tool) | nenhuma | estado do serviço | n/a | usado pelos healthchecks do compose (#44) |
 
-Total: 12 endpoints (10 com tool correspondente, `GET /users/{user_id}/mock-exams/{id}` sem tool, PD-23, e `/health`).
+Total: **13 endpoints** (11 com tool correspondente, incluindo `POST /users/{user_id}/question-reports` da #86/RF-35, `GET /users/{user_id}/mock-exams/{id}` sem tool, PD-23, e `/health`).
 
 ### CT-02 Integração (MCP streamable-http, porta 8002)
 
@@ -278,7 +278,7 @@ A saída de cada tool é **exatamente o `dict` do client**, sem reescrever campo
 | `get_review_queue` | `GET /users/{id}/review-queue` | RM-03 | `user_id` | `ReviewQueueOut` |
 | `get_progress` | `GET /users/{id}/progress` | RM-05 | `user_id` | `ProgressOut` |
 
-Total: 10 tools (seis comandos, CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12, e quatro modelos de leitura, RM-01, RM-02, RM-03 e RM-05), mais o endpoint de saúde (RNF-19). Não são tools: CM-01, CM-07 e CM-08 (internos do Estudo), RM-04 (é a saída de CM-05 e CM-09) e CM-02, CM-03, CM-11 e RM-06 (da Conversa).
+Total: **11 tools** (sete comandos — incluindo `report_question`, D-61 / #86 — e quatro modelos de leitura, RM-01, RM-02, RM-03 e RM-05), mais o endpoint de saúde (RNF-19). Não são tools: CM-01, CM-07 e CM-08 (internos do Estudo), RM-04 (é a saída de CM-05 e CM-09) e CM-02, CM-03, CM-11 e RM-06 (da Conversa).
 
 ### CT-03 Conversa (HTTP/JSON, porta 8000)
 
@@ -312,7 +312,7 @@ Proposta do docs-architect, revisada e aprovada pelo Tech Lead em 2026-11-26; de
 | Reporte de questão (RF-35) | Estudo: registro à parte, que não altera a questão (INV-75) | Tool `report_question` (D-61): `user_id` do sistema, `question_id`, categoria fechada; chama um endpoint novo do Estudo (nome a definir) e devolve só a confirmação. Será o 13º endpoint e a 11ª tool, na issue de implementação do reporte, com o ADR novo que revê a A1 do ADR-0013 |
 | Gerador de rascunhos, LLM revisor e verificador de fontes (ADR-0015, RF-36) | Fora dos quatro contextos: ferramenta de quem mantém o banco, fora do compose | Nenhum com os serviços: a única saída que chega ao Estudo é o `seed/questions.json` aprovado por PR (RN-12, INV-74) |
 
-Resumo: 4 modelos publicados (CT-01 a CT-04), com 12 endpoints do Estudo, 10 tools da Integração, 4 endpoints da Conversa e 2 rotas de proxy da Apresentação; a issue de implementação do reporte (D-61) leva a 13 endpoints do Estudo e 11 tools.
+Resumo: 4 modelos publicados (CT-01 a CT-04), com **13 endpoints do Estudo**, **11 tools da Integração** (incluindo `report_question`, D-61 / #86), 4 endpoints da Conversa e 2 rotas de proxy da Apresentação.
 
 ## 6. O que nunca atravessa a fronteira
 

@@ -1,4 +1,4 @@
-"""Testes unitários dos validadores locais das 10 tools MCP (RF-14, D-12, D-51, issue #27)."""
+"""Testes unitários dos validadores locais das 11 tools MCP (RF-14, D-12, D-51, issue #27)."""
 
 import pytest
 
@@ -9,6 +9,7 @@ from app.domain.validators import (
     validate_level,
     validate_name,
     validate_next_questions_args,
+    validate_report_question_args,
     validate_start_mock_exam_args,
     validate_submit_answer_args,
     validate_submit_mock_exam_args,
@@ -72,3 +73,19 @@ def test_validate_start_e_submit_mock_exam() -> None:
     assert validate_submit_mock_exam_args("u1", "m1", {"cc-001": ["A"]}, "invalido") is not None
     assert validate_submit_mock_exam_args("u1", "m1", {"": ["A"]}, "manual") is not None
     assert validate_submit_mock_exam_args("u1", "m1", {"cc-001": [""]}, "manual") is not None
+
+
+@pytest.mark.parametrize("category", ["wrong_key", "ambiguous", "outdated_source", "other"])
+def test_validate_report_question_aceita_categorias_validas(category: str) -> None:
+    assert validate_report_question_args("u1", "cc-001", category) is None
+
+
+@pytest.mark.parametrize("category", ["categoria_invalida", "", "WRONG_KEY", None, 1, ["other"]])
+def test_validate_report_question_rejeita_categoria_invalida(category: object) -> None:
+    assert validate_report_question_args("u1", "cc-001", category) is not None
+
+
+@pytest.mark.parametrize("bad_id", ["", "   ", "..", "a/b", 123, None])
+def test_validate_report_question_rejeita_user_id_e_question_id_invalidos(bad_id: object) -> None:
+    assert validate_report_question_args(bad_id, "cc-001", "other") is not None
+    assert validate_report_question_args("u1", bad_id, "other") is not None

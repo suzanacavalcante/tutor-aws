@@ -1,7 +1,7 @@
-"""Servidor FastMCP do Tutor AWS com as 10 tools oficiais e `/health` (RF-14, issue #27).
+"""Servidor FastMCP do Tutor AWS com as 11 tools oficiais e `/health` (RF-14, issue #27).
 
 Regras estruturais:
-- Exatamente 10 tools (sem `get_mock_exam_result` — PD-23 — e sem `report_question` — D-61/F2-04).
+- Exatamente 11 tools (sem `get_mock_exam_result` — PD-23 —; `report_question` inclusa — D-61).
 - A saída de cada tool é exatamente o `dict` (ou `list[dict]` em `next_questions`) devolvido pelo
   client/gateway, sem reescrever nem omitir campos (incluindo 409 `RF-31` e repetidas `RF-32`).
 - Chamadas síncronas ao `StudyApiGateway` rodam em thread de trabalho (`anyio.to_thread.run_sync`)
@@ -30,6 +30,7 @@ from app.domain.validators import (
     validate_create_user_args,
     validate_identifier,
     validate_next_questions_args,
+    validate_report_question_args,
     validate_start_mock_exam_args,
     validate_submit_answer_args,
     validate_submit_mock_exam_args,
@@ -42,6 +43,7 @@ from app.mcp.descriptions import (
     GET_USER_PROFILE_DESCRIPTION,
     LIST_TOPICS_DESCRIPTION,
     NEXT_QUESTIONS_DESCRIPTION,
+    REPORT_QUESTION_DESCRIPTION,
     START_MOCK_EXAM_DESCRIPTION,
     SUBMIT_ANSWER_DESCRIPTION,
     SUBMIT_MOCK_EXAM_DESCRIPTION,
@@ -55,7 +57,7 @@ MCP_INSTRUCTIONS = (
     "questões pontuadas."
 )
 
-#: Nomes canônicos das 10 tools expostas na Fase 2 (RF-14, D-47, PD-23).
+#: Nomes canônicos das 11 tools expostas na Fase 2 (RF-14, D-47, PD-23, D-61, ADR-0017).
 EXPECTED_TOOL_NAMES: tuple[str, ...] = (
     "create_user",
     "update_user",
@@ -67,6 +69,7 @@ EXPECTED_TOOL_NAMES: tuple[str, ...] = (
     "submit_mock_exam",
     "get_review_queue",
     "get_progress",
+    "report_question",
 )
 
 
@@ -84,7 +87,7 @@ def create_mcp_server(
     *,
     settings: Settings | None = None,
 ) -> FastMCP:
-    """Cria e configura o `FastMCP` com transporte `streamable-http`, `/health` e 10 tools."""
+    """Cria e configura o `FastMCP` com transporte `streamable-http`, `/health` e 11 tools."""
     cfg = settings or Settings()
     mcp = FastMCP(
         name="tutor-aws-mcp",
@@ -296,5 +299,30 @@ def create_mcp_server(
         if err:
             return _validation_error(err)
         return strip_forbidden_fields(await _run_sync(gateway.get_progress, user_id))
+
+    @mcp.tool(name="report_question", description=REPORT_QUESTION_DESCRIPTION)
+    async def report_question(
+        user_id: Annotated[str, Field(description="Identificador obrigatório do aluno.")],
+        question_id: Annotated[str, Field(description="Identificador da questão reportada.")],
+        category: Annotated[
+            str,
+            Field(
+                description=(
+                    "Categoria fechada do reporte: 'wrong_key', 'ambiguous', "
+                    "'outdated_source' ou 'other'."
+                )
+            ),
+        ],
+    ) -> dict[str, Any]:
+        err = validate_report_question_args(user_id, question_id, category)
+        if err:
+            return _validation_error(err)
+        result = await _run_sync(
+            gateway.report_question,
+            user_id,
+            question_id=question_id,
+            category=category,
+        )
+        return strip_forbidden_fields(result)
 
     return mcp

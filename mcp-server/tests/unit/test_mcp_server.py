@@ -1,4 +1,4 @@
-"""Testes do servidor FastMCP, das 10 tools, descrições, RF-31, RF-32 e /health (issue #27).
+"""Testes do servidor FastMCP, das 11 tools, descrições, RF-31, RF-32 e /health (issue #27).
 
 Executa totalmente sem rede usando `httpx.MockTransport` para a Study API e
 `httpx.ASGITransport` + cliente MCP real para o transporte `streamable-http`.
@@ -52,16 +52,16 @@ def _parse_tool_result(raw_result: Any) -> Any:
     return raw_result
 
 
-def test_lista_exatamente_10_tools_com_descricoes_de_seguranca_em_portugues() -> None:
+def test_lista_exatamente_11_tools_com_descricoes_de_seguranca_em_portugues() -> None:
     server, _ = _build_mocked_server(lambda _r: httpx.Response(200, json={"status": "ok"}))
     tools = asyncio.run(server.list_tools())
     names = [t.name for t in tools]
 
-    assert len(tools) == 10
+    assert len(tools) == 11
     assert tuple(names) == EXPECTED_TOOL_NAMES
-    # PD-23 e D-61: sem get_mock_exam_result e sem report_question nesta issue
+    # PD-23: sem get_mock_exam_result; D-61/ADR-0017: com report_question (11ª tool)
     assert "get_mock_exam_result" not in names
-    assert "report_question" not in names
+    assert "report_question" in names
 
     by_name = {t.name: t.description or "" for t in tools}
     assert (
@@ -82,7 +82,7 @@ def test_lista_exatamente_10_tools_com_descricoes_de_seguranca_em_portugues() ->
     assert "percentual de acerto e faixa" in by_name["submit_mock_exam"]
 
 
-def test_executa_todas_as_10_tools_contra_study_api_mockada_sem_reescrever_campos() -> None:
+def test_executa_todas_as_11_tools_contra_study_api_mockada_sem_reescrever_campos() -> None:
     fixtures: dict[tuple[str, str], dict[str, Any] | list[dict[str, Any]]] = {
         ("POST", "/users"): {
             "id": "u-1",

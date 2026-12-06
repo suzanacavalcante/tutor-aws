@@ -48,6 +48,7 @@ class QuestionBankReportItem:
     option_distribution: dict[str, int]
     correct_keys: tuple[str, ...]
     flags: tuple[QuestionUsageFlag, ...]
+    reports_by_category: dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ class GenerateBankReportUseCase:
         exhausted_by_domain = self._query_repo.count_students_exhausted_by_domain()
         repeated_stats = self._query_repo.get_finished_full_mock_repeated_stats()
         first_attempt_groups = self._query_repo.count_first_attempts_by_answer()
+        reports_by_question = self._query_repo.count_reports_by_question_and_category()
 
         active_count_by_domain: dict[DomainId, int] = {dom: 0 for dom in DOMAIN_IDS}
         for q in active_questions:
@@ -144,6 +146,7 @@ class GenerateBankReportUseCase:
                         option_distribution=distribution,
                         correct_keys=q.correct_keys,
                         flags=flags,
+                        reports_by_category=dict(reports_by_question.get(q.id, {})),
                     ),
                 )
             )
@@ -194,6 +197,7 @@ def bank_report_to_dict(report: BankReport) -> dict[str, Any]:
                 "option_distribution": dict(item.option_distribution),
                 "correct_keys": list(item.correct_keys),
                 "flags": list(item.flags),
+                "reports_by_category": dict(item.reports_by_category),
             }
             for item in report.by_question
         ],
@@ -244,4 +248,18 @@ def format_bank_report_text(report: BankReport) -> str:
                 f"acerto_1a={acc} | amostra={q.sample_size} | "
                 f"gabarito={','.join(q.correct_keys)} | dist=({dist}){flags_str}"
             )
+
+    lines.extend(
+        [
+            "",
+            "--- Reportes de questões por categoria (RF-35) ---",
+        ]
+    )
+    reported = [q for q in report.by_question if q.reports_by_category]
+    if not reported:
+        lines.append("(nenhum reporte registrado para questões ativas)")
+    else:
+        for q in sorted(reported, key=lambda item: item.question_id):
+            cats = ", ".join(f"{cat}:{cnt}" for cat, cnt in sorted(q.reports_by_category.items()))
+            lines.append(f"- {q.question_id} [{q.domain}/{q.topic}]: {cats}")
     return "\n".join(lines)

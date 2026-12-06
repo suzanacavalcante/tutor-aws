@@ -14,6 +14,7 @@ from app.api.middleware import CorrelationIdMiddleware
 from app.api.routers.health import router as health_router
 from app.api.routers.mock_exams import router as mock_exams_router
 from app.api.routers.progress import router as progress_router
+from app.api.routers.reports import router as reports_router
 from app.api.routers.study import router as study_router
 from app.api.routers.topics import router as topics_router
 from app.api.routers.users import router as users_router
@@ -107,5 +108,6 @@ def create_app(
     fastapi_app.include_router(study_router)
     fastapi_app.include_router(mock_exams_router)
     fastapi_app.include_router(progress_router)
+    fastapi_app.include_router(reports_router)
 
     return fastapi_app
