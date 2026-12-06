@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     study_api_timeout_seconds: float = Field(default=1.5, gt=0.0)
     study_api_max_retries: int = Field(default=1, ge=0, le=5)
     study_api_retry_backoff_seconds: float = Field(default=0.2, ge=0.0)
+    host: str = Field(default="127.0.0.1")
     port: int = Field(default=8002, ge=1, le=65535)
     log_level: str = Field(default="INFO")
 

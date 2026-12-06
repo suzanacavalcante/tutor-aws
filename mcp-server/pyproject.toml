@@ -9,6 +9,7 @@ description = "MCP Server do Tutor AWS (camada anticorrupção para a Study API)
 requires-python = ">=3.12"
 dependencies = [
     "httpx==0.29.0",
+    "mcp==1.30.0",
     "pydantic-settings==2.16.3",
 ]
 
