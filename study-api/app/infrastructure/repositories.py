@@ -175,13 +175,20 @@ def translate_transient_errors() -> Iterator[None]:
         raise
 
 
-def _violates_index(exc: IntegrityError, index_name: str) -> bool:
-    """Diz se a violação de unicidade veio do índice `index_name` (Postgres ou SQLite)."""
+def _violates_index(
+    exc: IntegrityError,
+    index_name: str,
+    sqlite_columns: str = "mock_exams.user_id",
+) -> bool:
+    """Diz se a violação de unicidade veio do índice `index_name` (Postgres ou SQLite).
+
+    `sqlite_columns` é o trecho de colunas que o SQLite informa no lugar do nome do índice.
+    """
     diag = getattr(exc.orig, "diag", None)
     if getattr(diag, "constraint_name", None) == index_name:
         return True
     # SQLite não nomeia o índice: informa as colunas ("UNIQUE constraint failed: ...").
-    return "mock_exams.user_id" in str(exc.orig)
+    return sqlite_columns in str(exc.orig)
 
 
 # --- Repositórios ---------------------------------------------------------------------
@@ -1092,7 +1099,11 @@ class SQLAlchemyQuestionReportRepository:
             with translate_transient_errors():
                 self._session.flush()
         except IntegrityError as exc:
-            if _violates_index(exc, UQ_QUESTION_REPORTS_USER_QUESTION):
+            if _violates_index(
+                exc,
+                UQ_QUESTION_REPORTS_USER_QUESTION,
+                "question_reports.user_id, question_reports.question_id",
+            ):
                 raise ConflictError("Você já reportou esta questão.") from None
             raise
         return report

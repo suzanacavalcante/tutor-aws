@@ -5,16 +5,21 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from app.cli.bank_report import run_bank_report
 from app.config import Settings
+from app.domain.entities import QuestionReport
+from app.domain.errors import ConflictError
 from app.infrastructure.db import create_session_factory
 from app.infrastructure.repositories import (
     SQLAlchemyAttemptRepository,
+    SQLAlchemyQuestionReportRepository,
     SQLAlchemyQuestionRepository,
     SQLAlchemyReviewStateRepository,
+    SQLAlchemyServedQuestionRepository,
 )
 from app.main import create_app
 
@@ -137,13 +142,17 @@ def test_report_question_regras_422_404_simulado_em_andamento_e_sem_texto_livre(
             json={"kind": "domain", "domain": "cloud_concepts"},
         ).json()
         exam_qid = exam["questions"][0]["id"]
-        assert (
-            client.post(
-                f"/users/{uid}/question-reports",
-                json={"question_id": exam_qid, "category": "outdated_source"},
-            ).status_code
-            == 422
+        # Sem servir antes, o 422 viria do check "nunca servida"; marca a questão como servida
+        # no estudo avulso para que só a regra do simulado em andamento possa recusar.
+        with create_session_factory(db_engine)() as session:
+            SQLAlchemyServedQuestionRepository(session).serve(uid, exam_qid, clock.now())
+            session.commit()
+        em_andamento = client.post(
+            f"/users/{uid}/question-reports",
+            json={"question_id": exam_qid, "category": "outdated_source"},
         )
+        assert em_andamento.status_code == 422
+        assert "simulado em andamento" in em_andamento.text
 
         # Após submissão do simulado, o reporte da questão passa a ser aceito (201)
         assert (
@@ -212,3 +221,23 @@ def test_relatorio_do_banco_inclui_secao_de_reportes_por_categoria_sem_nome_alun
     assert item["reports_by_category"] == {"wrong_key": 2}
     assert "Reportes de questões por categoria (RF-35)" in text_out
     assert f"{q1}" in text_out and "wrong_key:2" in text_out
+
+
+def test_repositorio_create_duplicado_direto_levanta_conflito_de_dominio(
+    settings: Settings,
+    db_engine: Engine,
+) -> None:
+    """Corrida: o create() duplicado (sem passar pelo exists()) vira ConflictError (409)."""
+    app = create_app(settings=settings, engine=db_engine, load_seed_on_startup=True)
+    with TestClient(app) as client:
+        uid = client.post("/users", json={"name": "Aluno Corrida", "level": "iniciante"}).json()[
+            "id"
+        ]
+        qid = client.post(f"/users/{uid}/questions/next", json={"n": 1}).json()[0]["id"]
+
+    now = datetime(2026, 12, 5, 15, 0, tzinfo=UTC)
+    with create_session_factory(db_engine)() as session:
+        repo = SQLAlchemyQuestionReportRepository(session)
+        repo.create(QuestionReport("r1", uid, qid, "other", now))
+        with pytest.raises(ConflictError):
+            repo.create(QuestionReport("r2", uid, qid, "wrong_key", now))
