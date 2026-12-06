@@ -1,9 +1,9 @@
 # LLD: mcp-server
 
-- **Status:** rascunho (em construção, issue a issue da Fase 2; o fechamento é da #28)
+- **Status:** fechado — Fase 2 (pronto para aprovação antes da Fase 3; issue #28)
 - **Data:** 2026-12-05
 - **Bounded context:** Integração / Camada Anticorrupção entre Conversa e Estudo ([ADR-0002](../adr/0002-mcp-como-camada-de-tools.md))
-- **Requisitos atendidos até agora:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14 parcial, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 10 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32 parciais, PD-23).
+- **Requisitos atendidos:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 10 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32, PD-23); defesa em profundidade anti-vazamento no ACL, matriz completa de contrato das 10 tools, fitness function de imports por `ast` (`D-24`/`D-38`/`RNF-22`), `Dockerfile` não-root, cobertura e análise estática (issue #28; RNF-01, RNF-16, RNF-22, RNF-28, AM-12).
 
 ## 1. Responsabilidade do serviço
 
@@ -20,6 +20,7 @@ flowchart TB
         subgraph Domain["domain/ (só stdlib)"]
             Err["errors.py<br/>ErrorCode, sanitize_message, make_error_dict"]
             Val["validators.py<br/>validação local de argumentos das 10 tools"]
+            AL["anti_leak.py<br/>filtro recursivo de campos proibidos (defesa em profundidade)"]
         end
 
         subgraph App["application/ (sem httpx)"]
@@ -53,8 +54,16 @@ flowchart TB
 - **Lista fechada de 10 tools:** `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue` e `get_progress`. Não inclui `get_mock_exam_result` (PD-23) nem `report_question` (entra na issue dedicada do reporte, D-61 / F2-04).
 - **Sem bloqueio do event loop:** as chamadas ao `StudyApiGateway` (cliente síncrono da #26) rodam via `anyio.to_thread.run_sync`.
 - **Envelope e pass-through fiel:** em sucesso, cada tool devolve o payload exatamente como veio da `study-api` (preservando campos `409 RF-31` e `RF-32`); em erro local de validação, devolve `make_error_dict("validation_error", ..., status=422)` sem acionar a `study-api` e sem levantar exceção não tratada ao LLM.
-- **Anti-vazamento:** `next_questions` e `start_mock_exam` não recebem nem expõem `correct_keys`, `explanation`, `why_wrong` ou `scored` (defesa garantida na `study-api` e verificada nos testes do `mcp-server`).
-- **Pendência para a #28:** teste de integração real contra a `study-api` em execução, validação de concorrência real e prazo total absoluto com cliente assíncrono (`asyncio.timeout`/`anyio.fail_after`, se necessário após medição).
+- **Anti-vazamento (defesa em profundidade no ACL, decisão da #28, RNF-01, INV-10, INV-69, AM-12):** `app/domain/anti_leak.py` (`strip_forbidden_fields`) remove recursivamente `correct_keys`, `explanation`, `why_wrong` e `scored` das respostas de `next_questions`, `start_mock_exam`, `get_review_queue`, `get_progress` e `list_topics` mesmo que a `study-api` (ou um mock) os devolva por engano. `submit_answer` e `submit_mock_exam` preservam integralmente o feedback oficial após a correção.
+- **Empacotamento (`Dockerfile`):** imagem `python:3.12.16-slim`, usuário não-root `appuser` (uid/gid `10001`), porta `8002`, `CMD ["uvicorn", "--factory", "app.main:create_asgi_app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]`.
+
+## 5. Fechamento da Fase 2: testes, cobertura e análise estática (issue #28)
+
+- **Suíte (`pytest --cov=app --cov-report=term-missing -q`):** **187 passed**, **96% de cobertura total** (100% em `anti_leak.py`, `errors.py`, `study_api_client.py`, `use_cases.py`, `config.py`, `logging.py` e `descriptions.py`).
+- **Fitness function de camadas (`tests/architecture/test_dependencies.py`, D-24, D-38, RNF-22):** verifica por `ast` que `domain/` só usa biblioteca padrão + `app.domain`, `application/` não importa `httpx`/`mcp`/`infrastructure`/`mcp`, `infrastructure/` não importa `mcp`/`starlette` e `mcp/` não importa `httpx`/`infrastructure`, com provas negativas por camada.
+- **Análise estática e dependências:** `ruff check .` (0 erros), `ruff format --check .` (26 arquivos formatados), `bandit -c pyproject.toml -r app -q` (0 alertas), `pip-audit --local` (`No known vulnerabilities found`).
+- **ADRs:** nenhum ADR novo foi necessário na Fase 2; a implementação segue integralmente [ADR-0001](../adr/0001-correcao-e-gabarito-fora-do-llm.md), [ADR-0002](../adr/0002-mcp-como-camada-de-tools.md) e [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md).
+- **Itens fora dos testes automatizados (validação manual / próximas fases):** `docker build` / `docker run` em ambiente com daemon Docker (Fase 6, `docker-compose.yml`), integração real com `study-api` em rede (Fase 6) e escolha das tools por LLM real (Fases 3 e 4).
 
 ## 3. Política de resiliência e tradução de erros (P-03, Q-02, RNF-09)
 
