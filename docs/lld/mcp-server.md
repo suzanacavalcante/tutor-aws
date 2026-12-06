@@ -1,6 +1,6 @@
 # LLD: mcp-server
 
-- **Status:** fechado — Fase 2 (pronto para aprovação antes da Fase 3; issue #28)
+- **Status:** fechado com ressalvas — Fase 2 (pronto para aprovação antes da Fase 3; issue #28)
 - **Data:** 2026-12-05
 - **Bounded context:** Integração / Camada Anticorrupção entre Conversa e Estudo ([ADR-0002](../adr/0002-mcp-como-camada-de-tools.md))
 - **Requisitos atendidos:** cliente HTTP resiliente, configuração, tradução de erros sem vazamento e propagação de `X-Request-ID` (issue #26; RF-14, RNF-09 parcial, P-03, Q-02, D-10, D-26, D-38, D-47); servidor FastMCP `streamable-http` na porta 8002 com `/health`, as 11 tools oficiais, descrições orientadas ao LLM e validação local de argumentos (issue #27; RF-01, RF-02, RF-04, RF-07 a RF-11, RF-14, RF-31, RF-32, PD-23); defesa em profundidade anti-vazamento no ACL, matriz completa de contrato das tools, fitness function de imports por `ast` (`D-24`/`D-38`/`RNF-22`), `Dockerfile` não-root, cobertura e análise estática (issue #28; RNF-01, RNF-16, RNF-22, RNF-28, AM-12).
@@ -50,8 +50,25 @@ flowchart TB
 
 ## 2.1 Servidor FastMCP e as 11 tools (issue #27, RF-14, PD-23)
 
-- **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`MCP_SERVER_HOST`, `MCP_SERVER_PORT`), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
+- **Transporte e rotas:** `FastMCP(..., streamable_http_path="/mcp", stateless_http=True, json_response=True)` na porta `8002` (`HOST`, `PORT`; `Settings` não usa `env_prefix`; só em `python -m app.main`; na imagem, `uvicorn --factory`, host e porta vêm da linha de comando), expondo `POST /mcp` (protocolo MCP `streamable-http`) e `GET /health` (200 quando a `study-api` responde `ok`, 503 degradado caso contrário).
 - **Lista fechada de 11 tools:** `create_user`, `update_user`, `get_user_profile`, `list_topics`, `next_questions`, `submit_answer`, `start_mock_exam`, `submit_mock_exam`, `get_review_queue`, `get_progress` e `report_question` (11ª tool, D-61 / #86 / [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)). Não inclui `get_mock_exam_result` (PD-23).
+- **Contrato das 10 tools originais** (a 11ª, `report_question`, tem contrato próprio abaixo) (`app/mcp/server.py`, `app/domain/validators.py`). Saída de sucesso: o `dict` do client sem alteração (`list[dict]` em `next_questions`). Em falha de validação local, a tool devolve `validation_error` com `status` 422 e **não chama a Study API**. Em seguida, os erros do client (tabela abaixo). Ids (`user_id`, `question_id`, `mock_exam_id`): string de 1 a 128 caracteres, sem `/`, `\`, `.`/`..` nem caracteres de controle.
+
+| Tool | Parâmetros (faixas) | Saída |
+| --- | --- | --- |
+| `create_user` | `name` (1 a 50 caracteres), `level` (`iniciante`/`intermediario`), `exam_date?` (ISO `YYYY-MM-DD`) | `dict` |
+| `update_user` | `user_id`, `name?`, `level?`, `exam_date?`, `clear_exam_date` (bool, padrão `False`; não combina com `exam_date`) | `dict` |
+| `get_user_profile` | `user_id` | `dict` |
+| `list_topics` | nenhum | `dict` |
+| `next_questions` | `user_id`, `n` (inteiro de 1 a 10, padrão 1), `domain?` (4 domínios CLF-C02), `topic?` (19 tópicos; deve pertencer ao `domain`, se ambos) | `list[dict]` |
+| `submit_answer` | `user_id`, `question_id`, `selected` (lista não vazia de strings não vazias) | `dict` |
+| `start_mock_exam` | `user_id`, `kind` (`full`/`domain`, padrão `full`), `domain` (obrigatório se `domain`; proibido se `full`) | `dict` |
+| `submit_mock_exam` | `user_id`, `mock_exam_id`, `answers` (`{question_id: [letras]}`), `finish_mode` (`manual`/`automatic`, padrão `manual`) | `dict` |
+| `get_review_queue` | `user_id` | `dict` |
+| `get_progress` | `user_id` | `dict` |
+
+Erros devolvidos como `{"ok": false, "error", "message", "status"}`: `validation_error` (422 local, ou 422 da Study API), `not_found` (404), `conflict` (409), `rate_limited` (429), `request_rejected` (outros 4xx), `upstream_error` (5xx), `timeout`, `unavailable` e `unexpected_error`. No 409 de `start_mock_exam` o `dict` traz também `reason` e `shortages` (RF-31) quando a Study API os envia em formato válido. `list_topics` não tem validação local; só os erros do client se aplicam.
+
 - **Contrato da 11ª tool, `report_question` (issue #86, RF-35, D-61, INV-75, AM-36):**
 
 | Item | Valor |
@@ -70,11 +87,11 @@ flowchart TB
 
 ## 5. Fechamento da Fase 2: testes, cobertura e análise estática (issue #28)
 
-- **Suíte (`pytest --cov=app --cov-report=term-missing -q`):** **187 passed**, **96% de cobertura total** (100% em `anti_leak.py`, `errors.py`, `study_api_client.py`, `use_cases.py`, `config.py`, `logging.py` e `descriptions.py`).
-- **Fitness function de camadas (`tests/architecture/test_dependencies.py`, D-24, D-38, RNF-22):** verifica por `ast` que `domain/` só usa biblioteca padrão + `app.domain`, `application/` não importa `httpx`/`mcp`/`infrastructure`/`mcp`, `infrastructure/` não importa `mcp`/`starlette` e `mcp/` não importa `httpx`/`infrastructure`, com provas negativas por camada.
+- **Suíte (`pytest --cov=app --cov-report=term-missing -q`):** **205 passed**, **96% de cobertura total** (100% em `anti_leak.py`, `errors.py`, `study_api_client.py`, `use_cases.py`, `config.py`, `logging.py` e `descriptions.py`).
+- **Fitness function de camadas (`tests/architecture/test_dependencies.py`, D-24, D-38, RNF-22):** verifica por `ast` que `domain/` só usa biblioteca padrão + `app.domain`, `application/` não importa `httpx`/`mcp`/`infrastructure`/`mcp`, `infrastructure/` não importa `mcp`/`starlette` e `mcp/` não importa `httpx`/`infrastructure`, com provas negativas por camada. Limite: o teste lê só imports estáticos e não pega imports dinâmicos (`importlib`, `__import__`).
 - **Análise estática e dependências:** `ruff check .` (0 erros), `ruff format --check .` (26 arquivos formatados), `bandit -c pyproject.toml -r app -q` (0 alertas), `pip-audit --local` (`No known vulnerabilities found`).
 - **ADRs:** [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md) revê a A1 do [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) para a 11ª tool `report_question` (`D-61`, `RF-35`, issue `#86`), preservando [ADR-0001](../adr/0001-correcao-e-gabarito-fora-do-llm.md), [ADR-0002](../adr/0002-mcp-como-camada-de-tools.md) e [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md).
-- **Itens fora dos testes automatizados (validação manual / próximas fases):** `docker build` / `docker run` em ambiente com daemon Docker (Fase 6, `docker-compose.yml`), integração real com `study-api` em rede (Fase 6) e escolha das tools por LLM real (Fases 3 e 4).
+- **Itens fora dos testes automatizados (validação manual / próximas fases):** `docker build` / `docker run` em ambiente com daemon Docker (Fase 6, `docker-compose.yml`), integração real com `study-api` em rede (Fase 6), `HEALTHCHECK` (o `Dockerfile` não tem; fica para o Compose da Fase 6) e escolha das tools por LLM real (Fases 3 e 4).
 
 ## 3. Política de resiliência e tradução de erros (P-03, Q-02, RNF-09)
 

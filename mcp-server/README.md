@@ -33,8 +33,8 @@ Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (por
 | `STUDY_API_TIMEOUT_SECONDS` | `1.5` | Timeout por tentativa HTTP (s) |
 | `STUDY_API_MAX_RETRIES` | `1` | Retries em leituras transitórias |
 | `STUDY_API_RETRY_BACKOFF_SECONDS` | `0.2` | Backoff linear entre retries (s) |
-| `MCP_SERVER_HOST` | `127.0.0.1` | Host de bind do servidor FastMCP |
-| `MCP_SERVER_PORT` | `8002` | Porta HTTP (`POST /mcp` e `GET /health`) |
+| `HOST` | `127.0.0.1` | Host de bind; vale só para `python -m app.main` (na imagem, `--host` do `uvicorn`) |
+| `PORT` | `8002` | Porta HTTP (`POST /mcp` e `GET /health`); só para `python -m app.main` (na imagem, `--port` do `uvicorn`) |
 
 ## Execução local
 
