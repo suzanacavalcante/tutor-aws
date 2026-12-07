@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 from app.domain.memory import (
     ChatMessage,
@@ -41,3 +41,18 @@ class ShortMemory(Protocol):
         self, user_id: str, mock_exam_id: str
     ) -> tuple[bool, MockExamDraft | None]: ...
     def delete_mock_draft(self, user_id: str, mock_exam_id: str) -> bool: ...
+
+
+class LongMemory(Protocol):
+    """Porta da memória longa por `user_id` com degradação graciosa (ADR-0004, RF-18, RNF-08).
+
+    Contrato de falha (RNF-08, RNF-11):
+    - Nenhum método propaga exceções de banco, rede, timeout ou download de modelo.
+    - Em falha, `recall` devolve `[]`, `remember` devolve `False` e o chat segue normalmente.
+    """
+
+    def recall(self, user_id: str, query: str, *, limit: int = 5) -> list[str]: ...
+    def remember(self, user_id: str, messages: Sequence[ChatMessage]) -> bool: ...
+    def list_memories(self, user_id: str) -> list[dict[str, Any]]: ...
+    def delete_memory(self, memory_id: str) -> bool: ...
+    def delete_all_memories(self, user_id: str) -> bool: ...

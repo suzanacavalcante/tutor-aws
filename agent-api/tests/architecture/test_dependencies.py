@@ -14,7 +14,7 @@ from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 
-_FORBIDDEN_APP_IMPORTS = frozenset({"redis", "fastapi", "app.infrastructure", "app.api"})
+_FORBIDDEN_APP_IMPORTS = frozenset({"redis", "mem0", "fastapi", "app.infrastructure", "app.api"})
 _FORBIDDEN_INFRA_IMPORTS = frozenset({"app.api"})
 
 
@@ -87,7 +87,11 @@ def test_camadas_agent_api_respeitam_clean_hexagonal() -> None:
 
 def test_autotestes_violacoes_de_camada_falham() -> None:
     assert "redis" in find_domain_violations("import redis\n", ["app", "domain"])
+    assert "mem0" in find_domain_violations("import mem0\n", ["app", "domain"])
     assert "redis" in find_application_violations("import redis\n", ["app", "application"])
+    assert "mem0" in find_application_violations(
+        "from mem0 import Memory\n", ["app", "application"]
+    )
     assert any(
         v.startswith("app.infrastructure")
         for v in find_application_violations(

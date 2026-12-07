@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-07
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45).
 
 ## 1. Responsabilidade do serviço
 
@@ -19,23 +19,31 @@ flowchart TB
 
         subgraph Domain["domain/ (só stdlib)"]
             Mem["memory.py<br/>ChatMessage, ConversationState, MockExamDraft,<br/>trim_messages, calculate_draft_ttl_seconds, allowed_tools_for_state"]
+            LongDomain["long_memory.py<br/>filtro anti-gabarito (FN-02), prompt de extração, extract_fact_texts"]
         end
 
-        subgraph App["application/ (sem redis/fastapi)"]
-            Ports["ports.py<br/>Protocol Clock, ShortMemory"]
+        subgraph App["application/ (sem redis/mem0/fastapi)"]
+            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory"]
         end
 
-        subgraph Infra["infrastructure/ (única camada com redis)"]
+        subgraph Infra["infrastructure/ (única camada com redis/mem0)"]
             RedisMem["redis_short_memory.py<br/>RedisShortMemory (redis:// e rediss://)"]
             FakeMem["in_memory_short_memory.py<br/>InMemoryShortMemory (fake com Clock)"]
+            Mem0Adp["mem0_long_memory.py<br/>Mem0LongMemory (pgvector + fastembed + Ollama)"]
+            FakeLong["in_memory_long_memory.py<br/>InMemoryLongMemory (fake por user_id)"]
         end
     end
 
     RedisMem -.implementa.-> Ports
     FakeMem -.implementa.-> Ports
+    Mem0Adp -.implementa.-> Ports
+    FakeLong -.implementa.-> Ports
     RedisMem --> Mem
+    Mem0Adp --> LongDomain
     RedisMem --> Config
+    Mem0Adp --> Config
     RedisMem --> Log
+    Mem0Adp --> Log
 ```
 
 ## 3. Memória curta, guarda A1 e rascunho do simulado (issue #29)
@@ -51,9 +59,38 @@ flowchart TB
   - Em indisponibilidade (`available=False`): `allowed_tools_for_state` remove `next_questions`, `submit_answer` e `submit_mock_exam` (*fail-closed*), preservando conversa geral e ferramentas de leitura/perfil.
 - **TLS na AWS (`D-34`):** `Settings.redis_url` aceita `redis://` e `rediss://` e recusa outros esquemas.
 
+## 3.1 Memória longa com Mem0 OSS + `pgvector` (issue #30, `ADR-0004`, `D-21`, `D-46`, `RNF-08`)
+
+- **Isolamento de banco (`D-21`, `AM-19`):** a `agent-api` recebe **somente** `MEMORY_DATABASE_URL` apontando para o banco `memory` com o usuário `memory_app` (extensão `vector`), sem credencial para o banco `study`.
+- **Provedores conferidos em `mem0ai==2.2.1`:**
+  - `vector_store`: `pgvector` (`embedding_model_dims=384`)
+  - `embedder`: `fastembed` (`BAAI/bge-small-en-v1.5`, 384 dimensões)
+  - `llm`: `ollama` (padrão local, `DS-02`/`D-25`, com `ollama_base_url`; `aws_bedrock` também suportado na versão instalada)
+- **Filtro anti-gabarito (`RF-18`, `FN-02`):** dupla camada (melhor esforço): `filter_messages_for_long_memory` descarta blocos de questão/alternativas e marcadores de gabarito antes de `add(...)`, e `CUSTOM_FACT_EXTRACTION_PROMPT` proíbe o extrator de gravar questões ou gabaritos.
+- **Inicialização preguiçosa e degradação graciosa (`RNF-08`, `RNF-11`):** o cliente `Memory.from_config(...)` é criado sob demanda na 1ª operação; qualquer falha (download do modelo, timeout, Postgres fora) gera log JSON sem credenciais/URL e devolve `[]` / `False`, mantendo o chat operacional.
+- **Procedimento de manutenção e exclusão (`D-46`, `AM-08`, `RNF-30`, conferido em `mem0ai==2.2.1`):**
+  - Assinaturas verificadas em `mem0.Memory` (`mem0ai==2.2.1`):
+    - `get_all(*, filters={"user_id": "<user_id>"}, top_k=20)` — lista fatos do aluno;
+    - `delete(memory_id)` — remove um fato contaminado específico;
+    - `delete_all(user_id="<user_id>")` — apaga toda a memória longa do aluno (`RNF-30`).
+  - Execução via adaptador `Mem0LongMemory`:
+    ```python
+    from app.config import get_settings
+    from app.infrastructure.mem0_long_memory import Mem0LongMemory
+
+    mem = Mem0LongMemory(get_settings())
+    fatos = mem.list_memories("user-id")          # lista com id e texto
+    mem.delete_memory("memory-id-contaminado")    # apaga fato específico (D-46)
+    mem.delete_all_memories("user-id")            # exclusão completa do aluno (RNF-30)
+    ```
+- **Validação manual fora dos testes automatizados (`RNF-28`, `Q-05`):**
+  1. Com Postgres (`memory` + extensão `vector`) e Ollama ativos, executar `remember` com `"Confundo S3 com EBS"` e `"Minha prova é dia 20"`.
+  2. Em conversa nova (outro `thread_id`, mesmo `user_id`), chamar `recall(user_id, "armazenamento S3 EBS e data da prova")` e conferir se os fatos em pt-BR são recuperados com qualidade aceitável (`Q-05`).
+
 ## 4. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
+- [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
 - [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e `D-38`: Clean/Hexagonal em 4 pastas verificadas por AST (`tests/architecture/test_dependencies.py`).
 - [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md): guarda A1 por estado.
 - [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): rascunho do simulado no Redis com TTL por tipo.

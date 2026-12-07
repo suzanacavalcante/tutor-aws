@@ -37,7 +37,7 @@ Como ler as colunas:
 | RF-15 | Must | F3-05 (#33), F3-06 (#34) | ADR-0006, ADR-0013 | D-01, D-44 | agent-api | a definir | planejado |
 | RF-16 | Must | F3-05 (#33), F4-01 (#36), F4-03 (#38) | ADR-0001, ADR-0006, RFC-0001 | D-15 | agent-api, eval | a definir | planejado |
 | RF-17 | Must | F3-01 (#29), F3-06 (#34) | ADR-0003, ADR-0006 | D-22, D-44 | agent-api | parcial: `agent-api/tests/unit/test_short_memory.py` e `tests/architecture/test_dependencies.py` (#29 — `ShortMemory` Redis + fake, janela, TTL, INV-65, INV-59, DS-03); integração em `/chat` na #34 | parcial |
-| RF-18 | Must | F3-02 (#30), F3-05 (#33) | ADR-0004, RFC-0001 | -- | agent-api | a definir | planejado |
+| RF-18 | Must | F3-02 (#30), F3-05 (#33) | ADR-0004, RFC-0001 | -- | agent-api | parcial: `agent-api/tests/unit/test_long_memory.py` e `tests/architecture/test_dependencies.py` (#30 — `LongMemory` Mem0 + fake, filtro `FN-02`, degradação `RNF-08`, manutenção `D-46`/`RNF-30`); integração no grafo na #33 e validação manual pt-BR (`Q-05`) | parcial |
 | RF-19 | Must | F5-01 (#39), F5-02 (#40), F5-04 (#42) | -- | D-01, D-49, D-55 | frontend | a definir | planejado |
 | RF-20 | Must | F5-03 (#41), F3-06 (#34, `GET /progress/{user_id}`) | ADR-0012 | D-05, D-19, D-52, D-53, D-56 | agent-api, frontend | a definir | planejado |
 | RF-21 | Must | F4-01 (#36), F4-02 (#37), F4-03 (#38) | -- | [ROADMAP, Fase 4](../ROADMAP.md#fase-4-eval-e2e-com-bdd) | eval | a definir | planejado |

@@ -36,6 +36,34 @@ class Settings(BaseSettings):
     max_message_chars: int = Field(default=4_000, ge=100, le=32_000, alias="MAX_MESSAGE_CHARS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
+    # Memória longa: Mem0 OSS + pgvector no banco `memory` (usuário `memory_app`, D-21)
+    long_memory_enabled: bool = Field(default=True, alias="LONG_MEMORY_ENABLED")
+    memory_database_url: str | None = Field(default=None, alias="MEMORY_DATABASE_URL")
+    memory_collection_name: str = Field(
+        default="tutor_aws_memories", alias="MEMORY_COLLECTION_NAME"
+    )
+    memory_embedder_model: str = Field(
+        default="BAAI/bge-small-en-v1.5", alias="MEMORY_EMBEDDER_MODEL"
+    )
+    memory_embedding_dims: int = Field(default=384, ge=64, le=2_000, alias="MEMORY_EMBEDDING_DIMS")
+    memory_llm_provider: str = Field(default="ollama", alias="MEMORY_LLM_PROVIDER")
+    memory_llm_model: str = Field(default="qwen2.5:7b", alias="MEMORY_LLM_MODEL")
+    ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
+    long_memory_recall_limit: int = Field(default=5, ge=1, le=20, alias="LONG_MEMORY_RECALL_LIMIT")
+
+    @field_validator("memory_database_url")
+    @classmethod
+    def _validate_memory_database_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("postgresql", "postgres") or not parsed.hostname:
+            raise ValueError(
+                "MEMORY_DATABASE_URL deve usar esquema 'postgresql://' com host válido (D-21)."
+            )
+        return cleaned
+
     @field_validator("redis_url")
     @classmethod
     def _validate_redis_url(cls, value: str) -> str:
