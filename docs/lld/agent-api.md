@@ -92,31 +92,79 @@ flowchart TB
 
 ## 4. Memória longa com Mem0 OSS + `pgvector` (issue #30, `ADR-0004`, `D-21`, `D-46`, `RNF-08`)
 
-- **Isolamento de banco (`D-21`, `AM-19`):** a `agent-api` recebe **somente** `MEMORY_DATABASE_URL` apontando para o banco `memory` com o usuário `memory_app` (extensão `vector`), sem credencial para o banco `study`.
-- **Provedores conferidos em `mem0ai==2.2.1`:**
-  - `vector_store`: `pgvector` (`embedding_model_dims=384`)
-  - `embedder`: `fastembed` (`BAAI/bge-small-en-v1.5`, 384 dimensões)
-  - `llm`: `ollama` (padrão local, `DS-02`/`D-25`, com `ollama_base_url`; `aws_bedrock` também suportado na versão instalada)
-- **Filtro anti-gabarito (`RF-18`, `FN-02`):** dupla camada (melhor esforço): `filter_messages_for_long_memory` descarta blocos de questão/alternativas e marcadores de gabarito antes de `add(...)`, e `CUSTOM_FACT_EXTRACTION_PROMPT` proíbe o extrator de gravar questões ou gabaritos.
-- **Inicialização preguiçosa e degradação graciosa (`RNF-08`, `RNF-11`):** o cliente `Memory.from_config(...)` é criado sob demanda na 1ª operação; qualquer falha (download do modelo, timeout, Postgres fora) gera log JSON sem credenciais/URL e devolve `[]` / `False`, mantendo o chat operacional.
-- **Procedimento de manutenção e exclusão (`D-46`, `AM-08`, `RNF-30`, conferido em `mem0ai==2.2.1`):**
-  - Assinaturas verificadas em `mem0.Memory` (`mem0ai==2.2.1`):
-    - `get_all(*, filters={"user_id": "<user_id>"}, top_k=20)` — lista fatos do aluno;
-    - `delete(memory_id)` — remove um fato contaminado específico;
-    - `delete_all(user_id="<user_id>")` — apaga toda a memória longa do aluno (`RNF-30`).
-  - Execução via adaptador `Mem0LongMemory`:
-    ```python
-    from app.config import get_settings
-    from app.infrastructure.mem0_long_memory import Mem0LongMemory
+- **Isolamento de banco (`D-21`, `AM-19`):** a `agent-api` recebe **somente** `MEMORY_DATABASE_URL`, do banco `memory` com o usuário `memory_app` (extensão `vector`), sem credencial para o banco `study`. A URL é entregue inteira ao `pgvector` (`connection_string`): senha com `%XX` e `?sslmode=require` (`D-34`) chegam ao libpq como escritos.
+- **Isolamento por aluno (`INV-45`):** as operações por usuário só aceitam `user_id` no formato `[A-Za-z0-9][A-Za-z0-9_-]{0,127}` (os ids da `study-api` são UUID). Isso recusa `*`, que no Mem0 é curinga e leria ou apagaria todos os alunos.
 
-    mem = Mem0LongMemory(get_settings())
-    fatos = mem.list_memories("user-id")          # lista com id e texto
-    mem.delete_memory("memory-id-contaminado")    # apaga fato específico (D-46)
-    mem.delete_all_memories("user-id")            # exclusão completa do aluno (RNF-30)
-    ```
-- **Validação manual fora dos testes automatizados (`RNF-28`, `Q-05`):**
-  1. Com Postgres (`memory` + extensão `vector`) e Ollama ativos, executar `remember` com `"Confundo S3 com EBS"` e `"Minha prova é dia 20"`.
-  2. Em conversa nova (outro `thread_id`, mesmo `user_id`), chamar `recall(user_id, "armazenamento S3 EBS e data da prova")` e conferir se os fatos em pt-BR são recuperados com qualidade aceitável (`Q-05`).
+### 4.1 Dependências e provedores
+
+O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falha com `ImportError`, a degradação engole o erro e a memória nunca inicializa. Fixados no `pyproject.toml`: `mem0ai==2.2.1`, `fastembed==0.9.1`, `psycopg[binary,pool]==3.3.9`, `psycopg-pool==3.3.3`, `ollama==0.6.5`. Um teste de smoke executa o `from_config` real com os três provedores.
+
+| Papel | Provedor | Configuração |
+|---|---|---|
+| `vector_store` | `pgvector` | `embedding_model_dims=384` |
+| `embedder` | `fastembed` | `BAAI/bge-small-en-v1.5` (384); baixado do Hugging Face na 1ª inicialização (cache em `FASTEMBED_CACHE_PATH`) |
+| `llm` | `ollama` | `DS-02`/`D-25`, `OLLAMA_BASE_URL`. `aws_bedrock` existe no Mem0, mas **exige `boto3`, que não está nas dependências**, e não recebe o timeout abaixo |
+
+### 4.2 Privacidade (`RNF-03`, `RNF-30`, `D-43`)
+
+- **Telemetria desligada:** o adaptador força `MEM0_TELEMETRY=False` antes do `import mem0` (o padrão envia eventos ao PostHog e cria a coleção `mem0migrations`).
+- **Histórico em memória:** `history_db_path=":memory:"`. O padrão `~/.mem0/history.db` guarda falas e fatos que o `delete_all` não apaga. O que fica em RAM (histórico de operações e até 10 falas por aluno, usadas como contexto da próxima extração) **só some quando o processo reinicia**: após excluir um aluno, reiniciar a `agent-api`.
+- **O que sai para o LLM extrator:** só as falas do aluno aprovadas pelo filtro (cortadas em 2000 caracteres), até 10 falas anteriores dele e os fatos já gravados parecidos. Com Ollama fica na máquina; com Bedrock, **sai da máquina** (provedor de nuvem, `D-31`).
+- **Logs:** o adaptador registra só `operation` e `error_type`; os loggers `mem0` e `psycopg` (inclusive `psycopg.pool`) ficam silenciados, porque registram a mensagem da exceção e às vezes texto do aluno.
+
+### 4.3 Filtro anti-gabarito (`RF-18`, `FN-02`, melhor esforço)
+
+1. **Só mensagens `human`** seguem para o `add`; respostas do Tutor nunca são enviadas.
+2. `contains_question_or_answer_key` normaliza o texto (NFKC, sem acento, markdown e aspas) e descarta blocos de alternativas (duas ou mais, nos formatos `A)`, `(A)`, `A.`, `A:`, `A -`), JSON de questão e marcadores (`correct_keys`/`correctKeys`, `why_wrong`/`whyWrong`, gabarito ou resposta seguidos de letra, "resposta correta é", "letra B"). Vale também para os fatos devolvidos pelo `recall`.
+3. `custom_instructions` (configuração) e `prompt=` (no `add`) instruem o extrator a não gravar questões nem gabaritos.
+
+É heurística: um gabarito escrito em prosa livre pelo aluno passa.
+
+### 4.4 Inicialização, prazos e degradação (`RNF-08`, `RNF-11`)
+
+- O cliente é criado sob demanda, com lock (chamadas concorrentes esperam o init em andamento, dentro do prazo). Se falhar, há nova tentativa após `LONG_MEMORY_INIT_RETRY_SECONDS`.
+- Cada operação roda em thread daemon com prazo; falha ou estouro devolve `[]` / `False`.
+
+| Variável | Padrão | Vale para |
+|---|---|---|
+| `LONG_MEMORY_TIMEOUT_SECONDS` | 3 | `recall`, `list_memories` |
+| `LONG_MEMORY_WRITE_TIMEOUT_SECONDS` | 10 | `remember`, `delete_memory`, `delete_all_memories` |
+| `LONG_MEMORY_LLM_TIMEOUT_SECONDS` | 30 | cliente HTTP do Ollama |
+| `LONG_MEMORY_INIT_RETRY_SECONDS` | 30 | intervalo entre tentativas de init |
+
+- No máximo **4 leituras e 2 escritas** em andamento por instância; acima disso a chamada degrada na hora, sem fila, para não acumular threads penduradas.
+- `False` por prazo significa **não confirmado**: a thread continua e a escrita ainda pode ser concluída. Num `delete`, conferir com `list_memories` e repetir.
+- A 1ª chamada pode estourar o prazo enquanto o modelo é baixado e carregado; o init continua e as seguintes o aproveitam.
+- Um Postgres que para de responder libera a vaga pelo timeout do pool (30 s). Uma conexão já aberta que trava na rede pode segurar a vaga até o timeout do TCP.
+
+### 4.5 Manutenção e exclusão (`D-46`, `AM-08`, `RNF-30`)
+
+- Assinaturas conferidas em `mem0.Memory` (`mem0ai==2.2.1`):
+  - `get_all(*, filters={"user_id": ...}, top_k=...)`: o padrão do Mem0 é 20; o adaptador pede `top_k=10000` para que nenhum fato contaminado fique invisível;
+  - `delete(memory_id)`: remove um fato; **não confere o dono**;
+  - `delete_all(user_id=...)`: apaga a memória longa do aluno.
+- Execução por quem opera, no processo da `agent-api` (`delete_memory` **não é exposto por HTTP**):
+
+  ```python
+  from app.config import get_settings
+  from app.infrastructure.mem0_long_memory import Mem0LongMemory
+
+  mem = Mem0LongMemory(get_settings())
+  fatos = mem.list_memories("user-id")          # lista com id e texto
+  mem.delete_memory("memory-id-contaminado")    # apaga fato específico (D-46)
+  mem.delete_all_memories("user-id")            # exclusão completa do aluno (RNF-30)
+  ```
+
+  Num processo novo a 1ª chamada inclui a inicialização: se devolver `[]` ou `False`, repetir após alguns segundos ou aumentar os prazos pelas variáveis acima.
+
+### 4.6 Pendências e validação manual
+
+| Pendência | Onde resolver |
+|---|---|
+| Chamar `remember` **fora do caminho da resposta** do `/chat` (tarefa em segundo plano) e `recall` dentro do prazo curto. | #33, #34 |
+| Nunca expor `delete_memory` por HTTP (não confere o dono). | #33, #34 |
+| Medir o recall em pt-BR (`Q-05`): com Postgres (`memory` + `vector`) e Ollama ativos, `remember` de "Confundo S3 com EBS" e "Minha prova é dia 20"; em conversa nova (outro `thread_id`, mesmo `user_id`), `recall(user_id, "armazenamento S3 EBS e data da prova")` (`RNF-28`). | validação manual |
+| Postgres/pgvector e extração real pelo Ollama não verificados; conferir que `memory_app` encontra a extensão `vector` já criada. | #44, Fase 6 |
 
 ## 5. Decisões relacionadas
 
