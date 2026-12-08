@@ -1,0 +1,55 @@
+"""Portas (`Protocol`) da camada de aplicação da agent-api (ADR-0003, ADR-0008, RNF-22)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Protocol
+
+from app.domain.memory import (
+    ChatMessage,
+    ConversationState,
+    MemoryLoadResult,
+    MockExamDraft,
+    ThreadOwnershipStatus,
+)
+
+
+class Clock(Protocol):
+    """Relógio injetável em UTC (RNF-15)."""
+
+    def now(self) -> datetime: ...
+
+
+class ShortMemory(Protocol):
+    """Porta da memória curta, vínculo `thread_id ↔ user_id`, estado A1 e rascunho de simulado.
+
+    Contrato de falha (DS-03, RNF-11):
+    - Nenhum método deve propagar exceção de conexão/timeout do Redis para fora do adaptador.
+    - Em falha do Redis, leituras retornam `available=False` / `"unavailable"` e escritas
+      retornam `False` (falha fechada para prática de questões e envio de simulados).
+    - Rascunho ilegível também é `(False, None)`: `(True, None)` significa só "não existe".
+
+    Vínculo (INV-65): só `bind_thread_owner` cria dono; `verify_thread_owner` apenas lê.
+    `"unowned"` (thread sem dono) é aceitável só no cadastro, sem `user_id`; com `user_id`,
+    vale como recusa. `user_id=None` em thread com dono é `"mismatch"`.
+    """
+
+    def load(self, thread_id: str) -> MemoryLoadResult: ...
+    def save(self, thread_id: str, messages: Sequence[ChatMessage]) -> bool: ...
+    def bind_thread_owner(self, thread_id: str, user_id: str) -> ThreadOwnershipStatus: ...
+    def verify_thread_owner(self, thread_id: str, user_id: str | None) -> ThreadOwnershipStatus: ...
+    def get_state(self, thread_id: str) -> tuple[bool, ConversationState]: ...
+    def set_state(self, thread_id: str, state: ConversationState) -> bool: ...
+    def save_mock_draft(self, draft: MockExamDraft) -> bool:
+        """Cria o rascunho (início do simulado); mescla, sem apagar respostas já gravadas."""
+        ...
+
+    def save_answer(self, draft: MockExamDraft, question_id: str, selected: Sequence[str]) -> bool:
+        """Grava só a resposta de `question_id`, atomicamente; `draft.answers` é ignorado."""
+        ...
+
+    def load_mock_draft(
+        self, user_id: str, mock_exam_id: str
+    ) -> tuple[bool, MockExamDraft | None]: ...
+    def delete_mock_draft(self, user_id: str, mock_exam_id: str) -> bool: ...
