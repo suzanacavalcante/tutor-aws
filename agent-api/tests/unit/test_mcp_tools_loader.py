@@ -1,14 +1,19 @@
 """Testes da carga das tools MCP com retry/backoff e chamadas fora do laço do LLM (#32).
 
-Todos os testes rodam 100% sem rede externa, usando um servidor `FastMCP` real em processo
-via `httpx.ASGITransport` (protocolo `streamable-http` real).
+Todos os testes rodam 100% sem rede externa: o servidor é o `create_mcp_server` do `mcp-server`
+deste repositório (com gateway fake), em processo, via `httpx.ASGITransport`. Assim os nomes, os
+schemas e a validação das tools são os reais.
 """
 
 from __future__ import annotations
 
 import asyncio
+import importlib
+import json
 import logging
+import sys
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -35,6 +40,8 @@ class SwitchableASGITransport(httpx.AsyncBaseTransport):
         self._inner = httpx.ASGITransport(app=asgi_app)
         self.online = online
         self.fail_next_calls = 0
+        self.lose_tool_responses = 0
+        self.hang = False
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if not self.online:
@@ -42,44 +49,119 @@ class SwitchableASGITransport(httpx.AsyncBaseTransport):
         if self.fail_next_calls > 0:
             self.fail_next_calls -= 1
             raise httpx.ConnectError("MCP server reiniciando (simulado)", request=request)
-        return await self._inner.handle_async_request(request)
+        if self.hang:
+            await asyncio.Event().wait()
+        response = await self._inner.handle_async_request(request)
+        if self.lose_tool_responses > 0 and _is_tool_call(request):
+            # o servidor já executou a tool; só a resposta se perde (P-03)
+            self.lose_tool_responses -= 1
+            raise httpx.ReadError("resposta perdida (simulado)", request=request)
+        return response
 
     async def aclose(self) -> None:
         await self._inner.aclose()
 
 
-def _build_fake_mcp_server(*, include_tools: bool = True) -> FastMCP:
-    server = FastMCP("fake-tutor-mcp", stateless_http=True, json_response=True)
+def _is_tool_call(request: httpx.Request) -> bool:
+    return bool(request.content) and json.loads(request.content).get("method") == "tools/call"
 
-    if include_tools:
 
-        @server.tool()
-        async def get_progress(user_id: str) -> dict[str, Any]:
-            return {
-                "user_id": user_id,
-                "readiness": 0.68,
-                "queue_preview": [{"question_id": "q-1", "box": 2}],
-                "mock_history": [],
-                "server_time": "2026-12-08T12:00:00Z",
-            }
+def _load_real_create_mcp_server() -> Any:
+    """Importa `create_mcp_server` do `mcp-server`, cujo pacote também se chama `app`."""
 
-        @server.tool()
-        async def submit_mock_exam(
-            user_id: str,
-            mock_exam_id: str,
-            answers: list[dict[str, Any]],
-            finish_mode: str = "manual",
-        ) -> dict[str, Any]:
-            return {
+    def app_modules() -> dict[str, Any]:
+        return {n: m for n, m in sys.modules.items() if n == "app" or n.startswith("app.")}
+
+    saved = app_modules()
+    for name in saved:
+        del sys.modules[name]
+    mcp_server_dir = str(Path(__file__).resolve().parents[3] / "mcp-server")
+    sys.path.insert(0, mcp_server_dir)
+    try:
+        return importlib.import_module("app.mcp.server").create_mcp_server
+    finally:
+        sys.path.remove(mcp_server_dir)
+        for name in app_modules():
+            del sys.modules[name]
+        sys.modules.update(saved)
+
+
+create_real_mcp_server = _load_real_create_mcp_server()
+
+
+class FakeStudyGateway:
+    """Study API fake atrás do `mcp-server` real; registra cada execução."""
+
+    def __init__(self) -> None:
+        self.progress_calls: list[str] = []
+        self.submissions: list[dict[str, Any]] = []
+        self.progress_error: Exception | None = None
+
+    def get_progress(self, user_id: str) -> dict[str, Any]:
+        self.progress_calls.append(user_id)
+        if self.progress_error is not None:
+            raise self.progress_error
+        return {
+            "user_id": user_id,
+            "readiness": 0.68,
+            "queue_preview": [{"question_id": "q-1", "box": 2}],
+            "mock_history": [],
+            "server_time": "2026-12-08T12:00:00Z",
+        }
+
+    def submit_mock_exam(
+        self,
+        user_id: str,
+        mock_exam_id: str,
+        *,
+        answers: dict[str, list[str]],
+        finish_mode: str = "manual",
+    ) -> dict[str, Any]:
+        self.submissions.append(
+            {
                 "user_id": user_id,
                 "mock_exam_id": mock_exam_id,
+                "answers": answers,
                 "finish_mode": finish_mode,
-                "submitted_count": len(answers),
-                "score": 780,
-                "passed": True,
             }
+        )
+        return {"mock_exam_id": mock_exam_id, "score": 780, "passed": True}
 
-    return server
+
+def _build_fake_mcp_server(gateway: FakeStudyGateway | None = None) -> FastMCP:
+    return create_real_mcp_server(gateway or FakeStudyGateway())
+
+
+def _submit_args(**overrides: Any) -> dict[str, Any]:
+    return {
+        "user_id": "user-42",
+        "mock_exam_id": "exam-1",
+        "answers": {"q-1": ["A"]},
+        "finish_mode": "automatic",
+        **overrides,
+    }
+
+
+@asynccontextmanager
+async def _loaded_manager(gateway: FakeStudyGateway, **settings: Any):
+    """Manager já carregado; o backoff fica parado para só contar recargas pedidas por chamadas."""
+
+    async def never_wake(_seconds: float) -> None:
+        await asyncio.Event().wait()
+
+    fake_mcp = _build_fake_mcp_server(gateway)
+    transport = SwitchableASGITransport(fake_mcp.streamable_http_app())
+    manager = MCPToolManager(
+        _test_settings(**settings),
+        httpx_client_factory=_make_httpx_factory(transport),
+        sleep_fn=never_wake,
+    )
+    async with fake_mcp.session_manager.run():
+        try:
+            assert await manager.reload()
+            yield manager, transport
+        finally:
+            await manager.stop()
 
 
 def _make_httpx_factory(transport: SwitchableASGITransport):
@@ -94,13 +176,16 @@ def _make_httpx_factory(transport: SwitchableASGITransport):
     return factory
 
 
-def _test_settings() -> Settings:
+def _test_settings(**overrides: Any) -> Settings:
     return Settings(
-        MCP_SERVER_URL="http://127.0.0.1:8002/mcp",
-        MCP_STARTUP_INITIAL_BACKOFF_SECONDS=0.02,
-        MCP_STARTUP_MAX_BACKOFF_SECONDS=0.08,
-        MCP_REQUEST_TIMEOUT_SECONDS=5.0,
-        MCP_SSE_READ_TIMEOUT_SECONDS=5.0,
+        **{
+            "MCP_SERVER_URL": "http://127.0.0.1:8002/mcp",
+            "MCP_STARTUP_INITIAL_BACKOFF_SECONDS": 0.02,
+            "MCP_STARTUP_MAX_BACKOFF_SECONDS": 0.08,
+            "MCP_REQUEST_TIMEOUT_SECONDS": 5.0,
+            "MCP_SSE_READ_TIMEOUT_SECONDS": 5.0,
+            **overrides,
+        }
     )
 
 
@@ -168,12 +253,32 @@ def test_config_valida_mcp_server_url() -> None:
         Settings(MCP_SERVER_URL="http:///mcp")
 
 
+@pytest.mark.parametrize(
+    "url",
+    ["http://user:s3nha@mcp:8002/mcp", "http://user@mcp:8002/mcp", "http://:s3nha@mcp:8002/mcp"],
+)
+def test_config_recusa_credenciais_em_mcp_server_url(url: str) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        Settings(MCP_SERVER_URL=url)
+    assert "s3nha" not in str(excinfo.value)
+
+
+def test_config_backoff_inicial_segue_p03(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MCP_STARTUP_INITIAL_BACKOFF_SECONDS", raising=False)
+    monkeypatch.delenv("MCP_STARTUP_MAX_BACKOFF_SECONDS", raising=False)
+    settings = Settings()
+    assert settings.mcp_startup_initial_backoff_seconds == 2.0
+    assert settings.mcp_startup_max_backoff_seconds == 30.0
+
+
 # --- Testes integrados em processo (FastMCP real via ASGITransport, sem rede) ---
 
 
 def test_startup_sucesso_imediato_e_chamadas_fora_do_laco_do_llm() -> None:
+    gateway = FakeStudyGateway()
+
     async def run() -> None:
-        fake_mcp = _build_fake_mcp_server()
+        fake_mcp = _build_fake_mcp_server(gateway)
         asgi_mcp = fake_mcp.streamable_http_app()
         transport = SwitchableASGITransport(asgi_mcp, online=True)
         manager = MCPToolManager(
@@ -190,12 +295,12 @@ def test_startup_sucesso_imediato_e_chamadas_fora_do_laco_do_llm() -> None:
             assert health.json() == {
                 "status": "ok",
                 "tools_loaded": True,
-                "tools_count": 2,
+                "tools_count": 11,
             }
 
             # Tools prontas para o grafo LangGraph
             tool_names = {tool.name for tool in manager.get_tools()}
-            assert tool_names == {"get_progress", "submit_mock_exam"}
+            assert {"get_progress", "submit_mock_exam"} <= tool_names
 
             # Chamada direta de get_progress via HTTP GET /progress/{user_id} (ADR-0012)
             progress = await client.get("/progress/user-42")
@@ -206,19 +311,9 @@ def test_startup_sucesso_imediato_e_chamadas_fora_do_laco_do_llm() -> None:
             assert body["server_time"] == "2026-12-08T12:00:00Z"
 
             # Chamada direta de submit_mock_exam fora do laço do LLM (ADR-0014)
-            mock_result = await manager.call_tool(
-                "submit_mock_exam",
-                {
-                    "user_id": "user-42",
-                    "mock_exam_id": "exam-1",
-                    "answers": [{"question_id": "q-1", "selected": ["A"]}],
-                    "finish_mode": "auto",
-                },
-            )
-            assert mock_result["mock_exam_id"] == "exam-1"
-            assert mock_result["finish_mode"] == "auto"
-            assert mock_result["submitted_count"] == 1
+            mock_result = await manager.call_tool("submit_mock_exam", _submit_args())
             assert mock_result["passed"] is True
+            assert gateway.submissions == [_submit_args()]
 
             # Tool inexistente levanta MCPToolNotFoundError
             with pytest.raises(MCPToolNotFoundError):
@@ -374,7 +469,7 @@ def test_queda_persistente_reativa_retry_e_volta_para_503_ate_recuperar() -> Non
 
 def test_servidor_mcp_sem_tools_nao_marca_tools_loaded() -> None:
     async def run() -> None:
-        empty_mcp = _build_fake_mcp_server(include_tools=False)
+        empty_mcp = FastMCP("empty", stateless_http=True, json_response=True)
         asgi_mcp = empty_mcp.streamable_http_app()
         transport = SwitchableASGITransport(asgi_mcp, online=True)
         manager = MCPToolManager(
@@ -387,5 +482,191 @@ def test_servidor_mcp_sem_tools_nao_marca_tools_loaded() -> None:
             assert loaded is False
             assert manager.tools_loaded is False
             assert manager.status.last_error_type == "RuntimeError"
+
+    asyncio.run(run())
+
+
+# --- Contrato real de `submit_mock_exam` ---
+
+
+def test_contrato_real_recusa_answers_em_lista_sem_executar_nem_recarregar() -> None:
+    gateway = FakeStudyGateway()
+
+    async def run() -> None:
+        async with _loaded_manager(gateway) as (manager, _):
+            attempts = manager.status.attempts
+            as_list = [{"question_id": "q-1", "selected": ["A"]}]
+            with pytest.raises(MCPToolCallError):
+                await manager.call_tool("submit_mock_exam", _submit_args(answers=as_list))
+
+            rejected = await manager.call_tool("submit_mock_exam", _submit_args(finish_mode="auto"))
+            assert rejected["status"] == 422
+
+            assert gateway.submissions == []
+            assert manager.status.attempts == attempts
+            assert manager.tools_loaded is True
+
+    asyncio.run(run())
+
+
+# --- Repetição de chamadas (P-03) ---
+
+
+def test_escrita_com_resposta_perdida_executa_uma_unica_vez() -> None:
+    gateway = FakeStudyGateway()
+
+    async def run() -> None:
+        async with _loaded_manager(gateway, MCP_REQUEST_TIMEOUT_SECONDS=0.5) as (
+            manager,
+            transport,
+        ):
+            attempts = manager.status.attempts
+            transport.lose_tool_responses = 1
+            with pytest.raises(MCPToolCallError):
+                await manager.call_tool("submit_mock_exam", _submit_args())
+
+            assert len(gateway.submissions) == 1
+            # o transporte falhou: recarrega, mas não reenvia
+            assert manager.status.attempts == attempts + 1
+
+    asyncio.run(run())
+
+
+def test_leitura_com_resposta_perdida_repete_uma_vez() -> None:
+    gateway = FakeStudyGateway()
+
+    async def run() -> None:
+        async with _loaded_manager(gateway, MCP_REQUEST_TIMEOUT_SECONDS=0.5) as (
+            manager,
+            transport,
+        ):
+            transport.lose_tool_responses = 1
+            result = await manager.call_tool("get_progress", {"user_id": "user-1"})
+            assert result["user_id"] == "user-1"
+            assert gateway.progress_calls == ["user-1", "user-1"]
+
+    asyncio.run(run())
+
+
+def test_erro_da_propria_tool_nao_repete_nem_recarrega() -> None:
+    gateway = FakeStudyGateway()
+    gateway.progress_error = RuntimeError("falha interna")
+
+    async def run() -> None:
+        async with _loaded_manager(gateway) as (manager, _):
+            attempts = manager.status.attempts
+            with pytest.raises(MCPToolCallError):
+                await manager.call_tool("get_progress", {"user_id": "user-1"})
+            assert gateway.progress_calls == ["user-1"]
+            assert manager.status.attempts == attempts
+
+    asyncio.run(run())
+
+
+# --- Single-flight, timeouts, backoff e encerramento ---
+
+
+def test_falhas_concorrentes_compartilham_uma_unica_recarga() -> None:
+    async def run() -> None:
+        async with _loaded_manager(FakeStudyGateway()) as (manager, transport):
+            attempts = manager.status.attempts
+            transport.online = False
+            results = await asyncio.gather(
+                *(manager.call_tool("get_progress", {"user_id": f"u-{i}"}) for i in range(10)),
+                return_exceptions=True,
+            )
+            assert all(isinstance(r, MCPToolCallError) for r in results)
+            assert manager.status.attempts == attempts + 1
+
+    asyncio.run(run())
+
+
+def test_cancelar_um_chamador_nao_cancela_a_recarga_compartilhada() -> None:
+    async def run() -> None:
+        async with _loaded_manager(FakeStudyGateway()) as (manager, _):
+            first = asyncio.create_task(manager.reload())
+            second = asyncio.create_task(manager.reload())
+            await asyncio.sleep(0)
+            first.cancel()
+            assert await second is True
+
+    asyncio.run(run())
+
+
+def test_timeout_na_carga_com_mcp_pendurado() -> None:
+    async def run() -> None:
+        async with _loaded_manager(FakeStudyGateway(), MCP_REQUEST_TIMEOUT_SECONDS=0.2) as (
+            manager,
+            transport,
+        ):
+            transport.hang = True
+            assert await asyncio.wait_for(manager.reload(), timeout=3.0) is False
+            assert manager.status.last_error_type == "TimeoutError"
+
+    asyncio.run(run())
+
+
+def test_timeout_na_chamada_com_mcp_pendurado() -> None:
+    async def run() -> None:
+        async with _loaded_manager(FakeStudyGateway(), MCP_REQUEST_TIMEOUT_SECONDS=0.2) as (
+            manager,
+            transport,
+        ):
+            transport.hang = True
+            with pytest.raises(MCPToolCallError):
+                await asyncio.wait_for(
+                    manager.call_tool("submit_mock_exam", _submit_args()), timeout=3.0
+                )
+
+    asyncio.run(run())
+
+
+def test_loop_de_carga_dorme_o_backoff_calculado() -> None:
+    delays: list[float] = []
+
+    async def run() -> None:
+        enough = asyncio.Event()
+
+        async def record_sleep(seconds: float) -> None:
+            delays.append(seconds)
+            if len(delays) == 5:
+                enough.set()
+                await asyncio.Event().wait()
+
+        transport = SwitchableASGITransport(
+            _build_fake_mcp_server().streamable_http_app(), online=False
+        )
+        manager = MCPToolManager(
+            _test_settings(
+                MCP_STARTUP_INITIAL_BACKOFF_SECONDS=2.0, MCP_STARTUP_MAX_BACKOFF_SECONDS=10.0
+            ),
+            httpx_client_factory=_make_httpx_factory(transport),
+            sleep_fn=record_sleep,
+        )
+        manager.start()
+        try:
+            await asyncio.wait_for(enough.wait(), timeout=3.0)
+        finally:
+            await manager.stop()
+
+    asyncio.run(run())
+    assert delays == [2.0, 4.0, 8.0, 10.0, 10.0]
+
+
+def test_stop_cancela_a_carga_em_andamento() -> None:
+    async def run() -> None:
+        transport = SwitchableASGITransport(_build_fake_mcp_server().streamable_http_app())
+        transport.hang = True
+        manager = MCPToolManager(
+            _test_settings(), httpx_client_factory=_make_httpx_factory(transport)
+        )
+        manager.start()
+        await _wait_until(lambda: manager.status.attempts == 1)
+        loader_tasks = [t for t in asyncio.all_tasks() if t.get_name().startswith("agent-api-mcp-")]
+        assert len(loader_tasks) == 2
+
+        await asyncio.wait_for(manager.stop(), timeout=1.0)
+
+        assert all(task.cancelled() for task in loader_tasks)
 
     asyncio.run(run())

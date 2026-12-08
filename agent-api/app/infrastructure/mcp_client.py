@@ -8,16 +8,19 @@ do LLM (`call_tool`, ex.: `get_progress` e `submit_mock_exam`).
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
+import httpx
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from mcp.shared.exceptions import McpError
+from mcp.types import CONNECTION_CLOSED
 
 from app.config import Settings
 from app.domain.mcp import (
+    READ_ONLY_TOOLS,
     MCPServerStatus,
     MCPToolCallError,
     MCPToolNotFoundError,
@@ -39,15 +42,27 @@ def _root_error_type(exc: BaseException) -> str:
     return type(current).__name__
 
 
+def _is_transport_error(exc: BaseException) -> bool:
+    """Distingue falha de transporte/timeout de erro devolvido pela própria tool."""
+    if isinstance(exc, BaseExceptionGroup):
+        return any(_is_transport_error(inner) for inner in exc.exceptions)
+    if isinstance(exc, McpError):
+        return exc.error.code in (CONNECTION_CLOSED, httpx.codes.REQUEST_TIMEOUT)
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.is_server_error
+    return isinstance(exc, (httpx.TransportError, TimeoutError, ConnectionError))
+
+
 class MCPToolManager:
     """Gerencia a carga não bloqueante, prontidão (`tools_loaded`) e chamadas diretas ao MCP.
 
     Estratégia de reconexão/recarga se o `mcp-server` reiniciar:
     - O `MultiServerMCPClient` abre uma sessão `streamable_http` nova por chamada de tool.
-    - Se `call_tool` falhar, o gerenciador executa uma recarga única sob `asyncio.Lock`
-      (*single-flight*) e repete a chamada uma vez; se a recarga também falhar, marca
-      `tools_loaded = False`, reativa a tarefa de retry em segundo plano e levanta
-      `MCPToolCallError` (503 na borda HTTP).
+    - Falha de transporte ou timeout em `call_tool` dispara uma recarga; chamadas concorrentes
+      aguardam a mesma recarga (*single-flight*). Se ela falhar, marca `tools_loaded = False`
+      e reativa o retry em segundo plano.
+    - Só tools de `READ_ONLY_TOOLS` são repetidas (uma vez). Uma escrita pode ter sido executada
+      com a resposta perdida, então levanta `MCPToolCallError` sem repetir (P-03).
     """
 
     def __init__(
@@ -69,7 +84,7 @@ class MCPToolManager:
         self._attempts: int = 0
         self._last_error_type: str | None = None
 
-        self._reload_lock = asyncio.Lock()
+        self._reload_task: asyncio.Task[bool] | None = None
         self._startup_task: asyncio.Task[None] | None = None
         self._stopped: bool = False
 
@@ -108,90 +123,96 @@ class MCPToolManager:
         return list(tools)
 
     async def reload(self) -> bool:
-        """Tenta recarregar as tools sob lock (*single-flight*). Nunca propaga exceção."""
-        async with self._reload_lock:
-            self._attempts += 1
-            attempt = self._attempts
-            try:
-                tools = await self._fetch_tools_once()
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:
-                error_type = _root_error_type(exc)
-                self._tools = []
-                self._tools_by_name = {}
-                self._tools_loaded = False
-                self._last_error_type = error_type
-                logger.warning(
-                    "mcp tools load failed",
-                    extra={
-                        "attempt": attempt,
-                        "error_type": error_type,
-                        "tools_loaded": False,
-                    },
-                )
-                return False
+        """Recarrega as tools; quem chega durante uma recarga recebe o resultado dela.
 
-            self._tools = tools
-            self._tools_by_name = {tool.name: tool for tool in tools}
-            self._tools_loaded = True
-            self._last_error_type = None
-            logger.info(
-                "mcp tools loaded",
+        Nunca propaga erro da carga.
+        """
+        task = self._reload_task
+        if task is None or task.done():
+            task = asyncio.create_task(self._load_tools(), name="agent-api-mcp-reload")
+            self._reload_task = task
+        # shield: cancelar um chamador não pode cancelar a recarga dos demais
+        return await asyncio.shield(task)
+
+    async def _load_tools(self) -> bool:
+        self._attempts += 1
+        attempt = self._attempts
+        try:
+            tools = await self._fetch_tools_once()
+        except Exception as exc:
+            error_type = _root_error_type(exc)
+            self._tools = []
+            self._tools_by_name = {}
+            self._tools_loaded = False
+            self._last_error_type = error_type
+            logger.warning(
+                "mcp tools load failed",
                 extra={
                     "attempt": attempt,
-                    "tools_count": len(tools),
-                    "tool_names": sorted(self._tools_by_name.keys()),
-                    "tools_loaded": True,
+                    "error_type": error_type,
+                    "tools_loaded": False,
                 },
             )
-            return True
+            return False
+
+        self._tools = tools
+        self._tools_by_name = {tool.name: tool for tool in tools}
+        self._tools_loaded = True
+        self._last_error_type = None
+        logger.info(
+            "mcp tools loaded",
+            extra={
+                "attempt": attempt,
+                "tools_count": len(tools),
+                "tool_names": sorted(self._tools_by_name.keys()),
+                "tools_loaded": True,
+            },
+        )
+        return True
 
     def start(self) -> None:
         """Inicia a carga em segundo plano sem bloquear a subida da API."""
         self._stopped = False
         self._ensure_startup_task()
 
-    def _ensure_startup_task(self) -> None:
+    def _ensure_startup_task(self, *, failed_attempts: int = 0) -> None:
         if self._stopped:
             return
         if self._startup_task is not None and not self._startup_task.done():
             return
         self._startup_task = asyncio.create_task(
-            self._startup_loop(),
+            self._startup_loop(failed_attempts),
             name="agent-api-mcp-tools-loader",
         )
 
-    async def _startup_loop(self) -> None:
-        loop_attempt = 0
+    async def _startup_loop(self, failed_attempts: int) -> None:
         while not self._stopped and not self._tools_loaded:
-            loop_attempt += 1
-            loaded = await self.reload()
-            if loaded or self._stopped:
+            if failed_attempts:
+                delay = calculate_backoff_seconds(
+                    failed_attempts,
+                    initial_seconds=self._settings.mcp_startup_initial_backoff_seconds,
+                    max_seconds=self._settings.mcp_startup_max_backoff_seconds,
+                )
+                logger.info(
+                    "mcp tools retry scheduled",
+                    extra={"attempt": self._attempts, "next_retry_seconds": delay},
+                )
+                await self._sleep(delay)
+                if self._stopped or self._tools_loaded:
+                    return
+            if await self.reload():
                 return
-            delay = calculate_backoff_seconds(
-                loop_attempt,
-                initial_seconds=self._settings.mcp_startup_initial_backoff_seconds,
-                max_seconds=self._settings.mcp_startup_max_backoff_seconds,
-            )
-            logger.info(
-                "mcp tools retry scheduled",
-                extra={
-                    "attempt": self._attempts,
-                    "next_retry_seconds": delay,
-                },
-            )
-            await self._sleep(delay)
+            failed_attempts += 1
 
     async def stop(self) -> None:
-        """Cancela a tarefa de carga em segundo plano no encerramento da aplicação."""
+        """Cancela as tarefas de carga no encerramento da aplicação."""
         self._stopped = True
-        task = self._startup_task
+        tasks = [t for t in (self._startup_task, self._reload_task) if t and not t.done()]
         self._startup_task = None
-        if task is not None and not task.done():
+        self._reload_task = None
+        for task in tasks:
             task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     def get_tools(self) -> list[Any]:
         """Devolve as tools carregadas para o grafo LangGraph."""
@@ -217,26 +238,32 @@ class MCPToolManager:
 
         try:
             return await self._invoke_tool(tool, arguments)
-        except asyncio.CancelledError:
-            raise
         except MCPToolCallError:
             raise
         except Exception as first_exc:
-            error_type = _root_error_type(first_exc)
+            transport_failure = _is_transport_error(first_exc)
             logger.warning(
-                "mcp direct tool call failed; attempting reload",
+                "mcp direct tool call failed",
                 extra={
                     "tool_name": tool_name,
-                    "error_type": error_type,
+                    "error_type": _root_error_type(first_exc),
+                    "transport_failure": transport_failure,
                 },
             )
+            if not transport_failure:
+                raise MCPToolCallError(f"A tool MCP '{tool_name}' devolveu erro.") from first_exc
 
-        reloaded = await self.reload()
-        if not reloaded:
-            self._ensure_startup_task()
-            raise MCPToolCallError(
-                f"Falha ao executar tool MCP '{tool_name}' e ao reconectar ao servidor MCP."
-            )
+            if not await self.reload():
+                # a carga acabou de falhar: o loop espera o backoff antes de tentar de novo
+                self._ensure_startup_task(failed_attempts=1)
+                raise MCPToolCallError(
+                    f"Falha ao executar tool MCP '{tool_name}' e ao reconectar ao servidor MCP."
+                ) from first_exc
+
+            if tool_name not in READ_ONLY_TOOLS:
+                raise MCPToolCallError(
+                    f"Resultado incerto da tool MCP '{tool_name}'; a chamada não foi repetida."
+                ) from first_exc
 
         refreshed_tool = self._tools_by_name.get(tool_name)
         if refreshed_tool is None:
@@ -244,18 +271,12 @@ class MCPToolManager:
 
         try:
             return await self._invoke_tool(refreshed_tool, arguments)
-        except asyncio.CancelledError:
-            raise
         except MCPToolCallError:
             raise
         except Exception as retry_exc:
-            retry_error_type = _root_error_type(retry_exc)
             logger.warning(
                 "mcp direct tool call failed after reload",
-                extra={
-                    "tool_name": tool_name,
-                    "error_type": retry_error_type,
-                },
+                extra={"tool_name": tool_name, "error_type": _root_error_type(retry_exc)},
             )
             raise MCPToolCallError(
                 f"Falha ao executar tool MCP '{tool_name}' após recarga."

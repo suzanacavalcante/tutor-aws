@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha de transporte, repetindo só leituras (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014).
 
 ## 1. Responsabilidade do serviço
 
@@ -286,15 +286,21 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 
 ### 6.2 Startup não bloqueante, backoff e prontidão (`tools_loaded`)
 - O `lifespan` do FastAPI chama `mcp_tools.start()`, que agenda uma `asyncio.Task` em segundo plano e libera a API imediatamente. No encerramento, `await mcp_tools.stop()` cancela a tarefa sem deixar corrotinas pendentes.
-- Falhas na carga aplicam **backoff exponencial com teto** (`MCP_STARTUP_INITIAL_BACKOFF_SECONDS=1.0`, `MCP_STARTUP_MAX_BACKOFF_SECONDS=30.0`) e registram no log JSON (`agent_api.mcp`) o número da tentativa, `error_type` (desembrulhando `ExceptionGroup` do AnyIO, sem URL/credenciais) e o próximo intervalo.
+- Falhas na carga aplicam **backoff exponencial com teto** (`MCP_STARTUP_INITIAL_BACKOFF_SECONDS=2.0`, `MCP_STARTUP_MAX_BACKOFF_SECONDS=30.0`) e registram no log JSON (`agent_api.mcp`) o número da tentativa, `error_type` (desembrulhando `ExceptionGroup` do AnyIO, sem URL/credenciais) e o próximo intervalo.
 - `GET /health` nunca bloqueia e expõe `tools_loaded` (`true`/`false`) e `tools_count`.
+- **Limitação do `/health`:** ele não sonda o `mcp-server`; devolve o estado da última carga. Se o MCP cair depois de carregado, segue `ok` até uma chamada direta (`call_tool`) falhar por transporte. Falhas de tools executadas pelo grafo (`get_tools()`) não atualizam esse estado.
+- `MCP_SERVER_URL` com usuário ou senha é recusada na subida, porque o `httpx` registra a URL no log.
 - Enquanto `tools_loaded` for `False`, `POST /chat` e `GET /progress/{user_id}` retornam **503 Service Unavailable** com mensagem clara (`D-20`, `RNF-10`).
 
 ### 6.3 Reconexão / recarga se o `mcp-server` reiniciar
 - Como cada chamada de tool abre uma sessão `streamable_http` nova, um restart rápido do `mcp-server` entre chamadas já é absorvido automaticamente.
-- Se `call_tool` falhar (por exemplo, durante um restart ou queda do `mcp-server`), o `MCPToolManager` executa uma recarga única protegida por `asyncio.Lock` (*single-flight*) e repete a chamada **uma vez**:
-  - Se a recarga funcionar, a operação completa de forma transparente.
-  - Se a recarga falhar, o gerenciador marca `tools_loaded = False`, limpa o cache de tools, reativa a tarefa de retry em segundo plano e levanta `MCPToolCallError` (traduzido para `503` na borda HTTP) até o `mcp-server` voltar.
+- **Falha de transporte ou timeout** em `call_tool` (conexão, HTTP 5xx, prazo) dispara uma recarga. Chamadas concorrentes aguardam a mesma recarga em andamento (*single-flight*).
+  - Se a recarga falhar, o gerenciador marca `tools_loaded = False`, limpa o cache de tools, reativa o retry em segundo plano (após o backoff) e levanta `MCPToolCallError` (`503` na borda HTTP).
+  - Se a recarga funcionar, **só as leituras** `get_progress`, `get_review_queue`, `get_user_profile` e `list_topics` (`READ_ONLY_TOOLS`) são repetidas, uma vez.
+  - As demais tools são tratadas como escrita e **não são repetidas** (`P-03`): o servidor pode ter executado a chamada e a resposta se perdido. `call_tool` levanta `MCPToolCallError` com o resultado incerto; quem chama não deve presumir que nada foi gravado.
+- **Erro devolvido pela própria tool** (`isError`, argumento fora do schema) vira `MCPToolCallError` sem recarga e sem repetição.
+- A repetição de leituras na `agent-api` soma-se à do `mcp-server`; o ADR-0002 e o HLD dizem que só o `mcp-server` repete chamadas, divergência ainda não decidida.
+- Os testes usam o `create_mcp_server` real do `mcp-server` com gateway fake. Contrato de `submit_mock_exam`: `answers` é `{question_id: [letras]}` e `finish_mode` é `manual` ou `automatic`.
 
 ### 6.4 Pendências e validação manual
 
