@@ -1,6 +1,6 @@
 # LLD: agent-api
 
-- **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
+- **Status:** fechado — Fase 3 concluída (issue #35)
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
 - **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.0.0`) (issue #33; RF-15, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
@@ -353,7 +353,50 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 |---|---|
 | Medir a latência real da Fase 3 com Ollama (`qwen2.5:7b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). | #35 / Fase 6 (ambiente com Ollama + Redis + Postgres ativos) |
 
-## 9. Decisões relacionadas
+## 9. Sequência de um turno completo (`POST /chat`)
+
+```mermaid
+sequenceDiagram
+    participant BFF as Next.js Proxy (BFF)
+    participant API as agent-api (FastAPI)
+    participant Redis as ShortMemory (Redis)
+    participant Graph as TutorGraph (LangGraph)
+    participant Mem0 as LongMemory (Mem0)
+    participant LLM as LLMProvider (Ollama)
+    participant Guard as Nó de Guarda (A1/A2/S2)
+    participant MCP as mcp-server (streamable-http)
+
+    BFF->>API: POST /chat {user_id?, message, thread_id?}
+    API->>Redis: verify_thread_owner / bind_thread_owner (INV-65)
+    API->>Redis: load(thread_id) -> histórico + ConversationState
+    API->>Graph: invoke_turn(run_remember=False)
+    Graph->>Mem0: recall(user_id, message) (fail-open RNF-08)
+    Mem0-->>Graph: pistas (ou [])
+    Graph->>LLM: system prompt (v1.0.0) + tools filtradas pela A1
+    LLM-->>Graph: AIMessage (tool_calls)
+    Graph->>Guard: evaluate_tool_call (sobrescreve user_id, valida A2 / monta simulado)
+    Guard->>MCP: ainvoke(sanitized_args)
+    MCP-->>Graph: ToolMessage (entra em tools_used)
+    Graph->>LLM: continuação com ToolMessage
+    LLM-->>Graph: AIMessage (resposta final)
+    Graph->>Guard: detect_s2_answer_leak (mode=log_only)
+    Graph-->>API: TutorTurnResult (reply, tools_used, state, created_user_id?)
+    API->>Redis: bind_thread_owner (se cadastro) + save(human, ai) + set_state
+    API--)Mem0: remember(user_id, [human]) em background
+    API-->>BFF: 200 OK {thread_id, reply, tools_used, user_id?}
+```
+
+## 10. Containerização (`Dockerfile`) e itens não testados (validação manual)
+
+- **Imagem (`agent-api/Dockerfile`):** baseada em `python:3.12.16-slim`, usuário não-root (`appuser`, UID/GID `10001`), código pertencente ao `root` (somente leitura/execução), `HEALTHCHECK` em `GET /health` e entrypoint ASGI `uvicorn --factory app.main:create_asgi_app --host 0.0.0.0 --port 8000 --no-access-log`.
+- **O que NÃO foi testado contra infraestrutura real na Fase 3 (validar manualmente na Fase 4 / Fase 6):**
+  1. **LLM real (Ollama `qwen2.5:7b`):** todos os testes da Fase 3 rodaram com LLM fake (`RNF-17`). Validar com Ollama ativo (`OLLAMA_KEEP_ALIVE=-1`) nos cenários BDD da Fase 4 (#36 a #38) e medir a latência real (`D-25`/`D-28`: meta p95 ≤ 10 s com 1 aluno, teto 30 s; reportar 3 alunos simultâneos).
+  2. **Mem0 + PostgreSQL/`pgvector` reais:** validar recall em pt-BR (`Q-05`), persistência da coleção `tutor_aws_memories` no banco `memory` com usuário `memory_app` e exclusão completa (`RNF-30`).
+  3. **Langfuse v2 real (`2.95.11`):** validar traces, spans, tokens, tags e eventos `guard_blocked`/`s2_answer_leak_suspected` na UI local (`http://127.0.0.1:3000`, seção 5.6).
+  4. **Redis 7 real (`EXPIRE ... GT`, `ZSET`, `rediss://` TLS):** validar persistência real, atomicidade e tarefa periódica de 30 s contra Redis 7 no Compose (#44).
+  5. **Build e execução do `Dockerfile` + subida fora de ordem (`QA-04`):** rodar `docker build -t tutor-aws-agent-api ./agent-api`, subir antes do `mcp-server` no Compose (#44) e confirmar `GET /health` transitar de `tools_loaded: false` para `true`.
+
+## 11. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
 - [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
