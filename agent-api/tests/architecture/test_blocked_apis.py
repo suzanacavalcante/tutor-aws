@@ -1,4 +1,4 @@
-"""Fitness function: `app/` não usa as APIs do LangChain com aviso aceito (#31).
+"""Fitness function: `app/` não usa as APIs do LangChain e do LangGraph com aviso aceito.
 
 Segunda camada além do bloqueio em execução (`dependency_guard.py`). É análise por nome:
 `getattr` com string montada em execução escapa.
@@ -22,7 +22,9 @@ _FORBIDDEN_MODULES = (
     "langchain.agents.middleware",  # PYSEC-2026-2192
     "langchain_anthropic.middleware",  # PYSEC-2026-2192
     "langgraph_sdk",  # PYSEC-2026-2194, PYSEC-2026-2575, PYSEC-2026-4240 (#33)
-    "langgraph.checkpoint",  # PYSEC-2026-2573, PYSEC-2026-2574 (#33)
+    "langgraph.checkpoint",  # PYSEC-2026-83, PYSEC-2026-2573, PYSEC-2026-2574 (#33)
+    "langgraph.cache",  # PYSEC-2026-2574 (#33)
+    "langgraph.pregel.remote",  # cliente do langgraph_sdk (#33)
 )
 _FORBIDDEN_NAMES = frozenset(
     {
@@ -34,8 +36,13 @@ _FORBIDDEN_NAMES = frozenset(
         "load_agent_from_config",
         "split_text_from_url",  # PYSEC-2026-77
         "get_num_tokens_from_messages",
+        "checkpointer",  # PYSEC-2026-83, PYSEC-2026-2573 (#33)
+        "CachePolicy",  # PYSEC-2026-2574 (#33)
+        "cache_policy",
     }
 )
+# `cache` é nome comum: só é proibido como argumento de quem monta um grafo.
+_GRAPH_BUILDERS = frozenset({"compile", "entrypoint", "create_react_agent", "Pregel"})
 
 
 def _is_forbidden_module(name: str) -> bool:
@@ -59,6 +66,9 @@ def find_blocked_api_uses(source: str) -> set[str]:
         elif isinstance(node, ast.Call):
             function = node.func
             called = getattr(function, "attr", getattr(function, "id", None))
+            names = [k.arg for k in node.keywords if k.arg]
+            if called in _GRAPH_BUILDERS and "cache" in names:
+                found.add("cache")
             if called in ("import_module", "__import__"):
                 modules = [
                     a.value
@@ -91,6 +101,18 @@ def test_app_nao_usa_apis_bloqueadas() -> None:
         "splitter.split_text_from_url(url)\n",
         "llm.get_num_tokens_from_messages(m)\n",
         "importlib.import_module('langchain_openai')\n",
+        "from langgraph_sdk import get_client\n",
+        "import langgraph_sdk.auth\n",
+        "from langgraph.pregel.remote import RemoteGraph\n",
+        "from langgraph.checkpoint.memory import InMemorySaver\n",
+        "from langgraph import checkpoint\n",
+        "from langgraph.cache.memory import InMemoryCache\n",
+        "builder.compile(checkpointer=saver)\n",
+        "builder.compile(cache=store)\n",
+        "entrypoint(cache=store)\n",
+        "graph.checkpointer = saver\n",
+        "from langgraph.types import CachePolicy\n",
+        "builder.add_node('a', f, cache_policy=policy)\n",
     ],
 )
 def test_autoteste_acusa_uso_bloqueado(source: str) -> None:
@@ -104,6 +126,9 @@ def test_autoteste_acusa_uso_bloqueado(source: str) -> None:
         "from langchain_core.prompts import ChatPromptTemplate\n",
         "from langchain_anthropic import ChatAnthropic\n",
         "splitter.split_text(html)\n",
+        "from langgraph.graph import END, START, StateGraph\n",
+        "builder.compile()\n",
+        "Settings(cache=True)\n",
     ],
 )
 def test_autoteste_aceita_uso_normal(source: str) -> None:

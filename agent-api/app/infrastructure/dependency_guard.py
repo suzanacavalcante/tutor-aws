@@ -1,8 +1,8 @@
-"""Bloqueia as funções do LangChain 0.3 com aviso aceito (#31, `docs/debito-tecnico.md`).
+"""Bloqueia funções do LangChain 0.3 e do LangGraph 0.6 com aviso aceito (#31, #33).
 
 A linha 0.3 é exigida pelo SDK v2 do Langfuse e as correções só existem na 1.x; o projeto não
-precisa de nenhuma dessas funções, então elas passam a levantar erro. É defesa contra uso
-acidental, não sandbox.
+precisa de nenhuma dessas funções, então elas passam a levantar erro
+(`docs/debito-tecnico.md`). É defesa contra uso acidental, não sandbox.
 
 Nada pesado é importado aqui: cada módulo é ajustado quando (e se) alguém o importar.
 """
@@ -45,7 +45,22 @@ _BLOCKED: dict[str, tuple[str, tuple[str, ...]]] = {
         "PYSEC-2026-2562",
         ("BaseChatOpenAI.get_num_tokens_from_messages", "_url_to_size"),
     ),
+    # único ponto de leitura de checkpoint e de cache; o grafo sem eles não passa por aqui
+    "langgraph.checkpoint.serde.jsonplus": (
+        "PYSEC-2026-83, PYSEC-2026-2573, PYSEC-2026-2574",
+        ("JsonPlusSerializer.loads_typed",),
+    ),
+    "langgraph_sdk.client": (
+        "PYSEC-2026-2194, PYSEC-2026-2575, PYSEC-2026-4240",
+        ("LangGraphClient.__init__", "SyncLangGraphClient.__init__"),
+    ),
+    "langgraph_sdk.auth": ("PYSEC-2026-4240", ("Auth.__init__",)),
 }
+
+# O LangGraph precisa de `Pregel` para rodar o grafo: só a persistência é recusada. Todo grafo
+# (`StateGraph.compile`, `entrypoint`, `copy`) passa por este construtor.
+_PREGEL_MODULE = "langgraph.pregel.main"
+_PREGEL_ADVISORY = "PYSEC-2026-83, PYSEC-2026-2573, PYSEC-2026-2574"
 
 
 class BlockedDependencyError(RuntimeError):
@@ -71,7 +86,24 @@ def _rebind_aliases(original: Any, replacement: Any) -> None:
                 namespace[name] = replacement
 
 
+def _refuse_persistence(pregel: type) -> None:
+    original = pregel.__init__
+
+    def init_without_persistence(self: Any, *args: Any, **kwargs: Any) -> None:
+        saver = kwargs.get("checkpointer")
+        # False desliga a persistência; True a herda do grafo pai
+        persists = saver is not None and saver is not False
+        if persists or kwargs.get("cache") is not None:
+            _blocked("Grafo LangGraph com checkpointer ou cache", _PREGEL_ADVISORY)()
+        original(self, *args, **kwargs)
+
+    pregel.__init__ = init_without_persistence  # type: ignore[misc]
+
+
 def _patch(module: ModuleType) -> None:
+    if module.__name__ == _PREGEL_MODULE:
+        _refuse_persistence(module.Pregel)
+        return
     advisory, paths = _BLOCKED[module.__name__]
     for path in paths:
         *parents, name = path.split(".")
@@ -87,13 +119,16 @@ def _patch(module: ModuleType) -> None:
             _rebind_aliases(original, replacement)
 
 
+_TARGETS = (*_BLOCKED, _PREGEL_MODULE)
+
+
 class _PatchOnImport(MetaPathFinder):
     """Aplica o bloqueio logo depois que o módulo alvo é executado."""
 
     def find_spec(
         self, fullname: str, path: Sequence[str] | None, target: ModuleType | None = None
     ) -> ModuleSpec | None:
-        if fullname not in _BLOCKED:
+        if fullname not in _TARGETS:
             return None
         for finder in sys.meta_path:
             if finder is self or not hasattr(finder, "find_spec"):
@@ -117,6 +152,6 @@ def install() -> None:
     if any(type(finder).__name__ == _PatchOnImport.__name__ for finder in sys.meta_path):
         return
     sys.meta_path.insert(0, _PatchOnImport())
-    for name in _BLOCKED:
+    for name in _TARGETS:
         if name in sys.modules:
             _patch(sys.modules[name])
