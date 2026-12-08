@@ -6,7 +6,7 @@ Usa somente biblioteca padrão (D-23, D-38, ADR-0008).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from math import ceil
 from typing import Literal
@@ -54,8 +54,24 @@ class ChatMessage:
 class ConversationState:
     """Estado operacional da conversa usado pela guarda A1 (ADR-0013, D-27)."""
 
+    #: Só a questão avulsa: é a única que `submit_answer` pode responder.
     pending_question_id: str | None = None
     active_mock_exam_id: str | None = None
+    pending_multi_select: bool | None = None
+    #: Questão do simulado mostrada ao aluno; separada da avulsa para uma não receber a da outra.
+    mock_question_id: str | None = None
+    #: O aluno acabou de ser avisado das questões em branco (D-03); vale só no turno seguinte.
+    mock_submit_confirmation_pending: bool = False
+
+
+@dataclass(frozen=True)
+class MockQuestion:
+    """Visão pública de uma questão do simulado, guardada para o código reapresentá-la."""
+
+    question_id: str
+    text: str
+    options: tuple[tuple[str, str], ...] = ()
+    multi_select: bool = False
 
 
 @dataclass(frozen=True)
@@ -71,6 +87,7 @@ class MockExamDraft:
     kind: MockExamKind
     answers: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     deadline_at: datetime | None = None
+    questions: tuple[MockQuestion, ...] = ()
 
     def __post_init__(self) -> None:
         if self.deadline_at is not None and self.deadline_at.utcoffset() is None:
@@ -88,13 +105,7 @@ class MockExamDraft:
         """Retorna novo rascunho imutável com a resposta atualizada para `question_id`."""
         updated = dict(self.answers)
         updated[question_id] = tuple(selected)
-        return MockExamDraft(
-            user_id=self.user_id,
-            mock_exam_id=self.mock_exam_id,
-            kind=self.kind,
-            answers=updated,
-            deadline_at=self.deadline_at,
-        )
+        return replace(self, answers=updated)
 
 
 @dataclass(frozen=True)

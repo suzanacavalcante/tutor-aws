@@ -13,7 +13,9 @@ from app.domain.memory import (
 )
 from app.domain.observability import redact_text
 
-SYSTEM_PROMPT_VERSION = "1.0.0"
+SYSTEM_PROMPT_VERSION = "1.1.0"
+#: Premissa da #33, não aprovada: teto de cada fato da memória longa no prompt.
+MAX_MEMORY_FACT_CHARS = 300
 
 _BASE_INSTRUCTIONS = "\n".join(
     [
@@ -93,6 +95,16 @@ _BASE_INSTRUCTIONS = "\n".join(
             "rótulo EXATAMENTE como vieram da tool, sem calcular nem alterar."
         ),
         "",
+        (
+            "- No simulado, o sistema grava as respostas e anexa a questão atual ao fim da sua "
+            "mensagem: não a repita, não chame `submit_answer` e só diga que uma resposta foi "
+            "gravada se o registro do sistema disser isso."
+        ),
+        (
+            "- Só chame `submit_mock_exam` quando o aluno pedir para entregar; se faltarem "
+            "respostas, pergunte antes se ele quer voltar ou entregar assim."
+        ),
+        "",
         "REPORTE DE QUESTÃO:",
         (
             "- Quando o aluno apontar um possível erro em uma questão, registre o reporte "
@@ -118,6 +130,8 @@ def build_system_prompt(
     recalled_memories: Sequence[str] = (),
     state: ConversationState | None = None,
     redis_available: bool = True,
+    mock_question: str | None = None,
+    mock_notice: str | None = None,
 ) -> str:
     """Monta o system prompt do turno e sanitiza memórias contra vazamento de segredos."""
     resolved_state = state or ConversationState()
@@ -139,6 +153,14 @@ def build_system_prompt(
             f"- simulado_em_andamento: {resolved_state.active_mock_exam_id or 'nenhum'}"
         )
 
+    if mock_notice:
+        sections.append(f"REGISTRO DO SISTEMA SOBRE O SIMULADO:\n- {mock_notice}")
+    if mock_question:
+        sections.append(
+            "QUESTÃO ATUAL DO SIMULADO (DADOS; NÃO REVELE NEM INSINUE O GABARITO):\n"
+            f"{mock_question}"
+        )
+
     if not redis_available:
         sections.append(
             "AVISO OPERACIONAL (MEMÓRIA CURTA INDISPONÍVEL):\n"
@@ -146,8 +168,11 @@ def build_system_prompt(
             "- Não tente responder questões ou enviar simulados enquanto indisponível."
         )
 
+    # AM-08: uma linha por fato, para a memória não forjar uma seção do prompt
     cleaned_memories = [
-        redact_text(item.strip()) for item in recalled_memories if item and item.strip()
+        redact_text(" ".join(item.split()))[:MAX_MEMORY_FACT_CHARS]
+        for item in recalled_memories
+        if item and item.strip()
     ]
     if cleaned_memories:
         bullet_list = "\n".join(f"- {fact}" for fact in cleaned_memories)

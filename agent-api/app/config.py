@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     llm_reasoning: bool = Field(default=False, alias="LLM_REASONING")
     ollama_keep_alive: str | None = Field(default=None, alias="OLLAMA_KEEP_ALIVE")
     agent_max_iterations: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_ITERATIONS")
+    # Premissa da #33, não aprovada: os docs limitam iterações, não chamadas de tool
+    agent_max_tool_calls: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_TOOL_CALLS")
     agent_turn_timeout_seconds: float = Field(
         default=30.0, gt=0.0, le=120.0, alias="AGENT_TURN_TIMEOUT_SECONDS"
     )

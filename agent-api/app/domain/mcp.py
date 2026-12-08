@@ -13,6 +13,12 @@ READ_ONLY_TOOLS: frozenset[str] = frozenset(
 )
 
 
+#: Erros do `mcp-server` em que a escrita pode ter sido executada antes da falha (P-03).
+UNCERTAIN_ERROR_CODES: frozenset[str] = frozenset(
+    {"timeout", "unavailable", "upstream_error", "unexpected_error"}
+)
+
+
 class MCPToolsNotLoadedError(RuntimeError):
     """Sinaliza que as tools MCP ainda não foram carregadas (gera HTTP 503, D-20)."""
 
