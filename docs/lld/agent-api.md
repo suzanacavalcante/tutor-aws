@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.0.0`) (issue #33; RF-15, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha de transporte, repetindo só leituras (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.1.0`) (issue #33; RF-15 parcial, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
 
 ## 1. Responsabilidade do serviço
 
@@ -36,7 +36,7 @@ flowchart TB
             Obs["langfuse_observability.py<br/>NoOpObservability, LangfuseObservability"]
             ObsHttp["langfuse_transport.py<br/>saneia a ingestão"]
             McpAdp["mcp_client.py<br/>MCPToolManager (langchain-mcp-adapters streamable_http)"]
-            Guard["dependency_guard.py<br/>bloqueia funções do LangChain com aviso"]
+            Guard["dependency_guard.py<br/>bloqueia funções do LangChain e LangGraph com aviso"]
         end
 
         subgraph Api["api/ (FastAPI)"]
@@ -286,15 +286,21 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 
 ### 6.2 Startup não bloqueante, backoff e prontidão (`tools_loaded`)
 - O `lifespan` do FastAPI chama `mcp_tools.start()`, que agenda uma `asyncio.Task` em segundo plano e libera a API imediatamente. No encerramento, `await mcp_tools.stop()` cancela a tarefa sem deixar corrotinas pendentes.
-- Falhas na carga aplicam **backoff exponencial com teto** (`MCP_STARTUP_INITIAL_BACKOFF_SECONDS=1.0`, `MCP_STARTUP_MAX_BACKOFF_SECONDS=30.0`) e registram no log JSON (`agent_api.mcp`) o número da tentativa, `error_type` (desembrulhando `ExceptionGroup` do AnyIO, sem URL/credenciais) e o próximo intervalo.
+- Falhas na carga aplicam **backoff exponencial com teto** (`MCP_STARTUP_INITIAL_BACKOFF_SECONDS=2.0`, `MCP_STARTUP_MAX_BACKOFF_SECONDS=30.0`) e registram no log JSON (`agent_api.mcp`) o número da tentativa, `error_type` (desembrulhando `ExceptionGroup` do AnyIO, sem URL/credenciais) e o próximo intervalo.
 - `GET /health` nunca bloqueia e expõe `tools_loaded` (`true`/`false`) e `tools_count`.
+- **Limitação do `/health`:** ele não sonda o `mcp-server`; devolve o estado da última carga. Se o MCP cair depois de carregado, segue `ok` até uma chamada direta (`call_tool`) falhar por transporte. Falhas de tools executadas pelo grafo (`get_tools()`) não atualizam esse estado.
+- `MCP_SERVER_URL` com usuário ou senha é recusada na subida, porque o `httpx` registra a URL no log.
 - Enquanto `tools_loaded` for `False`, `POST /chat` e `GET /progress/{user_id}` retornam **503 Service Unavailable** com mensagem clara (`D-20`, `RNF-10`).
 
 ### 6.3 Reconexão / recarga se o `mcp-server` reiniciar
 - Como cada chamada de tool abre uma sessão `streamable_http` nova, um restart rápido do `mcp-server` entre chamadas já é absorvido automaticamente.
-- Se `call_tool` falhar (por exemplo, durante um restart ou queda do `mcp-server`), o `MCPToolManager` executa uma recarga única protegida por `asyncio.Lock` (*single-flight*) e repete a chamada **uma vez**:
-  - Se a recarga funcionar, a operação completa de forma transparente.
-  - Se a recarga falhar, o gerenciador marca `tools_loaded = False`, limpa o cache de tools, reativa a tarefa de retry em segundo plano e levanta `MCPToolCallError` (traduzido para `503` na borda HTTP) até o `mcp-server` voltar.
+- **Falha de transporte ou timeout** em `call_tool` (conexão, HTTP 5xx, prazo) dispara uma recarga. Chamadas concorrentes aguardam a mesma recarga em andamento (*single-flight*).
+  - Se a recarga falhar, o gerenciador marca `tools_loaded = False`, limpa o cache de tools, reativa o retry em segundo plano (após o backoff) e levanta `MCPToolCallError` (`503` na borda HTTP).
+  - Se a recarga funcionar, **só as leituras** `get_progress`, `get_review_queue`, `get_user_profile` e `list_topics` (`READ_ONLY_TOOLS`) são repetidas, uma vez.
+  - As demais tools são tratadas como escrita e **não são repetidas** (`P-03`): o servidor pode ter executado a chamada e a resposta se perdido. `call_tool` levanta `MCPToolCallError` com o resultado incerto; quem chama não deve presumir que nada foi gravado.
+- **Erro devolvido pela própria tool** (`isError`, argumento fora do schema) vira `MCPToolCallError` sem recarga e sem repetição.
+- A repetição de leituras na `agent-api` soma-se à do `mcp-server`; o ADR-0002 e o HLD diziam que só o `mcp-server` repete; a `agent-api` também repete uma vez as leituras, apenas em falha de transporte até o `mcp-server`.
+- Os testes usam o `create_mcp_server` real do `mcp-server` com gateway fake. Contrato de `submit_mock_exam`: `answers` é `{question_id: [letras]}` e `finish_mode` é `manual` ou `automatic`.
 
 ### 6.4 Pendências e validação manual
 
@@ -307,26 +313,60 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 ## 7. Grafo LangGraph (`recall → agent → remember`), Guardas e System Prompt (issue #33, `ADR-0006`, `ADR-0013`)
 
 ### 7.1 Estrutura e exceção arquitetural (`D-38`)
-- **`app/domain/guards.py` (só stdlib):** parser conservador de alternativas explícitas (`parse_explicit_choices`), avaliação determinística do nó de guarda (`evaluate_tool_call` cobrindo A1, sobrescrita única de `user_id`, `n=1` em `next_questions`, A2 de 4 testes em `submit_answer` e montagem de `submit_mock_exam` a partir do rascunho no Redis) e detector S2 em modo `log_only` (`detect_s2_answer_leak`).
-- **`app/domain/prompt.py` (só stdlib):** system prompt versionado (`SYSTEM_PROMPT_VERSION = "1.0.0"`) em pt-BR, sanitizando memórias recuperadas via `redact_text` (zero segredos no prompt, `AM-16`).
+- **`app/domain/guards.py` (só stdlib):** parser conservador de alternativas explícitas (`parse_explicit_choices`: a mensagem inteira precisa ser a resposta), avaliação determinística do nó de guarda (`evaluate_tool_call` cobrindo A1, sobrescrita única de `user_id`, `n=1` em `next_questions`, A2 de 4 testes em `submit_answer` e montagem de `submit_mock_exam` a partir do rascunho no Redis) e detector S2 em modo `log_only` (`detect_s2_answer_leak`).
+- **`app/domain/prompt.py` (só stdlib):** system prompt versionado (`SYSTEM_PROMPT_VERSION = "1.1.0"`) em pt-BR; cada fato da memória longa passa por `redact_text` (`AM-16`), é achatado numa linha e truncado, para não forjar seção do prompt (`AM-08`).
+- **`app/domain/mock_flow.py` e `text.py` (só stdlib):** navegação no simulado (D-03), contagem de questões em branco e apresentação da questão pelo código.
 - **`app/application/tutor_graph.py`:** `StateGraph` de 3 nós (`recall → agent → remember`). Exceção documentada em `tests/architecture/test_dependencies.py`: apenas este arquivo em `app/application/` pode importar `langgraph` e `langchain_core`.
 - **`app/infrastructure/ollama_llm.py`:** adaptador `OllamaLLMProvider` implementando `LLMProvider` com `ChatOllama(..., reasoning=False)` por padrão (`DS-02`, `D-25`).
 
 ### 7.2 Regras garantidas em código pelo nó de guarda
 1. **Sobrescrita única do `user_id` (`RNF-05`, `AM-06`):** toda tool que usa `user_id` recebe o `user_id` da sessão, ignorando qualquer valor sugerido pelo LLM.
 2. **Modo cadastro (`D-01`, `INV-58`):** sem `user_id`, apenas `create_user` é exposta ao LLM; o id recém-criado é extraído pelo código do retorno estruturado da tool (nunca do texto livre do LLM), e `create_user` sai da lista na iteração seguinte.
-3. **Guarda A2 em `submit_answer`:** valida `user_id` da sessão, `question_id` igual a `pending_question_id`, chamada não repetida no turno e alternativa explícita na última mensagem do aluno; reprovando, descarta a chamada, não contabiliza em `tools_used` e emite `guard_blocked` via `Observability`.
-4. **`submit_mock_exam` montado pelo código (`ADR-0014`):** ignora `answers` e `mock_exam_id` emitidos pelo LLM e monta o envio a partir do `MockExamDraft` salvo no Redis; se o rascunho estiver indisponível, bloqueia com `REDIS_UNAVAILABLE_MOCK_NOTICE`.
-5. **Limite de iterações e timeout:** teto configurável (`AGENT_MAX_ITERATIONS=6`, `AGENT_TURN_TIMEOUT_SECONDS=30`) para evitar loops e travamentos; `tools_used` derivado exclusivamente dos `ToolMessage` realmente executados.
-6. **Detector S2 (`mode="log_only"`):** se o texto final afirmar gabarito com questão pendente não corrigida, registra `s2_answer_leak_suspected` sem bloquear a resposta.
+3. **Guarda A2 em `submit_answer`:** valida `user_id` da sessão, `question_id` igual a `pending_question_id`, chamada não repetida no turno, questão já pendente antes da mensagem (a letra não responde uma questão servida neste turno) e alternativas **iguais** às explícitas na última mensagem, na quantidade que o `multi_select` pede; reprovando, descarta a chamada, não contabiliza em `tools_used` e emite `guard_blocked` via `Observability`.
+4. **`submit_mock_exam` montado pelo código (`ADR-0014`):** ignora `answers` e `mock_exam_id` emitidos pelo LLM e envia `answers = {question_id: [letras]}` a partir do `MockExamDraft` salvo no Redis. Só envia a pedido explícito do aluno; havendo questões em branco, avisa quantas faltam e só envia se o turno seguinte confirmar (D-03). Resposta 404/409 encerra o simulado na conversa e mantém o rascunho (o envio automático ainda precisa dele). Se o rascunho estiver indisponível, bloqueia com `REDIS_UNAVAILABLE_MOCK_NOTICE`.
+5. **Limites do turno:** `AGENT_MAX_ITERATIONS=6`, `AGENT_MAX_TOOL_CALLS=6` e um **prazo único** `AGENT_TURN_TIMEOUT_SECONDS=30` para recall, LLM e tools (o `remember` fica fora). Erro do LLM sem nada gravado sobe para a borda (QA-08); com escrita já feita, o turno termina com aviso e devolve `user_id` e estado. `tools_used` derivado exclusivamente dos `ToolMessage` realmente executados.
+6. **Detector S2 (`mode="log_only"`):** se o texto do LLM afirmar gabarito com questão avulsa ou de simulado em aberto, registra `s2_answer_leak_suspected` sem bloquear a resposta.
+7. **Escrita incerta (`P-03`):** tool fora de `READ_ONLY_TOOLS` que levantar exceção ou devolver `timeout`, `unavailable`, `upstream_error` ou `unexpected_error` não é chamada de novo no turno.
 
-### 7.3 Pendências e validação manual
+### 7.3 Simulado no chat: quem mostra e quem grava
+- A questão avulsa (`pending_question_id`) e a do simulado (`mock_question_id`) são campos separados do `ConversationState`; `submit_answer` só vale para a avulsa.
+- O rascunho guarda também as questões (texto, alternativas e `multi_select`). O LLM recebe só um resumo do `start_mock_exam` e a questão atual no prompt; o **código** anexa à resposta a confirmação do registro e a questão atual, então a letra seguinte vai para a questão que o aluno viu.
+- A resposta é gravada pelo código antes do LLM; depois avança para a próxima em branco. Sem questão na tela, nada é gravado. Pedir uma avulsa pausa o simulado até "voltar ao simulado".
+
+### 7.4 Premissas da #33, **não aprovadas**
+| Premissa | Valor adotado |
+|---|---|
+| Teto de chamadas de tool por turno (`AGENT_MAX_TOOL_CALLS`) | 6 |
+| Alcance do prazo de 30 s | recall, LLM e tools; `remember` fora |
+| Tamanho de cada fato da memória longa no prompt | 300 caracteres |
+| Formas de resposta aceitas | a mensagem inteira: letras (`B`, `A e C`), com `letra`/`alternativa`/`opção`, ou prefixos `é`, `resposta:`, `escolho`, `marco`, `vou de`, `fico com`. "acho que é B", `é` sozinho, `a e` e `e a B` (sem acento) pedem confirmação |
+| Pedido de entrega e confirmação | verbos `entregar`/`enviar`/`finalizar`/`encerrar`/`terminar` (com "o simulado"); depois do aviso ("Quer entregar assim mesmo?"), também só `sim`; `pode`, `isso` e `ok` não enviam e `voltar` retorna à prova |
+| Navegação | `voltar`, `anterior`, `próxima`, `pular`, `questão N`, `voltar ao simulado` |
+| Avulsa no meio do simulado | pausa o simulado |
+
+### 7.5 Pendências e validação manual
 
 | Pendência | Onde resolver |
 |---|---|
-| Ligar `TutorGraph.invoke_turn` ao endpoint `POST /chat` com carga/gravação de memória curta no Redis e vínculo `thread_id ↔ user_id`. | #34 |
 | Avaliar comportamento real do system prompt e guardas com Ollama (`qwen2.5:7b`) nos cenários BDD (pressão, injeção, simulado recusado, não pontuadas, reporte). | #36 a #38 |
-| Revisar e aceitar ou migrar os avisos transitivos de `langgraph==0.6.11` (`langgraph-sdk` e `langgraph-checkpoint` não usados e bloqueados por AST; ver `docs/debito-tecnico.md`). | Revisão do PR / migração Langfuse v4 |
+| Aprovar ou ajustar as premissas da seção 7.4. | Quem responde pelo projeto |
+| `num_ctx` do Ollama não é configurado; medir se o contexto padrão comporta o prompt e o histórico. | #36 a #38 |
+
+### 7.6 Funções do LangGraph bloqueadas
+
+Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-sdk==0.2.15` foram aceitos por quem responde pelo projeto em 2026-12-08 ([débito técnico](../debito-tecnico.md)), com os caminhos afetados bloqueados. O grafo do tutor não usa nenhum deles.
+
+| Aviso | Caminho afetado | Bloqueado em execução (`dependency_guard.py`) |
+|---|---|---|
+| `PYSEC-2026-83`, `PYSEC-2026-2573` | Desserialização de checkpoint alterado no armazenamento (execução de código) | Grafo com `checkpointer` e `JsonPlusSerializer.loads_typed` |
+| `PYSEC-2026-2574` | `pickle` ao ler o cache de nós | Grafo com `cache` e `JsonPlusSerializer.loads_typed` |
+| `PYSEC-2026-2194`, `PYSEC-2026-2575` | Identificadores sem escape na URL dos clientes HTTP do SDK | `LangGraphClient` e `SyncLangGraphClient` (inclui `get_client` e `get_sync_client`) |
+| `PYSEC-2026-4240` | `actions=` ignorado nos decoradores de `Auth` do SDK | `Auth` |
+
+- A recusa do grafo fica no construtor de `Pregel`, por onde passam `StateGraph.compile`, `entrypoint` e `copy`; `checkpointer=False` ou ausente segue permitido.
+- O `langgraph` importa internamente `langgraph.checkpoint` e `langgraph.cache`, então esses módulos não são bloqueados na importação.
+- `tests/architecture/test_blocked_apis.py` falha se `app/` importar `langgraph_sdk`, `langgraph.checkpoint`, `langgraph.cache` ou `langgraph.pregel.remote`, ou usar `checkpointer`, `cache` na montagem de grafo ou `CachePolicy`.
+- Os limites estão no débito técnico: é defesa contra uso acidental, não sandbox.
 
 ## 8. Endpoints HTTP e Tarefa Periódica de Simulados (issue #34, `D-01`, `D-22`, `D-44`, `D-49`, `ADR-0012`, `ADR-0014`)
 

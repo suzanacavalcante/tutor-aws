@@ -86,6 +86,8 @@ class Settings(BaseSettings):
     llm_reasoning: bool = Field(default=False, alias="LLM_REASONING")
     ollama_keep_alive: str | None = Field(default=None, alias="OLLAMA_KEEP_ALIVE")
     agent_max_iterations: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_ITERATIONS")
+    # Premissa da #33, não aprovada: os docs limitam iterações, não chamadas de tool
+    agent_max_tool_calls: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_TOOL_CALLS")
     agent_turn_timeout_seconds: float = Field(
         default=30.0, gt=0.0, le=120.0, alias="AGENT_TURN_TIMEOUT_SECONDS"
     )
@@ -93,7 +95,7 @@ class Settings(BaseSettings):
     # Cliente MCP (streamable-http, ADR-0012, ADR-0014, RNF-10, #32)
     mcp_server_url: str = Field(default="http://127.0.0.1:8002/mcp", alias="MCP_SERVER_URL")
     mcp_startup_initial_backoff_seconds: float = Field(
-        default=1.0, gt=0.0, le=60.0, alias="MCP_STARTUP_INITIAL_BACKOFF_SECONDS"
+        default=2.0, gt=0.0, le=60.0, alias="MCP_STARTUP_INITIAL_BACKOFF_SECONDS"
     )
     mcp_startup_max_backoff_seconds: float = Field(
         default=30.0, gt=0.0, le=300.0, alias="MCP_STARTUP_MAX_BACKOFF_SECONDS"
@@ -146,6 +148,9 @@ class Settings(BaseSettings):
             raise ValueError(
                 "MCP_SERVER_URL deve usar esquema 'http://' ou 'https://' com host válido."
             )
+        # RNF-03: o `httpx` escreve a URL no log
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("MCP_SERVER_URL não pode conter credenciais.")
         return cleaned
 
     @field_validator("redis_url")

@@ -112,7 +112,7 @@ def test_importar_app_nao_importa_o_langchain() -> None:
     _run(
         """
         import app
-        loaded = [m for m in sys.modules if m.split(".")[0].startswith("langchain")]
+        loaded = [m for m in sys.modules if m.split(".")[0].startswith(("langchain", "langgraph"))]
         assert not loaded, loaded
         """
     )

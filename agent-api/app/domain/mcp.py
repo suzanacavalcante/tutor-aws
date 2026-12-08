@@ -6,6 +6,18 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+#: Únicas tools que a agent-api repete (P-03): só leem. Toda tool fora desta lista é tratada como
+#: escrita, inclusive `next_questions`, que registra a questão servida.
+READ_ONLY_TOOLS: frozenset[str] = frozenset(
+    {"get_progress", "get_review_queue", "get_user_profile", "list_topics"}
+)
+
+
+#: Erros do `mcp-server` em que a escrita pode ter sido executada antes da falha (P-03).
+UNCERTAIN_ERROR_CODES: frozenset[str] = frozenset(
+    {"timeout", "unavailable", "upstream_error", "unexpected_error"}
+)
+
 
 class MCPToolsNotLoadedError(RuntimeError):
     """Sinaliza que as tools MCP ainda não foram carregadas (gera HTTP 503, D-20)."""
