@@ -2,7 +2,39 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from pydantic import BaseModel, Field, field_validator
+
+#: Mesmo teto de identificador do `mcp-server`.
+MAX_USER_ID_CHARS = 128
+
+
+def normalize_user_id(value: str) -> str:
+    cleaned = value.strip()
+    # `isprintable` recusa controles e surrogates soltos (que dariam 500 ao serializar)
+    if (
+        not cleaned
+        or len(cleaned) > MAX_USER_ID_CHARS
+        or not cleaned.isprintable()
+        or cleaned in (".", "..")
+        or "/" in cleaned
+        or "\\" in cleaned
+    ):
+        raise ValueError("Identificador de aluno inválido.")
+    return cleaned
+
+
+def normalize_thread_id(value: str) -> str:
+    """`thread_id` é UUID v4 na forma canônica (D-44)."""
+    cleaned = value.strip().lower()
+    try:
+        parsed = UUID(cleaned)
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.version != 4 or str(parsed) != cleaned:
+        raise ValueError("thread_id deve ser um UUID v4.")
+    return cleaned
 
 
 class ChatRequest(BaseModel):
@@ -12,15 +44,15 @@ class ChatRequest(BaseModel):
     message: str
     thread_id: str | None = Field(default=None)
 
-    @field_validator("user_id", "thread_id")
+    @field_validator("user_id")
     @classmethod
-    def _strip_optional_id(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip()
-        if not cleaned:
-            raise ValueError("Identificador não pode ser vazio.")
-        return cleaned
+    def _validate_user_id(cls, value: str | None) -> str | None:
+        return None if value is None else normalize_user_id(value)
+
+    @field_validator("thread_id")
+    @classmethod
+    def _validate_thread_id(cls, value: str | None) -> str | None:
+        return None if value is None else normalize_thread_id(value)
 
     @field_validator("message")
     @classmethod
@@ -28,6 +60,10 @@ class ChatRequest(BaseModel):
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("A mensagem não pode estar vazia.")
+        try:
+            cleaned.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("A mensagem contém caracteres inválidos.") from exc
         return cleaned
 
 

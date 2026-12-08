@@ -13,16 +13,27 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import AfterValidator
 
-from app.api.schemas import ChatRequest, ChatResponse, HistoryMessage, HistoryResponse
-from app.application.autosubmit import MockExamAutoSubmitWorker
+from app.api.errors import register_exception_handlers
+from app.api.middleware import REQUEST_ID_HEADER, request_id_middleware
+from app.api.schemas import (
+    ChatRequest,
+    ChatResponse,
+    HistoryMessage,
+    HistoryResponse,
+    normalize_thread_id,
+    normalize_user_id,
+)
+from app.application.autosubmit import MockExamAutoSubmitWorker, reconcile_closed_mock
+from app.application.keyed_locks import KeyedLocks
 from app.application.ports import (
     Clock,
     LLMProvider,
@@ -34,7 +45,7 @@ from app.application.ports import (
 from app.application.tutor_graph import TutorGraph
 from app.config import Settings, get_settings
 from app.domain.mcp import MCPToolCallError, MCPToolNotFoundError, MCPToolsNotLoadedError
-from app.domain.memory import ChatMessage
+from app.domain.memory import ChatMessage, MemoryLoadResult
 from app.domain.observability import TraceContext
 from app.infrastructure.clock import SystemClock
 from app.infrastructure.langfuse_observability import create_observability
@@ -60,8 +71,6 @@ SHORT_MEMORY_UNAVAILABLE_DETAIL = (
     "Histórico de conversas temporariamente indisponível. Tente novamente em instantes."
 )
 
-ChatHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
-
 
 def _parse_cors_origins(raw: str) -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
@@ -69,12 +78,12 @@ def _parse_cors_origins(raw: str) -> list[str]:
 
 def _translate_mcp_progress_error(payload: dict[str, Any]) -> HTTPException:
     error_code = str(payload.get("error", "")).strip().lower()
-    if error_code in ("not_found", "user_not_found"):
+    if error_code == "not_found":
         return HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Aluno não encontrado.",
         )
-    if error_code in ("validation_error", "invalid_user_id", "bad_request"):
+    if error_code == "validation_error":
         return HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Identificador de aluno inválido.",
@@ -95,7 +104,6 @@ def create_app(
     llm_provider: LLMProvider | None = None,
     clock: Clock | None = None,
     tutor_graph: TutorGraph | None = None,
-    chat_handler: ChatHandler | None = None,
     enable_autosubmit: bool = True,
     configure_logs: bool = False,
 ) -> FastAPI:
@@ -120,6 +128,7 @@ def create_app(
         observability=resolved_obs,
         recall_limit=resolved_settings.long_memory_recall_limit,
         max_iterations=resolved_settings.agent_max_iterations,
+        max_tool_calls=resolved_settings.agent_max_tool_calls,
         turn_timeout_seconds=resolved_settings.agent_turn_timeout_seconds,
     )
     autosubmit_worker = MockExamAutoSubmitWorker(
@@ -129,6 +138,7 @@ def create_app(
         interval_seconds=resolved_settings.mock_exam_autosubmit_interval_seconds,
     )
     background_tasks: set[asyncio.Task[Any]] = set()
+    thread_locks = KeyedLocks()
 
     def _schedule_remember(user_id: str, message: ChatMessage) -> None:
         async def _run() -> None:
@@ -169,8 +179,10 @@ def create_app(
         allow_origins=_parse_cors_origins(resolved_settings.cors_allowed_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-Correlation-Id", "X-User-Id"],
+        allow_headers=["Content-Type", REQUEST_ID_HEADER, "X-User-Id"],
     )
+    app.middleware("http")(request_id_middleware)
+    register_exception_handlers(app)
 
     app.state.settings = resolved_settings
     app.state.mcp_tools = resolved_mcp
@@ -179,7 +191,8 @@ def create_app(
     @app.get("/health")
     async def health() -> dict[str, Any]:
         mcp_status = resolved_mcp.status
-        redis_status = "available" if resolved_short.is_available() else "unavailable"
+        redis_up = await asyncio.to_thread(resolved_short.is_available)
+        redis_status = "available" if redis_up else "unavailable"
         long_mem_status = "enabled" if resolved_settings.long_memory_enabled else "disabled"
         langfuse_status = "enabled" if resolved_obs.enabled else "disabled"
         return {
@@ -194,7 +207,9 @@ def create_app(
         }
 
     @app.get("/progress/{user_id}")
-    async def get_progress(user_id: str) -> dict[str, Any]:
+    async def get_progress(
+        user_id: Annotated[str, AfterValidator(normalize_user_id)],
+    ) -> dict[str, Any]:
         if not resolved_mcp.tools_loaded:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -219,7 +234,7 @@ def create_app(
 
     @app.get("/history/{thread_id}", response_model=HistoryResponse)
     async def get_history(
-        thread_id: str,
+        thread_id: Annotated[str, AfterValidator(normalize_thread_id)],
         user_id_query: str | None = Query(default=None, alias="user_id"),
         user_id_header: str | None = Header(default=None, alias="X-User-Id"),
     ) -> HistoryResponse:
@@ -230,7 +245,15 @@ def create_app(
                 detail="user_id é obrigatório para consultar o histórico.",
             )
 
-        ownership = resolved_short.verify_thread_owner(thread_id, user_id)
+        try:
+            user_id = normalize_user_id(user_id)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+        ownership = await asyncio.to_thread(resolved_short.verify_thread_owner, thread_id, user_id)
         if ownership == "unavailable":
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -242,7 +265,7 @@ def create_app(
                 detail=THREAD_NOT_FOUND_DETAIL,
             )
 
-        loaded = resolved_short.load(thread_id)
+        loaded = await asyncio.to_thread(resolved_short.load, thread_id)
         if not loaded.available:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -279,37 +302,44 @@ def create_app(
                 ),
             )
 
-        if chat_handler is not None:
-            raw = await chat_handler(request.model_dump())
-            return ChatResponse(**raw)
+        thread_id = request.thread_id or str(uuid4())
+        # ler, rodar o grafo e gravar não pode se intercalar no mesmo thread (INV-65)
+        async with thread_locks.hold(thread_id):
+            return await _run_turn(request, thread_id)
 
-        # 1) Posse da thread (INV-65, D-01, D-44)
-        thread_id = request.thread_id
-        redis_available = True
-        if thread_id is None:
-            thread_id = str(uuid4())
+    async def _bind_owner(thread_id: str, user_id: str) -> bool:
+        bound = await asyncio.to_thread(resolved_short.bind_thread_owner, thread_id, user_id)
+        return bound in ("bound", "ok")
+
+    async def _run_turn(request: ChatRequest, thread_id: str) -> ChatResponse:
+        # 1) Posse da thread (INV-65, D-01, D-44). Sem posse confirmada, o thread não é lido
+        # nem gravado: o turno segue sem histórico, como com o Redis fora (DS-03)
+        owned = True
+        if request.thread_id is None:
             if request.user_id is not None:
-                bind_status = resolved_short.bind_thread_owner(thread_id, request.user_id)
-                if bind_status == "unavailable":
-                    redis_available = False
+                owned = await _bind_owner(thread_id, request.user_id)
         else:
-            ownership = resolved_short.verify_thread_owner(thread_id, request.user_id)
-            if ownership == "mismatch":
+            ownership = await asyncio.to_thread(
+                resolved_short.verify_thread_owner, thread_id, request.user_id
+            )
+            if ownership == "mismatch" or (ownership == "unowned" and request.user_id):
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=THREAD_NOT_FOUND_DETAIL,
                 )
-            if ownership == "unowned" and request.user_id is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=THREAD_NOT_FOUND_DETAIL,
-                )
-            if ownership == "unavailable":
-                redis_available = False
+            owned = ownership != "unavailable"
 
         # 2) Memória curta carregada na camada HTTP antes do grafo
-        loaded = resolved_short.load(thread_id)
-        redis_available = redis_available and loaded.available
+        loaded = (
+            await asyncio.to_thread(resolved_short.load, thread_id)
+            if owned
+            else MemoryLoadResult(available=False)
+        )
+        state, notice = loaded.state, None
+        if request.user_id is not None and loaded.available:
+            state, notice = await reconcile_closed_mock(
+                request.user_id, state, short_memory=resolved_short, mcp_tools=resolved_mcp
+            )
 
         trace_context = TraceContext(
             thread_id=thread_id,
@@ -325,8 +355,8 @@ def create_app(
                 user_id=request.user_id,
                 message=request.message,
                 history=loaded.messages,
-                state=loaded.state,
-                redis_available=redis_available,
+                state=state,
+                redis_available=loaded.available,
                 trace_context=trace_context,
                 run_remember=False,
             )
@@ -347,15 +377,19 @@ def create_app(
 
         # 4) Modo cadastro: vincula thread_id uma única vez ao user_id retornado por create_user
         effective_user_id = turn.user_id
-        if request.user_id is None and turn.created_user_id is not None:
-            resolved_short.bind_thread_owner(thread_id, turn.created_user_id)
+        if request.user_id is None and turn.created_user_id is not None and owned:
+            owned = await _bind_owner(thread_id, turn.created_user_id)
 
         # 5) Salva memória curta e estado na camada HTTP
+        reply = f"{notice}\n\n{turn.reply}" if notice else turn.reply
         now = resolved_clock.now()
         human_msg = ChatMessage(role="human", content=request.message, created_at=now)
-        ai_msg = ChatMessage(role="ai", content=turn.reply, created_at=now)
-        resolved_short.save(thread_id, [human_msg, ai_msg])
-        resolved_short.set_state(thread_id, turn.state)
+        ai_msg = ChatMessage(role="ai", content=reply, created_at=now)
+        if owned:
+            await asyncio.to_thread(resolved_short.save, thread_id, [human_msg, ai_msg])
+            # estado que não foi lido não pode ser sobrescrito por um estado em branco
+            if loaded.available:
+                await asyncio.to_thread(resolved_short.set_state, thread_id, turn.state)
 
         # 6) Agenda memória longa fora do caminho crítico da resposta
         if effective_user_id:
@@ -363,7 +397,7 @@ def create_app(
 
         return ChatResponse(
             thread_id=thread_id,
-            reply=turn.reply,
+            reply=reply,
             tools_used=list(turn.tools_used),
             user_id=effective_user_id,
         )

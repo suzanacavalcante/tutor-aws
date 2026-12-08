@@ -1,7 +1,6 @@
-"""Tarefa periódica (30 s) de envio automático de simulados completos vencidos (ADR-0014, D-49).
+"""Envio automático de simulados completos vencidos e acerto do estado do chat (ADR-0014, D-49).
 
-Usa relógio injetável (`Clock`, RNF-15) e invoca `submit_mock_exam` pelo cliente MCP fora do
-laço do LLM com `finish_mode="automatic"`.
+Usa relógio injetável (`Clock`, RNF-15) e chama as tools pelo cliente MCP fora do laço do LLM.
 """
 
 from __future__ import annotations
@@ -9,28 +8,35 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import Any
+from dataclasses import replace
 
 from app.application.ports import Clock, MCPToolProvider, ShortMemory
-from app.domain.mcp import MCPToolCallError, MCPToolNotFoundError, MCPToolsNotLoadedError
+from app.domain.memory import ConversationState, MockExamDraft
+from app.domain.mock_flow import mock_exam_status
 
 logger = logging.getLogger("agent_api.autosubmit")
 
-#: Códigos de erro definitivos (simulado já finalizado ou inexistente) em que o rascunho é limpo.
-_TERMINAL_ERROR_CODES = frozenset(
-    {
-        "mock_exam_already_submitted",
-        "mock_exam_already_finished",
-        "already_submitted",
-        "conflict",
-        "not_found",
-        "mock_exam_not_found",
-    }
-)
+#: O Estudo já encerrou ou não conhece o simulado: o rascunho não tem mais uso.
+_CLOSED_ERRORS = frozenset({"conflict", "not_found"})
+#: O Estudo recusou o conteúdo: reenviar o mesmo envio daria a mesma recusa.
+_REFUSED_ERRORS = frozenset({"validation_error", "request_rejected"})
+
+# Textos ao aluno: premissa da #34, não aprovada.
+_CLOSED_MOCK_NOTICES = {
+    "finished": (
+        "O simulado anterior já foi enviado e corrigido. Peça seu progresso para ver o resultado."
+    ),
+    "closed": "O simulado anterior foi encerrado e não aceita mais respostas.",
+}
 
 
 class MockExamAutoSubmitWorker:
-    """Verifica rascunhos completos vencidos e envia automaticamente via MCP."""
+    """Verifica rascunhos completos vencidos e envia automaticamente via MCP.
+
+    Todo envio é precedido de `get_progress` (P-03): um envio de resultado incerto só se repete
+    se o Estudo ainda mostrar o simulado em andamento. Não depende de memória do processo, então
+    vale também depois de um reinício.
+    """
 
     def __init__(
         self,
@@ -45,64 +51,75 @@ class MockExamAutoSubmitWorker:
         self._clock = clock
         self._interval_seconds = interval_seconds
         self._task: asyncio.Task[None] | None = None
-        self._stopped = False
 
     async def run_once(self) -> int:
-        """Executa uma varredura de rascunhos vencidos; retorna a contagem de envios tratados."""
+        """Uma varredura; devolve quantos rascunhos saíram da fila de envio."""
         if not self._mcp_tools.tools_loaded:
             return 0
 
-        now = self._clock.now()
-        available, expired_drafts = self._short_memory.list_expired_full_mock_drafts(now)
-        if not available or not expired_drafts:
+        available, drafts = await asyncio.to_thread(
+            self._short_memory.list_expired_full_mock_drafts, self._clock.now()
+        )
+        if not available:
             return 0
 
         processed = 0
-        for draft in expired_drafts:
-            payload: dict[str, Any] = {
-                "user_id": draft.user_id,
-                "mock_exam_id": draft.mock_exam_id,
-                "answers": [
-                    {"question_id": qid, "selected": list(choices)}
-                    for qid, choices in draft.answers.items()
-                ],
-                "finish_mode": "automatic",
-            }
+        for draft in drafts:
             try:
-                result = await self._mcp_tools.call_tool("submit_mock_exam", payload)
-            except (MCPToolsNotLoadedError, MCPToolCallError, MCPToolNotFoundError) as exc:
+                processed += await self._handle(draft)
+            except Exception as exc:
                 logger.warning(
-                    "mock exam autosubmit mcp failed",
+                    "mock exam autosubmit failed",
                     extra={
                         "mock_exam_id": draft.mock_exam_id,
                         "error_type": type(exc).__name__,
                     },
                 )
-                continue
-
-            error_code = str(result.get("error", "")).strip().lower()
-            if not error_code or error_code in _TERMINAL_ERROR_CODES:
-                self._short_memory.delete_mock_draft(draft.user_id, draft.mock_exam_id)
-                processed += 1
-                logger.info(
-                    "mock exam autosubmit processed",
-                    extra={
-                        "mock_exam_id": draft.mock_exam_id,
-                        "terminal_error": error_code or None,
-                    },
-                )
-            else:
-                logger.warning(
-                    "mock exam autosubmit transient tool error",
-                    extra={
-                        "mock_exam_id": draft.mock_exam_id,
-                        "error_code": error_code,
-                    },
-                )
         return processed
 
+    async def _handle(self, draft: MockExamDraft) -> bool:
+        progress = await self._mcp_tools.call_tool("get_progress", {"user_id": draft.user_id})
+        status = mock_exam_status(progress, draft.mock_exam_id, kind=draft.kind)
+        if status in ("finished", "closed") or progress.get("error") == "not_found":
+            return await self._discard(draft, status)
+        if status != "in_progress":
+            return False
+
+        result = await self._mcp_tools.call_tool(
+            "submit_mock_exam",
+            {
+                "user_id": draft.user_id,
+                "mock_exam_id": draft.mock_exam_id,
+                "answers": {qid: list(choices) for qid, choices in draft.answers.items()},
+                "finish_mode": "automatic",
+            },
+        )
+        error = result.get("error")
+        if error is None or error in _CLOSED_ERRORS:
+            return await self._discard(draft, error or "submitted")
+
+        logger.warning(
+            "mock exam autosubmit tool error",
+            extra={"mock_exam_id": draft.mock_exam_id, "error_code": str(error)},
+        )
+        if error in _REFUSED_ERRORS:
+            # o rascunho fica até o TTL: são as respostas do aluno
+            return await asyncio.to_thread(
+                self._short_memory.unschedule_mock_draft, draft.user_id, draft.mock_exam_id
+            )
+        return False
+
+    async def _discard(self, draft: MockExamDraft, outcome: str) -> bool:
+        await asyncio.to_thread(
+            self._short_memory.delete_mock_draft, draft.user_id, draft.mock_exam_id
+        )
+        logger.info(
+            "mock exam autosubmit processed",
+            extra={"mock_exam_id": draft.mock_exam_id, "outcome": outcome},
+        )
+        return True
+
     def start(self) -> None:
-        self._stopped = False
         if self._task is not None and not self._task.done():
             return
         self._task = asyncio.create_task(
@@ -111,14 +128,10 @@ class MockExamAutoSubmitWorker:
         )
 
     async def _loop(self) -> None:
-        while not self._stopped:
+        while True:
+            await asyncio.sleep(self._interval_seconds)
             try:
-                await asyncio.sleep(self._interval_seconds)
-                if self._stopped:
-                    return
                 await self.run_once()
-            except asyncio.CancelledError:
-                raise
             except Exception as exc:
                 logger.warning(
                     "mock exam autosubmit loop error",
@@ -126,10 +139,44 @@ class MockExamAutoSubmitWorker:
                 )
 
     async def stop(self) -> None:
-        self._stopped = True
         task = self._task
         self._task = None
         if task is not None and not task.done():
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+
+
+async def reconcile_closed_mock(
+    user_id: str,
+    state: ConversationState,
+    *,
+    short_memory: ShortMemory,
+    mcp_tools: MCPToolProvider,
+) -> tuple[ConversationState, str | None]:
+    """Tira da conversa o simulado que o Estudo já encerrou e devolve o aviso ao aluno.
+
+    Só consulta o Estudo quando o rascunho do simulado ativo não existe mais; sem confirmação
+    (Redis ou MCP fora, ou resposta que não permite concluir), o estado fica como está.
+    """
+    mock_id = state.active_mock_exam_id
+    if not mock_id:
+        return state, None
+    available, draft = await asyncio.to_thread(short_memory.load_mock_draft, user_id, mock_id)
+    if not available or draft is not None:
+        return state, None
+    try:
+        progress = await mcp_tools.call_tool("get_progress", {"user_id": user_id})
+    except Exception as exc:
+        logger.warning("mock exam state check failed", extra={"error_type": type(exc).__name__})
+        return state, None
+    notice = _CLOSED_MOCK_NOTICES.get(mock_exam_status(progress, mock_id))
+    if notice is None:
+        return state, None
+    cleared = replace(
+        state,
+        active_mock_exam_id=None,
+        mock_question_id=None,
+        mock_submit_confirmation_pending=False,
+    )
+    return cleared, notice

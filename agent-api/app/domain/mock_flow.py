@@ -7,8 +7,9 @@ o aluno acabou de ver. As frases aceitas são premissa não aprovada (LLD da age
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from app.domain.memory import MockExamDraft, MockQuestion
 from app.domain.text import normalize_message
@@ -38,6 +39,25 @@ def parse_navigation(message: str) -> Navigation | None:
         return Navigation("next")
     match = _GOTO_RE.fullmatch(text)
     return Navigation("goto", int(match.group(1))) if match else None
+
+
+def mock_exam_status(
+    progress: Mapping[str, Any], mock_exam_id: str, *, kind: str | None = None
+) -> Literal["in_progress", "finished", "closed", "unknown"]:
+    """Situação do simulado segundo o `get_progress`; `unknown` não autoriza nenhuma ação.
+
+    O progresso mostra um só simulado ativo e prioriza o completo (no máximo um por aluno): por
+    isso outro id ativo só prova o encerramento quando se sabe que o procurado é o completo.
+    """
+    if "active_mock_exam" not in progress:
+        return "unknown"
+    active = progress["active_mock_exam"]
+    if isinstance(active, Mapping) and active.get("id") == mock_exam_id:
+        return "in_progress"
+    history = progress.get("mock_history") or ()
+    if any(isinstance(item, Mapping) and item.get("id") == mock_exam_id for item in history):
+        return "finished"
+    return "closed" if active is None or kind == "full" else "unknown"
 
 
 def find_question(draft: MockExamDraft, question_id: str | None) -> MockQuestion | None:

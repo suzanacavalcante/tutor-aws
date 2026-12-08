@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import ResponseError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from app.config import Settings
@@ -47,7 +48,7 @@ class _FakePipeline:
         self.ops: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
 
     def __getattr__(self, name: str) -> Any:
-        if name not in ("rpush", "ltrim", "expire", "set", "hset"):
+        if name not in ("rpush", "ltrim", "expire", "set", "hset", "delete", "zadd", "zrem"):
             raise AttributeError(name)
 
         def queue(*args: Any, **kwargs: Any) -> _FakePipeline:
@@ -70,6 +71,7 @@ class _FakeRedisClient:
         self._kv: dict[str, str] = {}
         self._lists: dict[str, list[str]] = {}
         self._hashes: dict[str, dict[str, str]] = {}
+        self.zsets: dict[str, dict[str, float]] = {}
         self._expiries: dict[str, datetime] = {}
         self.executed: list[_FakePipeline] = []
         self.fail_with: BaseException | None = None
@@ -147,7 +149,24 @@ class _FakeRedisClient:
 
     def hgetall(self, key: str) -> dict[str, str]:
         self._exists(key)
+        if key in self._kv or key in self._lists:
+            raise ResponseError("WRONGTYPE")
         return dict(self._hashes.get(key, {}))
+
+    def zadd(self, key: str, mapping: dict[str, float]) -> int:
+        self._maybe_fail()
+        self.zsets.setdefault(key, {}).update(mapping)
+        return len(mapping)
+
+    def zrem(self, key: str, member: str) -> int:
+        self._maybe_fail()
+        return int(self.zsets.get(key, {}).pop(member, None) is not None)
+
+    def zrangebyscore(self, key: str, low: str, high: float) -> list[str]:
+        self._maybe_fail()
+        assert low == "-inf"
+        items = sorted(self.zsets.get(key, {}).items(), key=lambda item: item[1])
+        return [member for member, score in items if score <= high]
 
     def delete(self, key: str) -> int:
         removed = int(self._exists(key))
@@ -727,3 +746,82 @@ def test_url_invalida_nao_vaza_a_senha(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert "super-secret" not in str(info.value)
     assert "super-secret" not in repr(info.value)
+
+
+# --- Índice de prazos do simulado completo (ADR-0014, #34) ---
+
+
+def _due_draft(user_id: str, deadline: datetime, mock_exam_id: str = "m-1") -> MockExamDraft:
+    return MockExamDraft(
+        user_id=user_id,
+        mock_exam_id=mock_exam_id,
+        kind="full",
+        deadline_at=deadline,
+        answers={"q-1": ("A",)},
+    )
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_lista_so_completos_vencidos_e_respeita_desagendamento(backend: str) -> None:
+    clock = MutableClock(T0)
+    memory, _ = _make_memory(backend, clock)
+    due = T0 + timedelta(minutes=10)
+    assert memory.save_mock_draft(_due_draft("vencido", due))
+    assert memory.save_mock_draft(_due_draft("no-prazo", due + timedelta(minutes=1)))
+    assert memory.save_mock_draft(
+        MockExamDraft(user_id="dominio", mock_exam_id="m-1", kind="domain")
+    )
+
+    def listed(at: datetime) -> list[str]:
+        available, drafts = memory.list_expired_full_mock_drafts(at)
+        assert available
+        return sorted(d.user_id for d in drafts)
+
+    assert listed(due - timedelta(seconds=1)) == []
+    assert listed(due) == ["vencido"]
+    assert memory.unschedule_mock_draft("vencido", "m-1")
+    assert listed(due) == []
+    assert memory.load_mock_draft("vencido", "m-1")[1] is not None
+    assert memory.delete_mock_draft("no-prazo", "m-1")
+    assert listed(due + timedelta(minutes=2)) == []
+
+
+def test_indice_do_redis_so_tem_completos_e_esvazia_ao_apagar() -> None:
+    memory, fake = _make_memory("redis", MutableClock(T0))
+    assert fake is not None
+    memory.save_mock_draft(MockExamDraft(user_id="d", mock_exam_id="m-1", kind="domain"))
+    memory.save_mock_draft(_due_draft("f", T0 + timedelta(minutes=10)))
+    index = fake.zsets[f"{KEY}:mock_draft_deadlines"]
+    assert list(index) == ["f\nm-1"]
+    memory.delete_mock_draft("f", "m-1")
+    assert index == {}
+
+
+@pytest.mark.parametrize("corruption", ["json", "wrongtype"])
+def test_rascunho_corrompido_nao_bloqueia_os_demais(corruption: str) -> None:
+    clock = MutableClock(T0)
+    memory, fake = _make_memory("redis", clock)
+    assert fake is not None
+    due = T0 + timedelta(minutes=10)
+    memory.save_mock_draft(_due_draft("ruim", due))
+    memory.save_mock_draft(_due_draft("bom", due + timedelta(seconds=1)))
+    key = f"{KEY}:mock_draft:ruim:m-1"
+    if corruption == "json":
+        fake.hset(key, {"answer:q-1": "{"})
+    else:
+        fake.delete(key)
+        fake.set(key, "texto")
+    available, drafts = memory.list_expired_full_mock_drafts(due + timedelta(minutes=1))
+    assert available and [d.user_id for d in drafts] == ["bom"]
+
+
+def test_listagem_com_redis_fora_e_indisponivel_e_membro_orfao_sai_do_indice() -> None:
+    clock = MutableClock(T0)
+    memory, fake = _make_memory("redis", clock)
+    assert fake is not None
+    memory.save_mock_draft(_due_draft("f", T0 + timedelta(minutes=10)))
+    clock.advance(minutes=60)
+    assert memory.list_expired_full_mock_drafts(clock.now()) == (True, [])
+    assert fake.zsets[f"{KEY}:mock_draft_deadlines"] == {}
+    fake.fail_with = RedisConnectionError()
+    assert memory.list_expired_full_mock_drafts(clock.now()) == (False, [])
