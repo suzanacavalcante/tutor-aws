@@ -21,6 +21,8 @@ _FORBIDDEN_MODULES = (
     "langchain.agents.loading",  # PYSEC-2026-2192
     "langchain.agents.middleware",  # PYSEC-2026-2192
     "langchain_anthropic.middleware",  # PYSEC-2026-2192
+    "langgraph_sdk",  # PYSEC-2026-2194, PYSEC-2026-2575, PYSEC-2026-4240 (#33)
+    "langgraph.checkpoint",  # PYSEC-2026-2573, PYSEC-2026-2574 (#33)
 )
 _FORBIDDEN_NAMES = frozenset(
     {

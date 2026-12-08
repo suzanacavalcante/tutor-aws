@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any, cast
 
@@ -30,6 +31,7 @@ from app.domain.memory import (
     MemoryLoadResult,
     MockExamDraft,
     MockExamKind,
+    MockQuestion,
     ThreadOwnershipStatus,
     calculate_draft_ttl_seconds,
     state_ttl_seconds,
@@ -90,9 +92,16 @@ def _serialize_state(state: ConversationState) -> str:
         {
             "pending_question_id": state.pending_question_id,
             "active_mock_exam_id": state.active_mock_exam_id,
+            "pending_multi_select": state.pending_multi_select,
+            "mock_question_id": state.mock_question_id,
+            "mock_submit_confirmation_pending": state.mock_submit_confirmation_pending,
         },
         ensure_ascii=False,
     )
+
+
+def _text_or_none(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _deserialize_state(raw: str | None) -> ConversationState:
@@ -102,13 +111,13 @@ def _deserialize_state(raw: str | None) -> ConversationState:
         data = json.loads(raw)
         if not isinstance(data, dict):
             return ConversationState()
-        pending = data.get("pending_question_id")
-        active_mock = data.get("active_mock_exam_id")
+        multi_select = data.get("pending_multi_select")
         return ConversationState(
-            pending_question_id=pending if isinstance(pending, str) and pending else None,
-            active_mock_exam_id=active_mock
-            if isinstance(active_mock, str) and active_mock
-            else None,
+            pending_question_id=_text_or_none(data.get("pending_question_id")),
+            active_mock_exam_id=_text_or_none(data.get("active_mock_exam_id")),
+            pending_multi_select=multi_select if isinstance(multi_select, bool) else None,
+            mock_question_id=_text_or_none(data.get("mock_question_id")),
+            mock_submit_confirmation_pending=data.get("mock_submit_confirmation_pending") is True,
         )
     except (ValueError, TypeError):
         return ConversationState()
@@ -120,6 +129,7 @@ def _draft_header(draft: MockExamDraft) -> dict[str, str]:
         "mock_exam_id": draft.mock_exam_id,
         "kind": draft.kind,
         "deadline_at": draft.deadline_at.isoformat() if draft.deadline_at is not None else "",
+        "questions": json.dumps([asdict(q) for q in draft.questions], ensure_ascii=False),
     }
 
 
@@ -139,7 +149,17 @@ def _deserialize_draft(fields: dict[str, str]) -> MockExamDraft | None:
                 return None
             answers[name.removeprefix(_ANSWER_FIELD)] = tuple(choices)
         deadline_raw = fields["deadline_at"]
+        questions = tuple(
+            MockQuestion(
+                question_id=item["question_id"],
+                text=item["text"],
+                options=tuple((key, text) for key, text in item["options"]),
+                multi_select=item["multi_select"] is True,
+            )
+            for item in json.loads(fields.get("questions") or "[]")
+        )
         return MockExamDraft(
+            questions=questions,
             user_id=fields["user_id"],
             mock_exam_id=fields["mock_exam_id"],
             kind=cast(MockExamKind, fields["kind"]),

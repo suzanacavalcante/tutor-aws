@@ -80,6 +80,17 @@ class Settings(BaseSettings):
     )
     app_environment: str = Field(default="local", alias="APP_ENV")
     llm_model: str = Field(default="qwen2.5:7b", alias="LLM_MODEL")
+    llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0, alias="LLM_TEMPERATURE")
+    llm_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0, alias="LLM_TIMEOUT_SECONDS")
+    # DS-02 / D-25: Ollama local sem thinking por padrão
+    llm_reasoning: bool = Field(default=False, alias="LLM_REASONING")
+    ollama_keep_alive: str | None = Field(default=None, alias="OLLAMA_KEEP_ALIVE")
+    agent_max_iterations: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_ITERATIONS")
+    # Premissa da #33, não aprovada: os docs limitam iterações, não chamadas de tool
+    agent_max_tool_calls: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_TOOL_CALLS")
+    agent_turn_timeout_seconds: float = Field(
+        default=30.0, gt=0.0, le=120.0, alias="AGENT_TURN_TIMEOUT_SECONDS"
+    )
 
     # Cliente MCP (streamable-http, ADR-0012, ADR-0014, RNF-10, #32)
     mcp_server_url: str = Field(default="http://127.0.0.1:8002/mcp", alias="MCP_SERVER_URL")
