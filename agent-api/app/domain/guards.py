@@ -6,6 +6,7 @@ Implementa ADR-0013, ADR-0014, ADR-0017 e RFC-0001 usando apenas biblioteca padr
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -51,7 +52,8 @@ _SUBMIT_RE = re.compile(
     rf"(?:(?:ok|sim|pode|quero|vamos|agora|entao),? )*{_SUBMIT_VERB}(?: e {_SUBMIT_VERB})?"
     r"(?:(?: o| meu| este| esse)* simulado)?(?: agora| assim| mesmo assim)?(?:,? por favor)?"
 )
-_CONFIRM_RE = re.compile(r"(?:sim|pode|confirmo|isso)(?:,? (?:sim|pode|confirmo))*")
+# O envio não tem volta: depois do aviso de brancos, só um "sim" confirma.
+_CONFIRM_RE = re.compile(r"sim")
 
 # Heurística S2 (modo log_only, ADR-0013): afirmação de gabarito antes da correção.
 # `a`/`e` minúsculos ficam fora das letras para não confundir com artigo e conjunção.
@@ -72,10 +74,17 @@ _S2_LEAK_RE = re.compile(
 def parse_explicit_choices(message: str) -> tuple[str, ...] | None:
     """Extrai alternativas (`A`–`E`) só quando a mensagem do aluno é, inteira, uma resposta."""
     match = _ANSWER_RE.fullmatch(normalize_message(message))
-    if match is None:
+    if match is None or _is_ambiguous_e(message):
         return None
     pieces = _CHOICE_SPLIT_RE.split(match.group("choices"))
     return tuple(sorted({piece.split()[-1].strip("()").upper() for piece in pieces}))
+
+
+def _is_ambiguous_e(message: str) -> bool:
+    """Distingue o verbo "é" da letra E, o que só é possível antes de tirar os acentos."""
+    text = " ".join(unicodedata.normalize("NFC", message).lower().split()).rstrip(" .!")
+    # "é" sozinho, "a e" pela metade e "e a B" ("e a letra B...") pedem confirmação
+    return text in {"é", "a e", "a é"} or re.match(r"e (?!e |and )", text) is not None
 
 
 def is_submit_request(message: str) -> bool:
@@ -335,7 +344,8 @@ def evaluate_tool_call(
         if not blank_warning_given and (blanks or not mock_draft.questions):
             return _blocked(
                 tool_name,
-                f"Faltam {blanks} questões sem resposta. Pergunte: quer voltar ou entregar assim?"
+                f"Faltam {blanks} questões sem resposta. Pergunte se quer entregar assim mesmo "
+                '(responder "sim" para enviar ou "voltar" para revisar).'
                 if mock_draft.questions
                 else "Não sei quantas questões estão em branco. Peça confirmação da entrega.",
                 emit=False,

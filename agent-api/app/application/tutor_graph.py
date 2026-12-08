@@ -46,6 +46,7 @@ from app.domain.memory import (
     allowed_tools_for_state,
 )
 from app.domain.mock_flow import (
+    Navigation,
     find_question,
     navigate,
     next_unanswered,
@@ -291,6 +292,9 @@ class TutorGraph:
             return
 
         command = parse_navigation(turn.message)
+        # "voltar" pedido pelo aviso de brancos é voltar à prova, não à questão anterior
+        if command is not None and command.kind == "previous" and turn.blank_warning_given:
+            command = Navigation("resume")
         if command is not None:
             target = navigate(draft, turn.state.mock_question_id, command)
             if target is None:
@@ -545,7 +549,10 @@ class TutorGraph:
         if turn.blank_questions is not None:
             count = turn.blank_questions
             missing = "Falta 1 questão" if count == 1 else f"Faltam {count} questões"
-            parts.append(f"{missing} sem resposta. Quer voltar ou entregar assim?")
+            parts.append(
+                f"{missing} sem resposta. Quer entregar assim mesmo? "
+                'Responda "sim" para enviar ou "voltar" para revisar.'
+            )
         return "\n\n".join(parts) or None
 
     async def _agent_node(self, state: TutorGraphState) -> dict[str, Any]:

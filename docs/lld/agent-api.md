@@ -339,8 +339,8 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 | Teto de chamadas de tool por turno (`AGENT_MAX_TOOL_CALLS`) | 6 |
 | Alcance do prazo de 30 s | recall, LLM e tools; `remember` fora |
 | Tamanho de cada fato da memória longa no prompt | 300 caracteres |
-| Formas de resposta aceitas | a mensagem inteira: letras (`B`, `A e C`), com `letra`/`alternativa`/`opção`, ou prefixos `é`, `resposta:`, `escolho`, `marco`, `vou de`, `fico com`. "acho que é B" passou a pedir confirmação |
-| Pedido de entrega e confirmação | verbos `entregar`/`enviar`/`finalizar`/`encerrar`/`terminar` (com "o simulado"); depois do aviso, também `sim`/`pode`/`confirmo` |
+| Formas de resposta aceitas | a mensagem inteira: letras (`B`, `A e C`), com `letra`/`alternativa`/`opção`, ou prefixos `é`, `resposta:`, `escolho`, `marco`, `vou de`, `fico com`. "acho que é B", `é` sozinho, `a e` e `e a B` (sem acento) pedem confirmação |
+| Pedido de entrega e confirmação | verbos `entregar`/`enviar`/`finalizar`/`encerrar`/`terminar` (com "o simulado"); depois do aviso ("Quer entregar assim mesmo?"), também só `sim`; `pode`, `isso` e `ok` não enviam e `voltar` retorna à prova |
 | Navegação | `voltar`, `anterior`, `próxima`, `pular`, `questão N`, `voltar ao simulado` |
 | Avulsa no meio do simulado | pausa o simulado |
 

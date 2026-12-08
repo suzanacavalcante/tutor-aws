@@ -290,6 +290,9 @@ def _run_chat(scenario: Any, **graph_options: Any) -> None:
         ("escolho A e D", ("A", "D")),
         ("marco A", ("A",)),
         ("é a B", ("B",)),
+        ("é a e", ("E",)),
+        ("eh a B", ("B",)),
+        ("e e a", ("A", "E")),
         ("letra b mesmo, por favor", ("B",)),
     ],
 )
@@ -320,6 +323,11 @@ def test_parser_aceita_mensagem_que_e_inteira_uma_resposta(
         "me dá uma dica sobre a letra C",
         "acho que é S3",
         "pode corrigir",
+        "é",
+        "É.",
+        "a e",
+        "e a B",
+        "e B",
     ],
 )
 def test_parser_recusa_negacao_duvida_e_texto_em_volta(message: str) -> None:
@@ -724,6 +732,33 @@ def test_entrega_sem_pedido_do_aluno_e_bloqueada() -> None:
     _run_chat(scenario)
 
 
+@pytest.mark.parametrize("reply", ["pode", "isso", "confirmo", "pode sim", "ok", "voltar"])
+def test_resposta_ambigua_ao_aviso_de_brancos_nao_envia(reply: str) -> None:
+    async def scenario(chat: Chat, gateway: Any, *_: Any) -> None:
+        await _start_mock(chat)
+        call = _call("submit_mock_exam")
+        warned = await chat.send("entregar", _tools(call), _say("Atenção"))
+        assert (
+            'Quer entregar assim mesmo? Responda "sim" para enviar ou "voltar" para revisar.'
+            in warned.reply
+        )
+        await chat.send(reply, _tools(call), _say("Ok"))
+        assert gateway.called("submit_mock_exam") == []
+
+    _run_chat(scenario)
+
+
+def test_voltar_depois_do_aviso_mostra_uma_questao() -> None:
+    async def scenario(chat: Chat, *_: Any) -> None:
+        await _start_mock(chat)
+        await chat.send("entregar", _tools(_call("submit_mock_exam")), _say("Atenção"))
+        back = await chat.send("voltar", _say("Certo"))
+        assert back.state.mock_question_id == "cc-001"
+        assert "Questão 1 de 3" in back.reply
+
+    _run_chat(scenario)
+
+
 def test_entrega_com_brancos_avisa_e_so_envia_apos_confirmacao() -> None:
     async def scenario(chat: Chat, gateway: Any, *_: Any) -> None:
         await _start_mock(chat)
@@ -737,9 +772,20 @@ def test_entrega_com_brancos_avisa_e_so_envia_apos_confirmacao() -> None:
         await chat.send("sim", _tools(call), _say("Ok"))
         assert gateway.called("submit_mock_exam") == []
         await chat.send("entregar", _tools(call), _say("Atenção"))
-        done = await chat.send("sim", _tools(call), _say("Enviado"))
+        done = await chat.send("Sim.", _tools(call), _say("Enviado"))
         assert gateway.called("submit_mock_exam")[0]["answers"] == {"cc-001": ["A"]}
         assert done.state.active_mock_exam_id is None
+
+    _run_chat(scenario)
+
+
+def test_letra_que_a_questao_do_simulado_nao_tem_nao_e_gravada() -> None:
+    async def scenario(chat: Chat, gateway: Any, *_: Any) -> None:
+        del gateway.mock_questions[0]["options"]["E"]
+        await _start_mock(chat)
+        result = await chat.send("E", _say("Essa não existe"))
+        assert chat.draft().answers == {}
+        assert result.state.mock_question_id == "cc-001"
 
     _run_chat(scenario)
 

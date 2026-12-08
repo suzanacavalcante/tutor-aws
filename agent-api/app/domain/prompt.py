@@ -102,7 +102,7 @@ _BASE_INSTRUCTIONS = "\n".join(
         ),
         (
             "- Só chame `submit_mock_exam` quando o aluno pedir para entregar; se faltarem "
-            "respostas, pergunte antes se ele quer voltar ou entregar assim."
+            'respostas, pergunte antes: entregar assim mesmo? ("sim" envia, "voltar" revisa).'
         ),
         "",
         "REPORTE DE QUESTÃO:",
