@@ -212,3 +212,21 @@ class InMemoryShortMemory:
             return False
         self._drafts.pop((user_id, mock_exam_id), None)
         return True
+
+    def list_expired_full_mock_drafts(self, now: datetime) -> tuple[bool, list[MockExamDraft]]:
+        if not self.available:
+            return False, []
+        expired: list[MockExamDraft] = []
+        stale_keys: list[tuple[str, str]] = []
+        for key, (draft, exp) in list(self._drafts.items()):
+            if self._is_expired(exp):
+                stale_keys.append(key)
+                continue
+            if draft.kind == "full" and draft.deadline_at is not None and draft.deadline_at <= now:
+                expired.append(draft)
+        for key in stale_keys:
+            self._drafts.pop(key, None)
+        return True, expired
+
+    def is_available(self) -> bool:
+        return self.available

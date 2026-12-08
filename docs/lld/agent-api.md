@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.0.0`) (issue #33; RF-15 parcial, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.0.0`) (issue #33; RF-15, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
 
 ## 1. Responsabilidade do serviço
 
@@ -328,7 +328,32 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 | Avaliar comportamento real do system prompt e guardas com Ollama (`qwen2.5:7b`) nos cenários BDD (pressão, injeção, simulado recusado, não pontuadas, reporte). | #36 a #38 |
 | Revisar e aceitar ou migrar os avisos transitivos de `langgraph==0.6.11` (`langgraph-sdk` e `langgraph-checkpoint` não usados e bloqueados por AST; ver `docs/debito-tecnico.md`). | Revisão do PR / migração Langfuse v4 |
 
-## 8. Decisões relacionadas
+## 8. Endpoints HTTP e Tarefa Periódica de Simulados (issue #34, `D-01`, `D-22`, `D-44`, `D-49`, `ADR-0012`, `ADR-0014`)
+
+### 8.1 Contratos HTTP (`app/api/app.py`, `app/api/schemas.py`)
+- **`POST /chat`**: recebe `{user_id?, message, thread_id?}` e devolve `{thread_id, reply, tools_used, user_id?}`.
+  - Valida `message` não vazia e `<= MAX_MESSAGE_CHARS` (`422`, `RNF-04`).
+  - Gera `thread_id` UUID v4 quando ausente. No modo cadastro (`user_id` ausente), o `thread_id` nasce sem dono e é vinculado **uma única vez** (`bind_thread_owner`, `SET NX EX`) ao `user_id` retornado por `create_user`, sem revinculação posterior (decisão técnica de 2026-11-25, `INV-65`).
+  - Qualquer combinação divergente de `(thread_id, user_id)` — ou `thread_id` inexistente quando `user_id` é informado — devolve **`404 Not Found`** sem revelar existência (`D-44`, `AM-03`).
+  - Carrega e salva a memória curta e o `ConversationState` no Redis **na camada HTTP**; dispara `long_memory.remember` em segundo plano fora do caminho crítico da resposta.
+  - Falha do LLM retorna **`502 Bad Gateway`** sem vazar detalhes internos; `tools_loaded=False` retorna **`503`**.
+- **`GET /history/{thread_id}` (`D-22`, `INV-65`)**: exige `user_id` (query ou `X-User-Id`), valida dono via `verify_thread_owner` (`404` em divergência) e devolve as mensagens da memória curta. Uso restrito a eval e diagnóstico (**sem proxy no navegador**).
+- **`GET /progress/{user_id}` (`D-19`, `D-20`, `ADR-0012`)**: invoca `get_progress` via `MCPToolProvider.call_tool` fora do laço do LLM, repassa o payload da #22 (`queue_preview`, `mock_history`, `deadline_at`, `server_time`) e traduz erros estruturados do MCP (`404`, `422`, `503`).
+- **`GET /health`**: devolve `status`, `tools_loaded`, `tools_count` e estado apenas informativo de `redis`, `long_memory` e `langfuse`.
+- **CORS explícito e rate limit:** `CORSMiddleware` com lista vazia por padrão (`CORS_ALLOWED_ORIGINS=""`, acesso via proxy do Next); sem limitador de taxa no MVP (`D-45`, `RA-04`; entra na #55).
+
+### 8.2 Tarefa periódica de envio automático (`app/application/autosubmit.py`)
+- Roda a cada **30 s** (`MOCK_EXAM_AUTOSUBMIT_INTERVAL_SECONDS=30`) no `lifespan`, usando `Clock` injetável (`RNF-15`).
+- Consulta `ShortMemory.list_expired_full_mock_drafts(now)` (índice `ZSET` `tutor:short_memory:mock_draft_deadlines` no Redis, ordenado pelo timestamp de `deadline_at`).
+- Para cada rascunho completo vencido, chama `submit_mock_exam` pelo cliente MCP fora do laço do LLM com `finish_mode="automatic"`; em sucesso ou erro definitivo (`already_submitted`/`409`/`not_found`), remove o rascunho e o item do `ZSET`.
+
+### 8.3 Pendências e validação manual
+
+| Pendência | Onde resolver |
+|---|---|
+| Medir a latência real da Fase 3 com Ollama (`qwen2.5:7b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). | #35 / Fase 6 (ambiente com Ollama + Redis + Postgres ativos) |
+
+## 9. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
 - [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
