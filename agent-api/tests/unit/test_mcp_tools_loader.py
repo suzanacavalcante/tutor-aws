@@ -670,3 +670,32 @@ def test_stop_cancela_a_carga_em_andamento() -> None:
         assert all(task.cancelled() for task in loader_tasks)
 
     asyncio.run(run())
+
+
+def test_chamador_cancelado_durante_recarga_que_falha_nao_deixa_503_permanente() -> None:
+    async def run() -> None:
+        fake_mcp = _build_fake_mcp_server()
+        transport = SwitchableASGITransport(fake_mcp.streamable_http_app())
+        manager = MCPToolManager(
+            _test_settings(MCP_REQUEST_TIMEOUT_SECONDS=0.2),
+            httpx_client_factory=_make_httpx_factory(transport),
+        )
+        async with fake_mcp.session_manager.run():
+            try:
+                assert await manager.reload()
+                attempts = manager.status.attempts
+                transport.fail_next_calls = 1
+                transport.hang = True
+                caller = asyncio.create_task(
+                    manager.call_tool("get_progress", {"user_id": "user-1"})
+                )
+                await _wait_until(lambda: manager.status.attempts == attempts + 1)
+                caller.cancel()
+                await _wait_until(lambda: not manager.tools_loaded)
+
+                transport.hang = False
+                await _wait_until(lambda: manager.tools_loaded)
+            finally:
+                await manager.stop()
+
+    asyncio.run(run())

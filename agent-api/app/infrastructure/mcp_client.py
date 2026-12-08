@@ -141,6 +141,7 @@ class MCPToolManager:
             tools = await self._fetch_tools_once()
         except Exception as exc:
             error_type = _root_error_type(exc)
+            was_loaded = self._tools_loaded
             self._tools = []
             self._tools_by_name = {}
             self._tools_loaded = False
@@ -153,6 +154,9 @@ class MCPToolManager:
                     "tools_loaded": False,
                 },
             )
+            # aqui e não no chamador: ele pode ter sido cancelado enquanto esperava a recarga
+            if was_loaded:
+                self._ensure_startup_task(failed_attempts=1)
             return False
 
         self._tools = tools
@@ -254,8 +258,6 @@ class MCPToolManager:
                 raise MCPToolCallError(f"A tool MCP '{tool_name}' devolveu erro.") from first_exc
 
             if not await self.reload():
-                # a carga acabou de falhar: o loop espera o backoff antes de tentar de novo
-                self._ensure_startup_task(failed_attempts=1)
                 raise MCPToolCallError(
                     f"Falha ao executar tool MCP '{tool_name}' e ao reconectar ao servidor MCP."
                 ) from first_exc

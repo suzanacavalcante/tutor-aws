@@ -299,7 +299,7 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
   - Se a recarga funcionar, **só as leituras** `get_progress`, `get_review_queue`, `get_user_profile` e `list_topics` (`READ_ONLY_TOOLS`) são repetidas, uma vez.
   - As demais tools são tratadas como escrita e **não são repetidas** (`P-03`): o servidor pode ter executado a chamada e a resposta se perdido. `call_tool` levanta `MCPToolCallError` com o resultado incerto; quem chama não deve presumir que nada foi gravado.
 - **Erro devolvido pela própria tool** (`isError`, argumento fora do schema) vira `MCPToolCallError` sem recarga e sem repetição.
-- A repetição de leituras na `agent-api` soma-se à do `mcp-server`; o ADR-0002 e o HLD dizem que só o `mcp-server` repete chamadas, divergência ainda não decidida.
+- A repetição de leituras na `agent-api` soma-se à do `mcp-server`; o ADR-0002 e o HLD diziam que só o `mcp-server` repete; a `agent-api` também repete uma vez as leituras, apenas em falha de transporte até o `mcp-server`.
 - Os testes usam o `create_mcp_server` real do `mcp-server` com gateway fake. Contrato de `submit_mock_exam`: `answers` é `{question_id: [letras]}` e `finish_mode` é `manual` ou `automatic`.
 
 ### 6.4 Pendências e validação manual

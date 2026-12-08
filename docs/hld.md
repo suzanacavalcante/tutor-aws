@@ -180,7 +180,7 @@ Resumo; os números, as tabelas e as premissas estão em [system-design.md](arqu
 
 - Perder `langfuse`, Mem0 ou `redis` não perde dado de estudo; sem `redis`, o chat segue sem histórico e `submit_answer` é recusado (DS-03).
 - Perder `postgres` ou `study-api` impede estudar, mas o Tutor segue conversando e dizendo isso, sem inventar questão (RNF-02, RNF-09).
-- Só o `mcp-server` repete chamadas, e só leituras (P-03); a gravação de uma resposta é uma transação única (RNF-06).
+- Só leituras são repetidas (P-03): pelo `mcp-server` e, uma vez, pela `agent-api`, apenas em falha de transporte até o `mcp-server`; a gravação de uma resposta é uma transação única (RNF-06).
 - O gargalo é o LLM local: 1 a 3 alunos simultâneos (DS-01); a meta de p95 de 10 s vale por turno, sem fila, e o cenário de 3 alunos é medido na Fase 3 sem ser critério de aceite (DS-02, D-25, D-28).
 
 ## 7. Implantação na nuvem
