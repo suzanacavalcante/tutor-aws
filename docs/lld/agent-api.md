@@ -34,6 +34,7 @@ flowchart TB
             FakeLong["in_memory_long_memory.py<br/>InMemoryLongMemory (fake por user_id)"]
             Obs["langfuse_observability.py<br/>NoOpObservability, LangfuseObservability"]
             ObsHttp["langfuse_transport.py<br/>saneia a ingestão"]
+            Guard["dependency_guard.py<br/>bloqueia funções do LangChain com aviso"]
         end
     end
 
@@ -189,7 +190,7 @@ A porta `Observability` e o adaptador estão prontos e testados; **nenhuma aplic
 
 ### 5.1 Dependências e ativação
 
-- `langfuse==2.60.10` (`<3`, `ADR-0007`, `D-32`) e `langchain==0.3.30`: o `langfuse.callback` do SDK v2 importa o pacote `langchain`; sem ele (ou com a 1.x) o import falha e nenhuma conversa gera trace. **Isso prende a #33 à linha 0.3** de `langchain`/`langchain-core` e às versões compatíveis de LangGraph e integrações. `httpx==0.29.0` é fixado porque o adaptador o importa.
+- `langfuse==2.60.10` (`<3`, `ADR-0007`, `D-32`) e `langchain==0.3.30`: o `langfuse.callback` do SDK v2 importa o pacote `langchain`; sem ele (ou com a 1.x) o import falha e nenhuma conversa gera trace. **Isso prende a #33 à linha 0.3** de `langchain`/`langchain-core` e às versões compatíveis de LangGraph e integrações. `httpx==0.29.0` é fixado porque o adaptador o importa. Os avisos de vulnerabilidade dessa linha estão em 5.7.
 - Liga só com `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (`SecretStr`) e `LANGFUSE_HOST` preenchidos. Sem eles, `create_observability()` devolve `NoOpObservability`: `enabled=False`, callbacks `[]`, nada sai pela rede; os eventos de guarda continuam no log.
 
 | Variável | Padrão | Vale para |
@@ -246,6 +247,21 @@ A porta `Observability` e o adaptador estão prontos e testados; **nenhuma aplic
 2. Abrir a UI local (`http://127.0.0.1:3000`), em **Sessions** (pelo `thread_id`) ou **Users** (pelo `user_id`).
 3. Abrir o trace de um turno e conferir spans (tools MCP, latência por nó), tokens de entrada e saída, tags e, nos cenários de guarda, os eventos `guard_blocked` e `s2_answer_leak_suspected` no mesmo trace.
 4. **Exclusão (`RNF-30`, `D-43`):** filtrar pelo `user_id` na UI ou API local e remover os traces.
+
+### 5.7 Funções do LangChain bloqueadas
+
+A linha 0.3 tem 4 avisos no `pip-audit`, aceitos por quem responde pelo projeto em 2026-12-08 ([débito técnico](../debito-tecnico.md)), com as funções afetadas bloqueadas:
+
+| Aviso | Bloqueado em execução (`dependency_guard.py`) | O que o aviso e o código instalado mostram |
+|---|---|---|
+| `PYSEC-2026-77` | `HTMLHeaderTextSplitter.split_text_from_url` | Busca a URL seguindo redirecionamentos (SSRF). |
+| `PYSEC-2026-2193` | `load_prompt`, `load_prompt_from_config` e os leitores de arquivo de `langchain_core.prompts.loading` | A 0.3.86 já recusa por padrão caminho absoluto e `..`; o bloqueio vale mesmo assim. |
+| `PYSEC-2026-2192` | `load_chain`, `load_chain_from_config`, `load_agent`, `load_agent_from_config` | O aviso não nomeia funções. A correção publicada mexe em middlewares que não existem aqui (`langchain.agents.middleware`, da 1.x, e `langchain_anthropic.middleware`); os carregadores foram bloqueados porque o texto do aviso os cita. |
+| `PYSEC-2026-2562` | `BaseChatOpenAI.get_num_tokens_from_messages` e `_url_to_size` | Baixa a URL de imagem para contar tokens (SSRF). `langchain-openai` não é dependência; o bloqueio vale se for instalado. |
+
+- O bloqueio é instalado por `app/__init__.py`. Não importa o LangChain: ajusta cada módulo quando ele é carregado (ou se já estiver). Pacote ausente não é erro.
+- `tests/architecture/test_blocked_apis.py` falha se `app/` importar ou chamar essas funções, `langchain_openai` ou os middlewares acima.
+- Os limites estão no débito técnico: é defesa contra uso acidental, não sandbox.
 
 ## 6. Decisões relacionadas
 
