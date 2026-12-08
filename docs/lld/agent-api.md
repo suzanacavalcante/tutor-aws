@@ -370,28 +370,52 @@ Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-s
 
 ## 8. Endpoints HTTP e Tarefa Periódica de Simulados (issue #34, `D-01`, `D-22`, `D-44`, `D-49`, `ADR-0012`, `ADR-0014`)
 
-### 8.1 Contratos HTTP (`app/api/app.py`, `app/api/schemas.py`)
-- **`POST /chat`**: recebe `{user_id?, message, thread_id?}` e devolve `{thread_id, reply, tools_used, user_id?}`.
-  - Valida `message` não vazia e `<= MAX_MESSAGE_CHARS` (`422`, `RNF-04`).
-  - Gera `thread_id` UUID v4 quando ausente. No modo cadastro (`user_id` ausente), o `thread_id` nasce sem dono e é vinculado **uma única vez** (`bind_thread_owner`, `SET NX EX`) ao `user_id` retornado por `create_user`, sem revinculação posterior (decisão técnica de 2026-11-25, `INV-65`).
-  - Qualquer combinação divergente de `(thread_id, user_id)` — ou `thread_id` inexistente quando `user_id` é informado — devolve **`404 Not Found`** sem revelar existência (`D-44`, `AM-03`).
-  - Carrega e salva a memória curta e o `ConversationState` no Redis **na camada HTTP**; dispara `long_memory.remember` em segundo plano fora do caminho crítico da resposta.
-  - Falha do LLM retorna **`502 Bad Gateway`** sem vazar detalhes internos; `tools_loaded=False` retorna **`503`**.
-- **`GET /history/{thread_id}` (`D-22`, `INV-65`)**: exige `user_id` (query ou `X-User-Id`), valida dono via `verify_thread_owner` (`404` em divergência) e devolve as mensagens da memória curta. Uso restrito a eval e diagnóstico (**sem proxy no navegador**).
-- **`GET /progress/{user_id}` (`D-19`, `D-20`, `ADR-0012`)**: invoca `get_progress` via `MCPToolProvider.call_tool` fora do laço do LLM, repassa o payload da #22 (`queue_preview`, `mock_history`, `deadline_at`, `server_time`) e traduz erros estruturados do MCP (`404`, `422`, `503`).
-- **`GET /health`**: devolve `status`, `tools_loaded`, `tools_count` e estado apenas informativo de `redis`, `long_memory` e `langfuse`.
-- **CORS explícito e rate limit:** `CORSMiddleware` com lista vazia por padrão (`CORS_ALLOWED_ORIGINS=""`, acesso via proxy do Next); sem limitador de taxa no MVP (`D-45`, `RA-04`; entra na #55).
+### 8.1 Contratos HTTP (`app/api/`)
 
-### 8.2 Tarefa periódica de envio automático (`app/application/autosubmit.py`)
-- Roda a cada **30 s** (`MOCK_EXAM_AUTOSUBMIT_INTERVAL_SECONDS=30`) no `lifespan`, usando `Clock` injetável (`RNF-15`).
-- Consulta `ShortMemory.list_expired_full_mock_drafts(now)` (índice `ZSET` `tutor:short_memory:mock_draft_deadlines` no Redis, ordenado pelo timestamp de `deadline_at`).
-- Para cada rascunho completo vencido, chama `submit_mock_exam` pelo cliente MCP fora do laço do LLM com `finish_mode="automatic"`; em sucesso ou erro definitivo (`already_submitted`/`409`/`not_found`), remove o rascunho e o item do `ZSET`.
+- **`POST /chat`**: recebe `{user_id?, message, thread_id?}` e devolve `{thread_id, reply, tools_used, user_id?}`. `message` não vazia e `<= MAX_MESSAGE_CHARS`; falha do LLM é `502` sem detalhes internos; `tools_loaded=False` é `503`.
+- **`GET /history/{thread_id}`** (`D-22`): exige `user_id` (query ou `X-User-Id`); outro dono é `404`; Redis fora é `503`. Uso de eval e diagnóstico, sem proxy no navegador.
+- **`GET /progress/{user_id}`** (`ADR-0012`): chama `get_progress` fora do laço do LLM e repassa o payload da Study API (`due_reviews_preview`, `mock_history`, `active_mock_exam.deadline_at`, `server_time`); erros viram `404`, `422` ou `503`.
+- **`GET /health`**: `status`, `tools_loaded`, `tools_count` e estado informativo de `redis`, `long_memory` e `langfuse`.
+- **Entrada**: `thread_id` é UUID v4 na forma canônica (`D-44`); `user_id` tem até 128 caracteres imprimíveis, sem `/` nem barra invertida (mesmo teto do `mcp-server`); surrogates soltos são recusados. Todo erro é `{"detail": "texto"}`, e o `422` não ecoa a entrada.
+- **Borda**: CORS com lista vazia por padrão (`CORS_ALLOWED_ORIGINS`), `X-Request-ID` propagado ou gerado e gravado no log, sem limitador de taxa no MVP (`D-45`, `RA-04`; #55). Entrypoint: `uvicorn --factory app.main:create_asgi_app` (liga os logs JSON).
+- **Redis fora do event loop**: handlers e worker usam `asyncio.to_thread`.
 
-### 8.3 Pendências e validação manual
+### 8.2 Posse e gravação da conversa (`INV-65`)
+
+- `thread_id` novo é vinculado ao `user_id` da requisição; no cadastro, ao `user_id` de `create_user`, uma única vez (`SET NX EX`).
+- `thread_id` de outro dono, ou sem dono quando há `user_id`, é `404`.
+- **Posse não confirmada** (Redis falhou no `verify` ou no `bind`, ou o `bind` do cadastro foi recusado): o thread não é lido nem gravado. O turno segue sem histórico e sem as tools que dependem do Redis (`DS-03`).
+- **Falha na leitura** com posse confirmada: as mensagens são acrescentadas, mas o `ConversationState` não é sobrescrito.
+- Uma trava por `thread_id` (`KeyedLocks`) cobre ler, rodar o grafo e gravar. Vale em um processo; o MVP tem uma réplica (`DS-01`).
+- Limite conhecido: se o Redis falhar justo no `bind` do cadastro, o thread fica sem dono e a mensagem seguinte com o `user_id` novo recebe `404`; o cliente precisa abrir outra conversa.
+
+### 8.3 Tarefa periódica de envio automático (`app/application/autosubmit.py`)
+
+- Roda a cada 30 s (`MOCK_EXAM_AUTOSUBMIT_INTERVAL_SECONDS`) e lê os completos vencidos do índice `ZSET` `tutor:short_memory:mock_draft_deadlines`. Rascunho corrompido é pulado, e a falha em um não impede os outros.
+- **Antes de todo envio** chama `get_progress` (`P-03`): só envia se o Estudo mostrar o simulado em andamento; se já encerrou, apaga o rascunho sem enviar; sem resposta conclusiva, espera o próximo ciclo.
+- O envio usa `answers = {question_id: [letras]}` e `finish_mode="automatic"`.
+
+| Resultado do envio | O que acontece |
+|---|---|
+| Sucesso, `conflict` ou `not_found` | Apaga o rascunho. |
+| `validation_error` ou `request_rejected` | Sai da fila sem reenvio; o rascunho fica até o TTL. |
+| Incerto (`timeout`, `unavailable`, `upstream_error`, `unexpected_error`, resposta perdida) ou `rate_limited` | Nada muda; o ciclo seguinte consulta o Estudo e só reenvia se ainda estiver em andamento. |
+
+- **Estado do chat**: quando o rascunho do simulado ativo não existe mais e o Estudo confirma o encerramento, o `/chat` limpa `active_mock_exam_id` e começa a resposta com um aviso. Se o Estudo mostrar outro simulado ativo e o antigo não estiver no histórico, o estado fica como está.
+
+### 8.4 Premissas da #34, **não aprovadas**
+
+1. Um envio de resultado incerto é repetido, dentro da tolerância do Estudo, se `get_progress` ainda mostrar o simulado em andamento (`P-03` proíbe o retry cego do `submit`).
+2. Textos do aviso de simulado encerrado.
+3. Com a posse não confirmada, o chat responde sem histórico em vez de devolver `503`.
+4. `user_id` limitado a 128 caracteres.
+
+### 8.5 Pendências e validação manual
 
 | Pendência | Onde resolver |
 |---|---|
-| Medir a latência real da Fase 3 com Ollama (`qwen2.5:7b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). | #35 / Fase 6 (ambiente com Ollama + Redis + Postgres ativos) |
+| Medir a latência real da Fase 3 com Ollama (`qwen2.5:7b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). | #35 / Fase 6 |
+| Redis real (`ZSET`, falhas intermitentes), PostgreSQL, Ollama e imagem Docker não exercitados. | Fase 6 |
 
 ## 9. Decisões relacionadas
 
