@@ -51,6 +51,21 @@ class Settings(BaseSettings):
     ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
     long_memory_recall_limit: int = Field(default=5, ge=1, le=20, alias="LONG_MEMORY_RECALL_LIMIT")
 
+    # Observabilidade opcional com Langfuse v2 (ADR-0007, D-32, RNF-08)
+    langfuse_public_key: str | None = Field(default=None, alias="LANGFUSE_PUBLIC_KEY")
+    langfuse_secret_key: str | None = Field(default=None, alias="LANGFUSE_SECRET_KEY")
+    langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")
+    app_environment: str = Field(default="local", alias="APP_ENV")
+    llm_model: str = Field(default="qwen2.5:7b", alias="LLM_MODEL")
+
+    @property
+    def langfuse_configured(self) -> bool:
+        """Ativa Langfuse apenas quando public_key, secret_key e host estão presentes (RNF-08)."""
+        return all(
+            isinstance(v, str) and bool(v.strip())
+            for v in (self.langfuse_public_key, self.langfuse_secret_key, self.langfuse_host)
+        )
+
     @field_validator("memory_database_url")
     @classmethod
     def _validate_memory_database_url(cls, value: str | None) -> str | None:

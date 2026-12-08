@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-07
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, eventos `guard_blocked` e `S2` (modo registro) e flush no shutdown (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013).
 
 ## 1. Responsabilidade do serviço
 
@@ -87,10 +87,25 @@ flowchart TB
   1. Com Postgres (`memory` + extensão `vector`) e Ollama ativos, executar `remember` com `"Confundo S3 com EBS"` e `"Minha prova é dia 20"`.
   2. Em conversa nova (outro `thread_id`, mesmo `user_id`), chamar `recall(user_id, "armazenamento S3 EBS e data da prova")` e conferir se os fatos em pt-BR são recuperados com qualidade aceitável (`Q-05`).
 
+## 3.2 Observabilidade opcional com Langfuse v2 (issue #31, `ADR-0007`, `ADR-0013`, `RNF-08`, `RNF-18`)
+
+- **SDK e ativação condicional:** `langfuse==2.60.10` (`<3`, conforme `ADR-0007` e `D-32`). Só ativa quando `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` e `LANGFUSE_HOST` estão preenchidos; caso contrário, `create_observability()` retorna `NoOpObservability` (`enabled=False`, `build_langchain_callbacks -> []`).
+- **Metadados e eventos de guarda:**
+  - `session_id = thread_id`, `user_id = user_id`, `tags = ["model:<modelo>", "env:<ambiente>", ...]`.
+  - `record_guard_blocked(...)` emite o evento **`guard_blocked`** quando a Guarda A2 descarta uma chamada de `submit_answer`.
+  - `record_s2_event(...)` emite o evento **`s2_answer_leak_suspected`** em modo somente registro (`mode="log_only"`), sem bloquear a resposta.
+- **Segurança e shutdown:** `sanitize_trace_metadata` remove chaves sensíveis e mascara padrões de API keys/senhas antes de enviar; qualquer falha do Langfuse vira log curto sem `LANGFUSE_SECRET_KEY` e nunca derruba o chat; `flush()` é chamado no shutdown dentro de `try/except`.
+- **Como conferir os traces na UI do Langfuse v2 (validação manual com a stack no ar na Fase 6):**
+  1. Subir a stack com `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` e `LANGFUSE_HOST=http://langfuse:3000` configurados no `.env` local (serviço não exposto fora da máquina, `ADR-0007`).
+  2. Abrir a UI local do Langfuse (`http://127.0.0.1:3000`), ir em **Sessions** (filtrar pelo `thread_id`) ou **Users** (filtrar pelo `user_id`).
+  3. Abrir um trace de `/chat` e conferir: árvore de spans (chamadas às tools MCP, latência por nó, tokens de entrada/saída do LLM), tags (`model:...`, `env:...`) e, nos cenários de guarda/pressão, os eventos `guard_blocked` e `s2_answer_leak_suspected`.
+  4. **Exclusão de dados (`RNF-30`, `D-43`):** para excluir os traces de um aluno, filtrar pelo `user_id` na UI/API local do Langfuse e remover os traces correspondentes.
+
 ## 4. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
 - [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
+- [ADR-0007](../adr/0007-observabilidade-com-langfuse.md): Langfuse v2 self-hosted (uso local/demo; gatilho obrigatório para v4 antes de exposição/AWS).
 - [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e `D-38`: Clean/Hexagonal em 4 pastas verificadas por AST (`tests/architecture/test_dependencies.py`).
 - [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md): guarda A1 por estado.
 - [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): rascunho do simulado no Redis com TTL por tipo.

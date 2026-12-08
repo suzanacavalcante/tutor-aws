@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -13,6 +13,7 @@ from app.domain.memory import (
     MockExamDraft,
     ThreadOwnershipStatus,
 )
+from app.domain.observability import TraceContext
 
 
 class Clock(Protocol):
@@ -56,3 +57,33 @@ class LongMemory(Protocol):
     def list_memories(self, user_id: str) -> list[dict[str, Any]]: ...
     def delete_memory(self, memory_id: str) -> bool: ...
     def delete_all_memories(self, user_id: str) -> bool: ...
+
+
+class Observability(Protocol):
+    """Porta de observabilidade das conversas e eventos de guarda (ADR-0007, ADR-0013, RNF-08).
+
+    Contrato de falha:
+    - Sem chaves configuradas, opera como no-op (`enabled=False`, callbacks `[]`).
+    - Qualquer falha do backend (Langfuse fora, timeout, rede) nunca propaga exceção ao `/chat`.
+    """
+
+    @property
+    def enabled(self) -> bool: ...
+    def build_langchain_callbacks(self, context: TraceContext) -> list[Any]: ...
+    def record_guard_blocked(
+        self,
+        context: TraceContext,
+        *,
+        tool_name: str,
+        reason: str,
+        question_id: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> bool: ...
+    def record_s2_event(
+        self,
+        context: TraceContext,
+        *,
+        reason: str,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> bool: ...
+    def flush(self) -> None: ...
