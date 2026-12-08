@@ -8,6 +8,12 @@ version = "0.1.0"
 description = "Agent API do Tutor AWS (BC-02 Conversa)"
 requires-python = ">=3.12"
 dependencies = [
+    # o mem0 não declara os provedores usados; sem eles a memória longa nunca inicializa (#30)
+    "fastembed==0.9.1",
+    "mem0ai==2.2.1",
+    "ollama==0.6.5",
+    "psycopg[binary,pool]==3.3.9",
+    "psycopg-pool==3.3.3",
     "pydantic-settings==2.16.3",
     "redis==5.2.1",
 ]

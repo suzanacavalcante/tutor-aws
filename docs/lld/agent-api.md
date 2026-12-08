@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-07
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45).
 
 ## 1. Responsabilidade do serviço
 
@@ -19,22 +19,31 @@ flowchart TB
 
         subgraph Domain["domain/ (só stdlib)"]
             Mem["memory.py<br/>ChatMessage, ConversationState, MockExamDraft,<br/>trim_messages, calculate_draft_ttl_seconds, allowed_tools_for_state"]
+            LongDomain["long_memory.py<br/>filtro anti-gabarito (FN-02), prompt de extração, extract_fact_texts"]
         end
 
         subgraph App["application/ (só stdlib e domain)"]
-            Ports["ports.py<br/>Protocol Clock, ShortMemory"]
+            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory"]
         end
 
-        subgraph Infra["infrastructure/ (única camada com redis)"]
+        subgraph Infra["infrastructure/ (única camada com redis/mem0)"]
             RedisMem["redis_short_memory.py<br/>RedisShortMemory (redis:// e rediss://)"]
             FakeMem["in_memory_short_memory.py<br/>InMemoryShortMemory (fake com Clock)"]
+            Mem0Adp["mem0_long_memory.py<br/>Mem0LongMemory (pgvector + fastembed + Ollama)"]
+            FakeLong["in_memory_long_memory.py<br/>InMemoryLongMemory (fake por user_id)"]
         end
     end
 
     RedisMem -.implementa.-> Ports
     FakeMem -.implementa.-> Ports
+    Mem0Adp -.implementa.-> Ports
+    FakeLong -.implementa.-> Ports
     RedisMem --> Mem
+    Mem0Adp --> LongDomain
     RedisMem --> Config
+    Mem0Adp --> Config
+    RedisMem --> Log
+    Mem0Adp --> Log
     FakeMem --> Mem
     Ports --> Mem
 ```
@@ -81,9 +90,94 @@ flowchart TB
 | Redis 7.0 ou superior: imagem `redis:7+` no Compose (#44) e ElastiCache 7.x ou Valkey na AWS (#65); a suíte não detectaria um Redis 6. | #44, #65 |
 | Redis real (atomicidade, expiração, `OOM`/`READONLY`) e handshake TLS válido não verificados. | Fase 6 |
 
-## 4. Decisões relacionadas
+## 4. Memória longa com Mem0 OSS + `pgvector` (issue #30, `ADR-0004`, `D-21`, `D-46`, `RNF-08`)
+
+- **Isolamento de banco (`D-21`, `AM-19`):** a `agent-api` recebe **somente** `MEMORY_DATABASE_URL`, do banco `memory` com o usuário `memory_app` (extensão `vector`), sem credencial para o banco `study`. A URL é entregue inteira ao `pgvector` (`connection_string`): senha com `%XX` e `?sslmode=require` (`D-34`) chegam ao libpq como escritos.
+- **Isolamento por aluno (`INV-45`):** as operações por usuário só aceitam `user_id` no formato `[A-Za-z0-9][A-Za-z0-9_-]{0,127}` (os ids da `study-api` são UUID). Isso recusa `*`, que no Mem0 é curinga e leria ou apagaria todos os alunos.
+
+### 4.1 Dependências e provedores
+
+O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falha com `ImportError`, a degradação engole o erro e a memória nunca inicializa. Fixados no `pyproject.toml`: `mem0ai==2.2.1`, `fastembed==0.9.1`, `psycopg[binary,pool]==3.3.9`, `psycopg-pool==3.3.3`, `ollama==0.6.5`. Um teste de smoke executa o `from_config` real com os três provedores.
+
+| Papel | Provedor | Configuração |
+|---|---|---|
+| `vector_store` | `pgvector` | `embedding_model_dims=384` |
+| `embedder` | `fastembed` | `BAAI/bge-small-en-v1.5` (384); baixado do Hugging Face na 1ª inicialização (cache em `FASTEMBED_CACHE_PATH`) |
+| `llm` | `ollama` | `DS-02`/`D-25`, `OLLAMA_BASE_URL`. `aws_bedrock` existe no Mem0, mas **exige `boto3`, que não está nas dependências**, e não recebe o timeout abaixo |
+
+### 4.2 Privacidade (`RNF-03`, `RNF-30`, `D-43`)
+
+- **Telemetria desligada:** o adaptador força `MEM0_TELEMETRY=False` antes do `import mem0` (o padrão envia eventos ao PostHog e cria a coleção `mem0migrations`).
+- **Histórico em memória:** `history_db_path=":memory:"`. O padrão `~/.mem0/history.db` guarda falas e fatos que o `delete_all` não apaga. O que fica em RAM (histórico de operações e até 10 falas por aluno, usadas como contexto da próxima extração) **só some quando o processo reinicia**: a exclusão de um aluno segue a ordem da seção 4.5, que começa reiniciando a `agent-api`.
+- **O que sai para o LLM extrator:** só as falas do aluno aprovadas pelo filtro (cortadas em 2000 caracteres), até 10 falas anteriores dele e os fatos já gravados parecidos. Com Ollama fica na máquina; com Bedrock, **sai da máquina** (provedor de nuvem, `D-31`).
+- **Logs:** o adaptador registra só `operation` e `error_type`; os loggers `mem0` e `psycopg` (inclusive `psycopg.pool`) ficam silenciados, porque registram a mensagem da exceção e às vezes texto do aluno.
+
+### 4.3 Filtro anti-gabarito (`RF-18`, `FN-02`, melhor esforço)
+
+1. **Só mensagens `human`** seguem para o `add`; respostas do Tutor nunca são enviadas.
+2. `contains_question_or_answer_key` normaliza o texto (NFKC, sem acento, markdown e aspas) e descarta blocos de alternativas (duas ou mais, nos formatos `A)`, `(A)`, `A.`, `A:`, `A -`), JSON de questão e marcadores (`correct_keys`/`correctKeys`, `why_wrong`/`whyWrong`, gabarito, resposta, alternativa ou opção (no plural e com "correta"/"certa") seguidos de letra, "a correta é a B", "resposta correta é", gabarito numerado como "1-B, 2-C"). Vale também para os fatos devolvidos pelo `recall`.
+3. `custom_instructions` (configuração) e `prompt=` (no `add`) instruem o extrator a não gravar questões nem gabaritos.
+
+É heurística: um gabarito escrito em prosa livre pelo aluno passa.
+
+### 4.4 Inicialização, prazos e degradação (`RNF-08`, `RNF-11`)
+
+- O cliente é criado sob demanda, com lock (chamadas concorrentes esperam o init em andamento, dentro do prazo). Se falhar, há nova tentativa após `LONG_MEMORY_INIT_RETRY_SECONDS`.
+- Cada operação roda em thread daemon com prazo; falha ou estouro devolve `[]` / `False`. Em `list_memories`, devolve `None` (não confirmado: também sem vaga, memória desligada ou `user_id` inválido); `[]` é só vazio confirmado.
+
+| Variável | Padrão | Vale para |
+|---|---|---|
+| `LONG_MEMORY_TIMEOUT_SECONDS` | 3 | `recall`, `list_memories` |
+| `LONG_MEMORY_WRITE_TIMEOUT_SECONDS` | 10 | `remember`, `delete_memory`, `delete_all_memories` |
+| `LONG_MEMORY_LLM_TIMEOUT_SECONDS` | 30 | cliente HTTP do Ollama |
+| `LONG_MEMORY_INIT_RETRY_SECONDS` | 30 | intervalo entre tentativas de init |
+
+- No máximo **4 leituras e 2 escritas** em andamento por instância; acima disso a chamada degrada na hora, sem fila, para não acumular threads penduradas.
+- `False` por prazo significa **não confirmado**: a thread continua e a escrita ainda pode ser concluída. Num `delete`, conferir com `list_memories` e repetir.
+- A thread é daemon: se o processo terminar (o script de manutenção é um processo próprio), a escrita em andamento é interrompida e um `delete_all` pode ficar parcial.
+- A 1ª chamada pode estourar o prazo enquanto o modelo é baixado e carregado; o init continua e as seguintes o aproveitam.
+- Um Postgres que para de responder libera a vaga pelo timeout do pool (30 s). Uma conexão já aberta que trava na rede pode segurar a vaga até o timeout do TCP.
+
+### 4.5 Manutenção e exclusão (`D-46`, `AM-08`, `RNF-30`)
+
+- Assinaturas conferidas em `mem0.Memory` (`mem0ai==2.2.1`):
+  - `get_all(*, filters={"user_id": ...}, top_k=...)`: o padrão do Mem0 é 20; o adaptador pede `top_k=10000` para que nenhum fato contaminado fique invisível;
+  - `delete(memory_id)`: remove um fato; **não confere o dono**;
+  - `delete_all(user_id=...)`: apaga a memória longa do aluno.
+- Quem opera executa um script, que é **um processo próprio**, não a `agent-api` (`delete_memory` **não é exposto por HTTP**). A `agent-api` em execução pode ter um `remember` em andamento, que regravaria fatos depois da exclusão. Ordem para excluir um aluno:
+  1. Reiniciar a `agent-api` sem tráfego do aluno e mantê-lo sem tráfego até o fim (encerra escritas em andamento e apaga o histórico em RAM).
+  2. Rodar o script abaixo com `LONG_MEMORY_WRITE_TIMEOUT_SECONDS=120`.
+  3. Exigir `True` do `delete_all_memories`: com `False`, o processo não pode terminar como sucesso, porque a exclusão pode estar parcial.
+  4. Conferir lista vazia **confirmada** (`== []`; `None` não confirma nada).
+  5. Se o passo 3 ou o 4 falhar, repetir o script.
+
+  ```python
+  # LONG_MEMORY_WRITE_TIMEOUT_SECONDS=120 python excluir_aluno.py
+  from app.config import get_settings
+  from app.infrastructure.mem0_long_memory import Mem0LongMemory
+
+  mem = Mem0LongMemory(get_settings())
+  if not mem.delete_all_memories("user-id"):    # exclusão completa do aluno (RNF-30)
+      raise SystemExit("exclusão não confirmada: repetir")
+  if mem.list_memories("user-id") != []:        # None = não confirmado
+      raise SystemExit("lista vazia não confirmada: repetir")
+  ```
+
+- Para um fato contaminado (`D-46`): `list_memories` devolve id e texto, e `delete_memory("memory-id")` apaga só ele. Num processo novo a 1ª chamada inclui a inicialização: com `None`, repetir ou aumentar `LONG_MEMORY_TIMEOUT_SECONDS` (máximo 30).
+
+### 4.6 Pendências e validação manual
+
+| Pendência | Onde resolver |
+|---|---|
+| Chamar `remember` **fora do caminho da resposta** do `/chat` (tarefa em segundo plano) e `recall` dentro do prazo curto. | #33, #34 |
+| Nunca expor `delete_memory` por HTTP (não confere o dono). | #33, #34 |
+| Medir o recall em pt-BR (`Q-05`): com Postgres (`memory` + `vector`) e Ollama ativos, `remember` de "Confundo S3 com EBS" e "Minha prova é dia 20"; em conversa nova (outro `thread_id`, mesmo `user_id`), `recall(user_id, "armazenamento S3 EBS e data da prova")` (`RNF-28`). | validação manual |
+| Postgres/pgvector e extração real pelo Ollama não verificados; conferir que `memory_app` encontra a extensão `vector` já criada. | #44, Fase 6 |
+
+## 5. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
+- [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
 - [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e `D-38`: Clean/Hexagonal em 4 pastas verificadas por AST (`tests/architecture/test_dependencies.py`).
 - [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md): guarda A1 por estado.
 - [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): rascunho do simulado no Redis com TTL por tipo.
