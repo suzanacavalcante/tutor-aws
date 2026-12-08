@@ -17,6 +17,9 @@ import pytest
 APP_DIR = Path(__file__).resolve().parents[2] / "app"
 
 _APPLICATION_LAYERS = ("app.domain", "app.application")
+# Exceção arquitetural documentada (D-38, ADR-0006, #33): apenas o módulo do grafo
+# em `app/application/tutor_graph.py` pode importar `langgraph` e `langchain_core`.
+_GRAPH_ALLOWED_EXTERNAL = frozenset({"langgraph", "langchain_core"})
 _FORBIDDEN_INFRA_IMPORTS = frozenset({"app.api"})
 
 
@@ -61,11 +64,18 @@ def find_domain_violations(source: str, package: list[str]) -> set[str]:
     }
 
 
-def find_application_violations(source: str, package: list[str]) -> set[str]:
+def find_application_violations(
+    source: str,
+    package: list[str],
+    *,
+    allow_graph_libs: bool = False,
+) -> set[str]:
+    allowed_external = _GRAPH_ALLOWED_EXTERNAL if allow_graph_libs else frozenset()
     return {
         imp
         for imp in _imports_in_source(source, package)
         if imp.split(".")[0] not in sys.stdlib_module_names
+        and imp.split(".")[0] not in allowed_external
         and imp != "app"
         and not any(imp == a or imp.startswith(f"{a}.") for a in _APPLICATION_LAYERS)
     }
@@ -84,7 +94,9 @@ def test_camadas_agent_api_respeitam_clean_hexagonal() -> None:
         assert not find_domain_violations(path.read_text(encoding="utf-8"), _package_of(path)), path
     for path in (APP_DIR / "application").rglob("*.py"):
         assert not find_application_violations(
-            path.read_text(encoding="utf-8"), _package_of(path)
+            path.read_text(encoding="utf-8"),
+            _package_of(path),
+            allow_graph_libs=(path.name == "tutor_graph.py"),
         ), path
     for path in (APP_DIR / "infrastructure").rglob("*.py"):
         assert not find_infrastructure_violations(

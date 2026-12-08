@@ -15,7 +15,10 @@ dependencies = [
     "langchain==0.3.30",
     # cliente MCP streamable-http compatível com langchain-core 0.3.x (#32)
     "langchain-mcp-adapters==0.1.14",
+    # provedor local Ollama e grafo StateGraph compatíveis com langchain-core 0.3.x (#33)
+    "langchain-ollama==0.3.10",
     "langfuse==2.60.10",
+    "langgraph==0.6.11",
     "mcp==1.30.0",
     # o mem0 não declara os provedores usados; sem eles a memória longa nunca inicializa (#30)
     "fastembed==0.9.1",
