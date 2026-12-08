@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import ceil
 from typing import Literal
 
 ChatRole = Literal["human", "ai"]
@@ -24,10 +25,16 @@ REDIS_UNAVAILABLE_MOCK_NOTICE = (
     "está temporariamente indisponível."
 )
 
-#: Padrões do ADR-0014 (D-48): completo = prazo (90 min) + 15 min; domínio = 7 dias.
-DEFAULT_FULL_DRAFT_TTL_SECONDS = 6_300
+#: ADR-0014 (D-48): completo = prazo + 15 min; domínio = 7 dias.
+FULL_DRAFT_GRACE_SECONDS = 900
+#: Maior TTL que um rascunho completo alcança: 90 min de prova mais a folga.
+MAX_FULL_DRAFT_TTL_SECONDS = 90 * 60 + FULL_DRAFT_GRACE_SECONDS
 DEFAULT_DOMAIN_DRAFT_TTL_SECONDS = 604_800
-DEFAULT_MAX_MESSAGE_CHARS = 4_000
+#: P-04 / RNF-04: teto da mensagem do aluno.
+DEFAULT_MAX_MESSAGE_CHARS = 2_000
+#: Premissa da #29: a resposta do Tutor (enunciado, alternativas, explicação) não é entrada do
+#: usuário e passa de 2000 com frequência; cortá-la quebraria o contexto do turno seguinte.
+DEFAULT_MAX_AI_MESSAGE_CHARS = 4_000
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,10 @@ class MockExamDraft:
     deadline_at: datetime | None = None
 
     def __post_init__(self) -> None:
+        if self.deadline_at is not None and self.deadline_at.utcoffset() is None:
+            raise ValueError("deadline_at do rascunho deve ter fuso horário (RNF-15).")
+        if self.kind == "full" and self.deadline_at is None:
+            raise ValueError("deadline_at é obrigatório no simulado completo (ADR-0014).")
         if not self.user_id.strip():
             raise ValueError("user_id do rascunho é obrigatório.")
         if not self.mock_exam_id.strip():
@@ -115,13 +126,15 @@ def trim_messages(
     *,
     window: int,
     max_chars: int = DEFAULT_MAX_MESSAGE_CHARS,
+    max_ai_chars: int = DEFAULT_MAX_AI_MESSAGE_CHARS,
 ) -> tuple[ChatMessage, ...]:
     """Filtra mensagens vazias, trunca conteúdo técnico excessivo e mantém as últimas `window`."""
     if window < 1:
         raise ValueError("Janela da memória curta deve ser >= 1.")
     cleaned: list[ChatMessage] = []
     for msg in messages:
-        text = sanitize_message_content(msg.content, max_chars=max_chars)
+        limit = max_ai_chars if msg.role == "ai" else max_chars
+        text = sanitize_message_content(msg.content, max_chars=limit)
         if text is None:
             continue
         cleaned.append(ChatMessage(role=msg.role, content=text, created_at=msg.created_at))
@@ -131,15 +144,26 @@ def trim_messages(
 def calculate_draft_ttl_seconds(
     kind: MockExamKind,
     *,
-    full_ttl_seconds: int = DEFAULT_FULL_DRAFT_TTL_SECONDS,
+    now: datetime,
+    deadline_at: datetime | None = None,
     domain_ttl_seconds: int = DEFAULT_DOMAIN_DRAFT_TTL_SECONDS,
 ) -> int:
-    """Retorna o TTL próprio do rascunho conforme o tipo de simulado (ADR-0014, D-48)."""
-    if kind == "full":
-        return full_ttl_seconds
+    """TTL do rascunho (ADR-0014, D-48); `<= 0` indica completo já fora do prazo com folga."""
     if kind == "domain":
         return domain_ttl_seconds
-    raise ValueError(f"Tipo de simulado inválido: {kind!r}.")
+    if kind == "full" and deadline_at is not None:
+        expires_at = deadline_at + timedelta(seconds=FULL_DRAFT_GRACE_SECONDS)
+        return ceil((expires_at - now).total_seconds())
+    raise ValueError(f"Simulado sem TTL calculável: kind={kind!r}.")
+
+
+def state_ttl_seconds(
+    state: ConversationState, *, short_ttl_seconds: int, domain_ttl_seconds: int
+) -> int:
+    """Com simulado ativo, o estado não pode expirar antes do rascunho (senão a A1 o esconde)."""
+    if not state.active_mock_exam_id:
+        return short_ttl_seconds
+    return max(short_ttl_seconds, domain_ttl_seconds, MAX_FULL_DRAFT_TTL_SECONDS)
 
 
 def allowed_tools_for_state(

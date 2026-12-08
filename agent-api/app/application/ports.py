@@ -28,6 +28,10 @@ class ShortMemory(Protocol):
     - Nenhum método deve propagar exceção de conexão/timeout do Redis para fora do adaptador.
     - Em falha do Redis, leituras retornam `available=False` / `"unavailable"` e escritas
       retornam `False` (falha fechada para prática de questões e envio de simulados).
+    - Rascunho ilegível também é `(False, None)`: `(True, None)` significa só "não existe".
+
+    Vínculo (INV-65): só `bind_thread_owner` cria dono; `verify_thread_owner` apenas lê e
+    responde `"mismatch"` quando a thread não tem dono.
     """
 
     def load(self, thread_id: str) -> MemoryLoadResult: ...
@@ -36,7 +40,14 @@ class ShortMemory(Protocol):
     def verify_thread_owner(self, thread_id: str, user_id: str) -> ThreadOwnershipStatus: ...
     def get_state(self, thread_id: str) -> tuple[bool, ConversationState]: ...
     def set_state(self, thread_id: str, state: ConversationState) -> bool: ...
-    def save_mock_draft(self, draft: MockExamDraft) -> bool: ...
+    def save_mock_draft(self, draft: MockExamDraft) -> bool:
+        """Cria o rascunho (início do simulado); mescla, sem apagar respostas já gravadas."""
+        ...
+
+    def save_answer(self, draft: MockExamDraft, question_id: str, selected: Sequence[str]) -> bool:
+        """Grava só a resposta de `question_id`, atomicamente; `draft.answers` é ignorado."""
+        ...
+
     def load_mock_draft(
         self, user_id: str, mock_exam_id: str
     ) -> tuple[bool, MockExamDraft | None]: ...
