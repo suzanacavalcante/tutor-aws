@@ -1,9 +1,9 @@
 # LLD: agent-api
 
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
-- **Data:** 2026-12-07
+- **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013).
 
 ## 1. Responsabilidade do serviço
 
@@ -14,23 +14,27 @@ Orquestrar o Tutor AWS (LangGraph + LLM + cliente MCP + memórias curta e longa)
 ```mermaid
 flowchart TB
     subgraph AgentAPI["agent-api (:8000)"]
-        Config["config.py<br/>Settings (REDIS_URL redis/rediss, janela, TTLs, limites)"]
+        Config["config.py<br/>Settings (REDIS_URL redis/rediss, janela, TTLs, limites, Langfuse)"]
         Log["logging.py<br/>JSON + correlation_id (sem URL/senha)"]
 
         subgraph Domain["domain/ (só stdlib)"]
             Mem["memory.py<br/>ChatMessage, ConversationState, MockExamDraft,<br/>trim_messages, calculate_draft_ttl_seconds, allowed_tools_for_state"]
             LongDomain["long_memory.py<br/>filtro anti-gabarito (FN-02), prompt de extração, extract_fact_texts"]
+            ObsDomain["observability.py<br/>TraceContext, motivos fechados, campos dos eventos, mascaramento"]
         end
 
         subgraph App["application/ (só stdlib e domain)"]
-            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory"]
+            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory, Observability"]
         end
 
-        subgraph Infra["infrastructure/ (única camada com redis/mem0)"]
+        subgraph Infra["infrastructure/ (única camada com redis/mem0/langfuse)"]
             RedisMem["redis_short_memory.py<br/>RedisShortMemory (redis:// e rediss://)"]
             FakeMem["in_memory_short_memory.py<br/>InMemoryShortMemory (fake com Clock)"]
             Mem0Adp["mem0_long_memory.py<br/>Mem0LongMemory (pgvector + fastembed + Ollama)"]
             FakeLong["in_memory_long_memory.py<br/>InMemoryLongMemory (fake por user_id)"]
+            Obs["langfuse_observability.py<br/>NoOpObservability, LangfuseObservability"]
+            ObsHttp["langfuse_transport.py<br/>saneia a ingestão"]
+            Guard["dependency_guard.py<br/>bloqueia funções do LangChain com aviso"]
         end
     end
 
@@ -46,6 +50,12 @@ flowchart TB
     Mem0Adp --> Log
     FakeMem --> Mem
     Ports --> Mem
+    Obs -.implementa.-> Ports
+    Obs --> ObsDomain
+    Obs --> ObsHttp
+    ObsHttp --> ObsDomain
+    Obs --> Config
+    Ports --> ObsDomain
 ```
 
 ## 3. Memória curta, guarda A1 e rascunho do simulado (issue #29)
@@ -174,10 +184,90 @@ O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falh
 | Medir o recall em pt-BR (`Q-05`): com Postgres (`memory` + `vector`) e Ollama ativos, `remember` de "Confundo S3 com EBS" e "Minha prova é dia 20"; em conversa nova (outro `thread_id`, mesmo `user_id`), `recall(user_id, "armazenamento S3 EBS e data da prova")` (`RNF-28`). | validação manual |
 | Postgres/pgvector e extração real pelo Ollama não verificados; conferir que `memory_app` encontra a extensão `vector` já criada. | #44, Fase 6 |
 
-## 5. Decisões relacionadas
+## 5. Observabilidade opcional com Langfuse v2 (issue #31, `ADR-0007`, `ADR-0013`, `RNF-08`, `RNF-18`)
+
+A porta `Observability` e o adaptador estão prontos e testados; **nenhuma aplicação os chama ainda** (o grafo é da #33 e o HTTP, da #34; ver 5.5).
+
+### 5.1 Dependências e ativação
+
+- `langfuse==2.60.10` (`<3`, `ADR-0007`, `D-32`) e `langchain==0.3.30`: o `langfuse.callback` do SDK v2 importa o pacote `langchain`; sem ele (ou com a 1.x) o import falha e nenhuma conversa gera trace. **Isso prende a #33 à linha 0.3** de `langchain`/`langchain-core` e às versões compatíveis de LangGraph e integrações. `httpx==0.29.0` é fixado porque o adaptador o importa. Os avisos de vulnerabilidade dessa linha estão em 5.7.
+- Liga só com `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (`SecretStr`) e `LANGFUSE_HOST` preenchidos. Sem eles, `create_observability()` devolve `NoOpObservability`: `enabled=False`, callbacks `[]`, nada sai pela rede; os eventos de guarda continuam no log.
+
+| Variável | Padrão | Vale para |
+|---|---|---|
+| `LANGFUSE_TIMEOUT_SECONDS` | 3 | cada requisição de envio (1 tentativa) |
+| `LANGFUSE_SHUTDOWN_TIMEOUT_SECONDS` | 3 | espera de `flush()` e de `shutdown()` |
+| `LANGFUSE_MAX_QUEUE_SIZE` | 1000 | eventos na fila de envio; cheia, o SDK descarta |
+| `APP_ENV`, `LLM_MODEL` | `local`, `qwen2.5:7b` | tags `env:` e `model:` |
+
+### 5.2 Um cliente, um trace por turno, eventos de guarda
+
+- Um único `Langfuse`, criado no `__init__` do adaptador. Se a criação falhar, `enabled=False` e o chat segue.
+- Quem chama cria **um `TraceContext` por turno** (`thread_id`, `user_id`, `trace_id` gerado) e o usa em `build_langchain_callbacks` e nos eventos: tudo cai no mesmo trace, com `session_id = thread_id`, `user_id` e tags. O handler vem de `client.trace(...).get_langchain_handler(update_parent=True)`; o nome do trace passa a ser o do runnable raiz.
+- Eventos, com **lista fechada de campos** (não há metadata livre):
+
+| Evento | Campos | `reason` |
+|---|---|---|
+| `guard_blocked` | `tool_name`, `reason`, `question_id` (opcional) | `choice_not_in_last_message`, `question_not_pending`, `user_not_from_session`, `repeated_call` (os 4 testes da A2) |
+| `s2_answer_leak_suspected` | `reason`, `mode="log_only"`, `question_id` (opcional) | `answer_key_asserted` |
+
+- `reason` fora da lista vira `unknown`; `tool_name` fora do formato vira `invalid`; `question_id` fora do formato de id, ou com cara de segredo, é omitido.
+- Os dois adaptadores registram os eventos no log JSON (`agent_api.observability`, nível `WARNING`) com os mesmos campos mais `thread_id` e `trace_id`, sem `user_id` (system design, seção 10).
+
+### 5.3 Higiene dos dados (`AM-16`, `RNF-03`, `FN-01`)
+
+- O texto das conversas **vai** ao Langfuse. O que se mascara: credencial em URL (inclusive `redis://:senha@`), `Bearer`, `Authorization: Basic`, chaves `sk-`/`pk-lf-`/`AKIA`/`ASIA`, JWT, `password=`/`token=` e afins; valores de chaves sensíveis (`secret`, `password`, `authorization`, `*token` no singular, `correct_keys`, `why_wrong` e variações), também dentro de JSON em texto (texto que não é JSON e traz `correct_keys` ou `why_wrong` como campo é mascarado inteiro). `input_tokens` e `total_tokens` são preservados.
+- Dois pontos aplicam a mesma função: `mask=` do cliente (o SDK só o aplica a `input` e `output`) e o transporte HTTP (`langfuse_transport.py`), que reescreve o corpo da ingestão, incluindo `metadata`, `statusMessage` (texto de exceções) e `tags`; `metadata` e `statusMessage` são cortados em 500 caracteres. Se o saneamento falhar, o lote é descartado.
+- Os logs do próprio SDK são trocados por uma linha `langfuse sdk warning` sem mensagem, e não propagam: eles citam o payload (com `LANGFUSE_DEBUG`) e a resposta do servidor.
+- **É heurística:** segredo em formato não listado, ou gabarito escrito em prosa (inclusive a explicação dada depois da resposta), vai para o trace.
+
+### 5.4 Prazos e degradação (`RNF-08`, `RNF-11`)
+
+- Nenhum método da porta propaga exceção; o envio é em segundo plano, em threads do SDK.
+- `True` em `record_*` significa entregue ao SDK, não recebido pelo servidor (fila cheia ou servidor fora descartam). `True` em `flush()` significa fila esvaziada, não aceita pelo servidor.
+- `flush()` e `shutdown()` rodam em thread daemon com prazo e devolvem `False` no estouro. Sem `shutdown()` explícito, o adaptador o chama no `atexit`, também com prazo; o `atexit` sem prazo do SDK é removido.
+- O SDK não expõe o tamanho da fila nem a remoção do `atexit`: o adaptador usa internos da 2.60.10. Ao atualizar o SDK, os testes com o SDK real precisam passar.
+- O cliente HTTP do envio ignora `HTTP_PROXY`/`HTTPS_PROXY` (o servidor é local).
+
+### 5.5 Pendências
+
+| Pendência | Onde resolver |
+|---|---|
+| Criar o `TraceContext` por turno e passar os callbacks ao grafo. | #33 |
+| Chamar `record_guard_blocked` na guarda A2 (a guarda ainda não existe). | #33 |
+| Escrever o detector do S2 (não existe) e chamar `record_s2_event`. | #33 |
+| Criar o adaptador uma vez na subida, chamar `shutdown()` no encerramento da aplicação e expor `enabled` no `/health` (informativo). | #34 |
+| Validar na UI do servidor v2 (`2.95.11`): a compatibilidade SDK v2 e servidor v2 não está confirmada (`ADR-0007`); API de exclusão (`RNF-30`). | Fase 6, #44 |
+| Desligar a telemetria do **servidor** Langfuse no Compose (`TELEMETRY_ENABLED=false`; conferir o nome na imagem fixada). | #44 |
+| Python 3.12 não testado (os testes rodaram em 3.13). | Fase 6 |
+
+### 5.6 Como conferir os traces na UI (validação manual, Fase 6)
+
+1. Subir a stack com `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` e `LANGFUSE_HOST=http://langfuse:3000` no `.env` local (serviço não exposto fora da máquina, `ADR-0007`).
+2. Abrir a UI local (`http://127.0.0.1:3000`), em **Sessions** (pelo `thread_id`) ou **Users** (pelo `user_id`).
+3. Abrir o trace de um turno e conferir spans (tools MCP, latência por nó), tokens de entrada e saída, tags e, nos cenários de guarda, os eventos `guard_blocked` e `s2_answer_leak_suspected` no mesmo trace.
+4. **Exclusão (`RNF-30`, `D-43`):** filtrar pelo `user_id` na UI ou API local e remover os traces.
+
+### 5.7 Funções do LangChain bloqueadas
+
+A linha 0.3 tem 4 avisos no `pip-audit`, aceitos por quem responde pelo projeto em 2026-12-08 ([débito técnico](../debito-tecnico.md)), com as funções afetadas bloqueadas:
+
+| Aviso | Bloqueado em execução (`dependency_guard.py`) | O que o aviso e o código instalado mostram |
+|---|---|---|
+| `PYSEC-2026-77` | `HTMLHeaderTextSplitter.split_text_from_url` | Busca a URL seguindo redirecionamentos (SSRF). |
+| `PYSEC-2026-2193` | `load_prompt`, `load_prompt_from_config` e os leitores de arquivo de `langchain_core.prompts.loading` | A 0.3.86 já recusa por padrão caminho absoluto e `..`; o bloqueio vale mesmo assim. |
+| `PYSEC-2026-2192` | `load_chain`, `load_chain_from_config`, `load_agent`, `load_agent_from_config` | O aviso não nomeia funções. A correção publicada mexe em middlewares que não existem aqui (`langchain.agents.middleware`, da 1.x, e `langchain_anthropic.middleware`); os carregadores foram bloqueados porque o texto do aviso os cita. |
+| `PYSEC-2026-2562` | `BaseChatOpenAI.get_num_tokens_from_messages` e `_url_to_size` | Baixa a URL de imagem para contar tokens (SSRF). `langchain-openai` não é dependência; o bloqueio vale se for instalado. |
+
+- O bloqueio é instalado por `app/__init__.py`. Não importa o LangChain: ajusta cada módulo quando ele é carregado (ou se já estiver). Pacote ausente não é erro.
+- `tests/architecture/test_blocked_apis.py` falha se `app/` importar ou chamar essas funções, `langchain_openai` ou os middlewares acima.
+- Os limites estão no débito técnico: é defesa contra uso acidental, não sandbox.
+
+## 6. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
 - [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
+- [ADR-0007](../adr/0007-observabilidade-com-langfuse.md): Langfuse v2 self-hosted (uso local/demo; gatilho obrigatório para v4 antes de exposição/AWS).
 - [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e `D-38`: Clean/Hexagonal em 4 pastas verificadas por AST (`tests/architecture/test_dependencies.py`).
 - [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md): guarda A1 por estado.
 - [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): rascunho do simulado no Redis com TTL por tipo.

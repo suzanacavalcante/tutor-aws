@@ -13,6 +13,7 @@ from app.domain.memory import (
     MockExamDraft,
     ThreadOwnershipStatus,
 )
+from app.domain.observability import GuardReason, S2Reason, TraceContext
 
 
 class Clock(Protocol):
@@ -70,3 +71,37 @@ class LongMemory(Protocol):
     def list_memories(self, user_id: str) -> list[dict[str, Any]] | None: ...
     def delete_memory(self, memory_id: str) -> bool: ...
     def delete_all_memories(self, user_id: str) -> bool: ...
+
+
+class Observability(Protocol):
+    """Porta de observabilidade das conversas e eventos de guarda (ADR-0007, ADR-0013, RNF-08).
+
+    Um `TraceContext` por turno: callbacks e eventos usam o mesmo `trace_id`.
+
+    Contrato de falha:
+    - Sem chaves configuradas, não envia nada (`enabled=False`, callbacks `[]`).
+    - Os eventos de guarda vão para o log sempre, com ou sem Langfuse (system design, 10).
+    - `True` em `record_*` é "entregue ao SDK", não "recebido pelo servidor".
+    - Nenhum método propaga exceção; `flush` e `shutdown` têm prazo e devolvem `False` no estouro.
+    """
+
+    @property
+    def enabled(self) -> bool: ...
+    def build_langchain_callbacks(self, context: TraceContext) -> list[Any]: ...
+    def record_guard_blocked(
+        self,
+        context: TraceContext,
+        *,
+        tool_name: str,
+        reason: GuardReason,
+        question_id: str | None = None,
+    ) -> bool: ...
+    def record_s2_event(
+        self,
+        context: TraceContext,
+        *,
+        reason: S2Reason,
+        question_id: str | None = None,
+    ) -> bool: ...
+    def flush(self) -> bool: ...
+    def shutdown(self) -> bool: ...
