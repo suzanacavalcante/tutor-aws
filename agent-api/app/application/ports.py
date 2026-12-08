@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
+from app.domain.mcp import MCPServerStatus
 from app.domain.memory import (
     ChatMessage,
     ConversationState,
@@ -105,3 +106,28 @@ class Observability(Protocol):
     ) -> bool: ...
     def flush(self) -> bool: ...
     def shutdown(self) -> bool: ...
+
+
+class MCPToolProvider(Protocol):
+    """Porta de carga e invocação das tools MCP (ADR-0012, ADR-0014, RNF-10, #32).
+
+    Atende dois caminhos:
+    - Dentro do laço do LLM: `get_tools()` devolve as tools compatíveis com o LangGraph.
+    - Fora do laço do LLM: `call_tool(name, arguments)` chama tools diretamente
+      (`get_progress` no `GET /progress` e `submit_mock_exam` no envio de simulado).
+
+    Contrato de prontidão:
+    - `start()` nunca bloqueia a subida da API; carrega em segundo plano com retry/backoff.
+    - Enquanto `tools_loaded` for `False`, `get_tools()` e `call_tool()` levantam
+      `MCPToolsNotLoadedError` (HTTP 503).
+    """
+
+    @property
+    def tools_loaded(self) -> bool: ...
+    @property
+    def status(self) -> MCPServerStatus: ...
+    def get_tools(self) -> list[Any]: ...
+    async def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]: ...
+    async def reload(self) -> bool: ...
+    def start(self) -> None: ...
+    async def stop(self) -> None: ...
