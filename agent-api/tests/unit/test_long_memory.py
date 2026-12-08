@@ -87,7 +87,7 @@ def _all_operations(memory: Any, user_id: str = "u-1") -> list[Any]:
     ]
 
 
-_DEGRADED = [[], False, [], False, False]
+_DEGRADED = [[], False, None, False, False]
 
 
 # --- configuração e dependências reais ------------------------------------------------------
@@ -204,6 +204,16 @@ def test_loggers_de_terceiros_ficam_silenciados(
         "A resposta correta é a alternativa C",
         "a resposta correta e S3",
         "ＧＡＢＡＲＩＴＯ： Ｂ",
+        "A alternativa correta é a B",
+        "A alternativa certa: C",
+        "A opção correta é D",
+        "a correta é a B",
+        "The correct option is B",
+        "as respostas corretas são B e D",
+        "Gabarito: 1-B, 2-C",
+        "As alternativas corretas são A e C.",
+        "The correct options are B and D",
+        "Gabarito: 1) A, 2) C",
     ],
 )
 def test_filtro_detecta_questao_ou_gabarito(text: str) -> None:
@@ -221,6 +231,12 @@ def test_filtro_detecta_questao_ou_gabarito(text: str) -> None:
         "Outra opção é estudar de manhã.",
         "Tenho um plano A e um plano B.",
         "Prefiro exemplos: a teoria cansa.",
+        "A opção certa é estudar de manhã.",
+        "A forma correta é a que explica o porquê.",
+        "Quais são as respostas corretas e como estudo isso?",
+        "As alternativas corretas são difíceis de achar.",
+        "Estou certa de que é difícil.",
+        "Gabarito: 1 dica por questão já ajuda.",
     ],
 )
 def test_filtro_nao_descarta_fala_comum(text: str) -> None:
@@ -270,7 +286,7 @@ def test_user_id_invalido_nao_chega_ao_mem0(user_id: str) -> None:
     for target in (memory, InMemoryLongMemory()):
         assert target.recall(user_id, "S3") == []
         assert target.remember(user_id, HUMAN) is False
-        assert target.list_memories(user_id) == []
+        assert target.list_memories(user_id) is None
         assert target.delete_all_memories(user_id) is False
     assert client.method_calls == []
 
@@ -311,6 +327,36 @@ def test_list_memories_pede_todos_os_fatos() -> None:
     client.get_all.return_value = {"results": []}
     Mem0LongMemory(_make_settings(), mem0_client=client).list_memories("u-1")
     client.get_all.assert_called_once_with(filters={"user_id": "u-1"}, top_k=10_000)
+
+
+@pytest.mark.parametrize("backend", ["in_memory", "mem0"])
+def test_list_memories_distingue_vazio_confirmado_de_nao_confirmado(backend: str) -> None:
+    """RNF-30: a exclusão é conferida pela lista; falha não pode parecer "apagado"."""
+    if backend == "in_memory":
+        memory: Any = InMemoryLongMemory()
+        assert memory.list_memories("u-1") == []
+        memory.available = False
+    else:
+        client = create_autospec(mem0.Memory, instance=True)
+        client.get_all.return_value = {"results": []}
+        memory = Mem0LongMemory(_make_settings(), mem0_client=client)
+        assert memory.list_memories("u-1") == []
+        client.get_all.side_effect = RuntimeError("banco fora")
+
+    assert memory.delete_all_memories("u-1") is (backend == "mem0")
+    assert memory.list_memories("u-1") is None
+
+
+def test_list_memories_com_resposta_inesperada_nao_confirma_vazio() -> None:
+    client = create_autospec(mem0.Memory, instance=True)
+    client.get_all.return_value = {"erro": "formato novo"}
+    memory = Mem0LongMemory(_make_settings(), mem0_client=client)
+    assert memory.list_memories("u-1") is None
+
+
+def test_list_memories_sem_url_do_banco_nao_confirma_vazio() -> None:
+    memory = Mem0LongMemory(Settings(MEMORY_DATABASE_URL=None))
+    assert memory.list_memories("u-1") is None
 
 
 # --- degradação graciosa (RNF-08, RNF-11, RNF-03) -------------------------------------------
@@ -412,7 +458,7 @@ def test_chamada_concorrente_espera_o_init_em_andamento() -> None:
     ("method", "call", "degraded", "max_in_flight"),
     [
         ("search", lambda m: m.recall("u-1", "S3"), [], 4),
-        ("get_all", lambda m: m.list_memories("u-1"), [], 4),
+        ("get_all", lambda m: m.list_memories("u-1"), None, 4),
         ("add", lambda m: m.remember("u-1", HUMAN), False, 2),
         ("delete", lambda m: m.delete_memory("m-1"), False, 2),
         ("delete_all", lambda m: m.delete_all_memories("u-1"), False, 2),

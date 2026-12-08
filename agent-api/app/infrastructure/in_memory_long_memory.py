@@ -44,9 +44,9 @@ class InMemoryLongMemory:
             bucket.append({"id": str(uuid4()), "user_id": user_id, "memory": msg["content"]})
         return True
 
-    def list_memories(self, user_id: str) -> list[dict[str, Any]]:
+    def list_memories(self, user_id: str) -> list[dict[str, Any]] | None:
         if not self.available or not is_valid_user_id(user_id):
-            return []
+            return None
         return [dict(item) for item in self._records.get(user_id, [])]
 
     def delete_memory(self, memory_id: str) -> bool:

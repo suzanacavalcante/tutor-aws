@@ -108,14 +108,14 @@ O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falh
 ### 4.2 Privacidade (`RNF-03`, `RNF-30`, `D-43`)
 
 - **Telemetria desligada:** o adaptador força `MEM0_TELEMETRY=False` antes do `import mem0` (o padrão envia eventos ao PostHog e cria a coleção `mem0migrations`).
-- **Histórico em memória:** `history_db_path=":memory:"`. O padrão `~/.mem0/history.db` guarda falas e fatos que o `delete_all` não apaga. O que fica em RAM (histórico de operações e até 10 falas por aluno, usadas como contexto da próxima extração) **só some quando o processo reinicia**: após excluir um aluno, reiniciar a `agent-api`.
+- **Histórico em memória:** `history_db_path=":memory:"`. O padrão `~/.mem0/history.db` guarda falas e fatos que o `delete_all` não apaga. O que fica em RAM (histórico de operações e até 10 falas por aluno, usadas como contexto da próxima extração) **só some quando o processo reinicia**: a exclusão de um aluno segue a ordem da seção 4.5, que começa reiniciando a `agent-api`.
 - **O que sai para o LLM extrator:** só as falas do aluno aprovadas pelo filtro (cortadas em 2000 caracteres), até 10 falas anteriores dele e os fatos já gravados parecidos. Com Ollama fica na máquina; com Bedrock, **sai da máquina** (provedor de nuvem, `D-31`).
 - **Logs:** o adaptador registra só `operation` e `error_type`; os loggers `mem0` e `psycopg` (inclusive `psycopg.pool`) ficam silenciados, porque registram a mensagem da exceção e às vezes texto do aluno.
 
 ### 4.3 Filtro anti-gabarito (`RF-18`, `FN-02`, melhor esforço)
 
 1. **Só mensagens `human`** seguem para o `add`; respostas do Tutor nunca são enviadas.
-2. `contains_question_or_answer_key` normaliza o texto (NFKC, sem acento, markdown e aspas) e descarta blocos de alternativas (duas ou mais, nos formatos `A)`, `(A)`, `A.`, `A:`, `A -`), JSON de questão e marcadores (`correct_keys`/`correctKeys`, `why_wrong`/`whyWrong`, gabarito ou resposta seguidos de letra, "resposta correta é", "letra B"). Vale também para os fatos devolvidos pelo `recall`.
+2. `contains_question_or_answer_key` normaliza o texto (NFKC, sem acento, markdown e aspas) e descarta blocos de alternativas (duas ou mais, nos formatos `A)`, `(A)`, `A.`, `A:`, `A -`), JSON de questão e marcadores (`correct_keys`/`correctKeys`, `why_wrong`/`whyWrong`, gabarito, resposta, alternativa ou opção (no plural e com "correta"/"certa") seguidos de letra, "a correta é a B", "resposta correta é", gabarito numerado como "1-B, 2-C"). Vale também para os fatos devolvidos pelo `recall`.
 3. `custom_instructions` (configuração) e `prompt=` (no `add`) instruem o extrator a não gravar questões nem gabaritos.
 
 É heurística: um gabarito escrito em prosa livre pelo aluno passa.
@@ -123,7 +123,7 @@ O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falh
 ### 4.4 Inicialização, prazos e degradação (`RNF-08`, `RNF-11`)
 
 - O cliente é criado sob demanda, com lock (chamadas concorrentes esperam o init em andamento, dentro do prazo). Se falhar, há nova tentativa após `LONG_MEMORY_INIT_RETRY_SECONDS`.
-- Cada operação roda em thread daemon com prazo; falha ou estouro devolve `[]` / `False`.
+- Cada operação roda em thread daemon com prazo; falha ou estouro devolve `[]` / `False`. Em `list_memories`, devolve `None` (não confirmado: também sem vaga, memória desligada ou `user_id` inválido); `[]` é só vazio confirmado.
 
 | Variável | Padrão | Vale para |
 |---|---|---|
@@ -134,6 +134,7 @@ O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falh
 
 - No máximo **4 leituras e 2 escritas** em andamento por instância; acima disso a chamada degrada na hora, sem fila, para não acumular threads penduradas.
 - `False` por prazo significa **não confirmado**: a thread continua e a escrita ainda pode ser concluída. Num `delete`, conferir com `list_memories` e repetir.
+- A thread é daemon: se o processo terminar (o script de manutenção é um processo próprio), a escrita em andamento é interrompida e um `delete_all` pode ficar parcial.
 - A 1ª chamada pode estourar o prazo enquanto o modelo é baixado e carregado; o init continua e as seguintes o aproveitam.
 - Um Postgres que para de responder libera a vaga pelo timeout do pool (30 s). Uma conexão já aberta que trava na rede pode segurar a vaga até o timeout do TCP.
 
@@ -143,19 +144,26 @@ O `mem0ai` não declara os provedores usados; sem eles `Memory.from_config` falh
   - `get_all(*, filters={"user_id": ...}, top_k=...)`: o padrão do Mem0 é 20; o adaptador pede `top_k=10000` para que nenhum fato contaminado fique invisível;
   - `delete(memory_id)`: remove um fato; **não confere o dono**;
   - `delete_all(user_id=...)`: apaga a memória longa do aluno.
-- Execução por quem opera, no processo da `agent-api` (`delete_memory` **não é exposto por HTTP**):
+- Quem opera executa um script, que é **um processo próprio**, não a `agent-api` (`delete_memory` **não é exposto por HTTP**). A `agent-api` em execução pode ter um `remember` em andamento, que regravaria fatos depois da exclusão. Ordem para excluir um aluno:
+  1. Reiniciar a `agent-api` sem tráfego do aluno e mantê-lo sem tráfego até o fim (encerra escritas em andamento e apaga o histórico em RAM).
+  2. Rodar o script abaixo com `LONG_MEMORY_WRITE_TIMEOUT_SECONDS=120`.
+  3. Exigir `True` do `delete_all_memories`: com `False`, o processo não pode terminar como sucesso, porque a exclusão pode estar parcial.
+  4. Conferir lista vazia **confirmada** (`== []`; `None` não confirma nada).
+  5. Se o passo 3 ou o 4 falhar, repetir o script.
 
   ```python
+  # LONG_MEMORY_WRITE_TIMEOUT_SECONDS=120 python excluir_aluno.py
   from app.config import get_settings
   from app.infrastructure.mem0_long_memory import Mem0LongMemory
 
   mem = Mem0LongMemory(get_settings())
-  fatos = mem.list_memories("user-id")          # lista com id e texto
-  mem.delete_memory("memory-id-contaminado")    # apaga fato específico (D-46)
-  mem.delete_all_memories("user-id")            # exclusão completa do aluno (RNF-30)
+  if not mem.delete_all_memories("user-id"):    # exclusão completa do aluno (RNF-30)
+      raise SystemExit("exclusão não confirmada: repetir")
+  if mem.list_memories("user-id") != []:        # None = não confirmado
+      raise SystemExit("lista vazia não confirmada: repetir")
   ```
 
-  Num processo novo a 1ª chamada inclui a inicialização: se devolver `[]` ou `False`, repetir após alguns segundos ou aumentar os prazos pelas variáveis acima.
+- Para um fato contaminado (`D-46`): `list_memories` devolve id e texto, e `delete_memory("memory-id")` apaga só ele. Num processo novo a 1ª chamada inclui a inicialização: com `None`, repetir ou aumentar `LONG_MEMORY_TIMEOUT_SECONDS` (máximo 30).
 
 ### 4.6 Pendências e validação manual
 

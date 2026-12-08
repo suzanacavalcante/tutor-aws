@@ -8,7 +8,8 @@ Verificado contra `mem0ai==2.2.1`:
 - `delete(memory_id)` e `delete_all(user_id=...)`
 
 Inicialização preguiçosa: nunca baixa modelo nem conecta no Postgres no startup. Toda operação
-tem prazo; falha ou estouro gera log estruturado (sem mensagem da exceção) e `[]` / `False`.
+tem prazo; falha ou estouro gera log estruturado (sem mensagem da exceção) e `[]` / `False`
+(`None` em `list_memories`).
 """
 
 from __future__ import annotations
@@ -217,19 +218,19 @@ class Mem0LongMemory:
 
         return self._run("remember", add, False, write=True)
 
-    def list_memories(self, user_id: str) -> list[dict[str, Any]]:
-        """Lista fatos armazenados de `user_id` via `get_all` (manutenção D-46)."""
+    def list_memories(self, user_id: str) -> list[dict[str, Any]] | None:
+        """Lista os fatos de `user_id` (D-46); `None` é "não confirmado", `[]` é vazio de fato."""
         if not is_valid_user_id(user_id):
-            return []
+            return None
 
-        def get_all(client: Any) -> list[dict[str, Any]]:
+        def get_all(client: Any) -> list[dict[str, Any]] | None:
             raw = client.get_all(filters={"user_id": user_id}, top_k=_LIST_ALL_TOP_K)
             items = raw.get("results") if isinstance(raw, dict) else raw
             if not isinstance(items, list):
-                return []
+                return None
             return [dict(item) for item in items if isinstance(item, dict)]
 
-        return self._run("list_memories", get_all, [], write=False)
+        return self._run("list_memories", get_all, None, write=False)
 
     def delete_memory(self, memory_id: str) -> bool:
         """Remove um fato por `memory_id` (D-46). Não checa dono: não expor por HTTP."""

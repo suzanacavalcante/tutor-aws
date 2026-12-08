@@ -28,14 +28,23 @@ _USER_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 # `a` e `e` também são palavras (pt/en): como letra de alternativa só valem no fim da frase.
 _LETTER = r"\(?\[?(?:[bcd]\b|[ae](?=[ \t]*(?:$|[^\w\s]|(?:e|and|ou|or)[ \t]+[b-e]\b)))"
 _OPTION_WORD = r"(?:letra|alternativa|opcao|option|letter)"
+# "alternativa certa", "respostas corretas": plural e adjetivo entre o substantivo e a letra
+_ANSWER_NOUN = (
+    r"(?:gabaritos?|respostas?|answers?(?:\s+keys?)?"
+    r"|alternativas?|opcao|opcoes|options?|letras?|letters?)"
+)
+_ADJECTIVES = r"(?:\s+(?:oficial|oficiais|corret[ao]s?|cert[ao]s?))*"
+_VERB = r"(?:[:=\-–—]|\b(?:e|eh|sao|is|are|foi|foram|seria|seriam)\b)"
 _ANSWER_KEY_RE = re.compile(
     r"\bcorrect_?keys?\b|\bwhy_?wrong\b"
     r"|\b(?:options|choices|alternativas)\s*:\s*[\[{]"
     r"|\b(?:resposta\s+(?:correta|certa)|correct\s+answer)\s*(?:[:=]|\b(?:e|eh|is)\b)"
-    r"|\b(?:gabarito|resposta|answer(?:\s+key)?)(?:\s+oficial)?"
-    r"\s*(?:[:=\-–—]|\b(?:e|eh|is|foi|seria)\b)?"
-    rf"\s*(?:(?:a|the)\s+)?(?:{_OPTION_WORD}\s+)?{_LETTER}"
-    rf"|\b{_OPTION_WORD}\s+{_LETTER}",
+    rf"|\b{_ANSWER_NOUN}{_ADJECTIVES}\s*{_VERB}?"
+    rf"\s*(?:(?:a|as|the)\s+)?(?:{_OPTION_WORD}\s+)?{_LETTER}"
+    # "a correta é a B": sem substantivo, o verbo é obrigatório
+    rf"|\b(?:corretas?|certas?)\s*{_VERB}\s*(?:(?:a|as)\s+)?(?:{_OPTION_WORD}\s+)?{_LETTER}"
+    # gabarito numerado: "1-B, 2-C"
+    rf"|\bgabaritos?(?:\s+oficial)?\s*[:=\-–—]?\s*\d{{1,3}}\s*[\-–—.):=]\s*{_LETTER}",
     re.MULTILINE,
 )
 _OPTION_LINE_RE = re.compile(
