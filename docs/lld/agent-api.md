@@ -36,7 +36,7 @@ flowchart TB
             Obs["langfuse_observability.py<br/>NoOpObservability, LangfuseObservability"]
             ObsHttp["langfuse_transport.py<br/>saneia a ingestão"]
             McpAdp["mcp_client.py<br/>MCPToolManager (langchain-mcp-adapters streamable_http)"]
-            Guard["dependency_guard.py<br/>bloqueia funções do LangChain com aviso"]
+            Guard["dependency_guard.py<br/>bloqueia funções do LangChain e LangGraph com aviso"]
         end
 
         subgraph Api["api/ (FastAPI)"]
@@ -350,9 +350,24 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 |---|---|
 | Ligar `TutorGraph.invoke_turn` ao endpoint `POST /chat` com carga/gravação de memória curta no Redis e vínculo `thread_id ↔ user_id`. | #34 |
 | Avaliar comportamento real do system prompt e guardas com Ollama (`qwen2.5:7b`) nos cenários BDD (pressão, injeção, simulado recusado, não pontuadas, reporte). | #36 a #38 |
-| Decidir sobre os avisos de `langgraph==0.6.11` e transitivas (abertos, não aceitos; ver `docs/debito-tecnico.md`). | Quem responde pelo projeto |
 | Aprovar ou ajustar as premissas da seção 7.4. | Quem responde pelo projeto |
 | `num_ctx` do Ollama não é configurado; medir se o contexto padrão comporta o prompt e o histórico. | #36 a #38 |
+
+### 7.6 Funções do LangGraph bloqueadas
+
+Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-sdk==0.2.15` foram aceitos por quem responde pelo projeto em 2026-12-08 ([débito técnico](../debito-tecnico.md)), com os caminhos afetados bloqueados. O grafo do tutor não usa nenhum deles.
+
+| Aviso | Caminho afetado | Bloqueado em execução (`dependency_guard.py`) |
+|---|---|---|
+| `PYSEC-2026-83`, `PYSEC-2026-2573` | Desserialização de checkpoint alterado no armazenamento (execução de código) | Grafo com `checkpointer` e `JsonPlusSerializer.loads_typed` |
+| `PYSEC-2026-2574` | `pickle` ao ler o cache de nós | Grafo com `cache` e `JsonPlusSerializer.loads_typed` |
+| `PYSEC-2026-2194`, `PYSEC-2026-2575` | Identificadores sem escape na URL dos clientes HTTP do SDK | `LangGraphClient` e `SyncLangGraphClient` (inclui `get_client` e `get_sync_client`) |
+| `PYSEC-2026-4240` | `actions=` ignorado nos decoradores de `Auth` do SDK | `Auth` |
+
+- A recusa do grafo fica no construtor de `Pregel`, por onde passam `StateGraph.compile`, `entrypoint` e `copy`; `checkpointer=False` ou ausente segue permitido.
+- O `langgraph` importa internamente `langgraph.checkpoint` e `langgraph.cache`, então esses módulos não são bloqueados na importação.
+- `tests/architecture/test_blocked_apis.py` falha se `app/` importar `langgraph_sdk`, `langgraph.checkpoint`, `langgraph.cache` ou `langgraph.pregel.remote`, ou usar `checkpointer`, `cache` na montagem de grafo ou `CachePolicy`.
+- Os limites estão no débito técnico: é defesa contra uso acidental, não sandbox.
 
 ## 8. Decisões relacionadas
 
