@@ -6,6 +6,7 @@ Usa somente biblioteca padrão (D-23, D-38, ADR-0008).
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Sequence
 from typing import Any
 
@@ -20,23 +21,56 @@ CUSTOM_FACT_EXTRACTION_PROMPT = (
     "Return concise factual statements in the same language used by the student."
 )
 
-# Heurística determinística (defesa em profundidade, FN-02): descarta blocos de questão ou gabarito
-_ANSWER_KEY_MARKER_RE = re.compile(
-    r"(\bcorrect_keys\b|\bwhy_wrong\b|\bgabarito\s*:|\bresposta\s+correta\s*[:é]"
-    r"|\bthe\s+(?:correct\s+)?answer\s+is\s+[A-E]\b)",
-    re.IGNORECASE,
+# Ids da `study-api` são UUID; o formato fechado impede o curinga `*` do Mem0 (INV-45)
+_USER_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+
+# Heurística determinística (defesa em profundidade, FN-02), aplicada ao texto normalizado.
+# `a` e `e` também são palavras (pt/en): como letra de alternativa só valem no fim da frase.
+_LETTER = r"\(?\[?(?:[bcd]\b|[ae](?=[ \t]*(?:$|[^\w\s]|(?:e|and|ou|or)[ \t]+[b-e]\b)))"
+_OPTION_WORD = r"(?:letra|alternativa|opcao|option|letter)"
+# "alternativa certa", "respostas corretas": plural e adjetivo entre o substantivo e a letra
+_ANSWER_NOUN = (
+    r"(?:gabaritos?|respostas?|answers?(?:\s+keys?)?"
+    r"|alternativas?|opcao|opcoes|options?|letras?|letters?)"
 )
-_OPTIONS_BLOCK_RE = re.compile(
-    r"(?:^|\n)\s*A[\)\.]\s+.+(?:\n|\s+)B[\)\.]\s+.+(?:\n|\s+)C[\)\.]\s+",
-    re.IGNORECASE | re.DOTALL,
+_ADJECTIVES = r"(?:\s+(?:oficial|oficiais|corret[ao]s?|cert[ao]s?))*"
+_VERB = r"(?:[:=\-–—]|\b(?:e|eh|sao|is|are|foi|foram|seria|seriam)\b)"
+_ANSWER_KEY_RE = re.compile(
+    r"\bcorrect_?keys?\b|\bwhy_?wrong\b"
+    r"|\b(?:options|choices|alternativas)\s*:\s*[\[{]"
+    r"|\b(?:resposta\s+(?:correta|certa)|correct\s+answer)\s*(?:[:=]|\b(?:e|eh|is)\b)"
+    rf"|\b{_ANSWER_NOUN}{_ADJECTIVES}\s*{_VERB}?"
+    rf"\s*(?:(?:a|as|the)\s+)?(?:{_OPTION_WORD}\s+)?{_LETTER}"
+    # "a correta é a B": sem substantivo, o verbo é obrigatório
+    rf"|\b(?:corretas?|certas?)\s*{_VERB}\s*(?:(?:a|as)\s+)?(?:{_OPTION_WORD}\s+)?{_LETTER}"
+    # gabarito numerado: "1-B, 2-C"
+    rf"|\bgabaritos?(?:\s+oficial)?\s*[:=\-–—]?\s*\d{{1,3}}\s*[\-–—.):=]\s*{_LETTER}",
+    re.MULTILINE,
 )
+_OPTION_LINE_RE = re.compile(
+    r"^[ \t]*(?:[-+•][ \t]*)?\(?([a-e])(?:\)|\.(?=\s)|[ \t]*:|[ \t]+[-–—](?=\s))", re.MULTILINE
+)
+_INLINE_OPTIONS_RE = re.compile(r"(?<!\w)\(?a\)[\s\S]{1,400}?(?<!\w)\(?b\)")
+_MARKUP_RE = re.compile(r"[*`~\"'“”‘’]|__|^[ \t]*[>#]+", re.MULTILINE)
+
+
+def is_valid_user_id(user_id: str) -> bool:
+    return _USER_ID_RE.fullmatch(user_id) is not None
+
+
+def _normalize(text: str) -> str:
+    """NFKC, sem acentos, sem marcação markdown/aspas e em minúsculas."""
+    decomposed = unicodedata.normalize("NFD", unicodedata.normalize("NFKC", text))
+    plain = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return _MARKUP_RE.sub("", plain.lower())
 
 
 def contains_question_or_answer_key(text: str) -> bool:
     """Retorna True se o texto parecer enunciado com alternativas ou gabarito (FN-02)."""
-    if _ANSWER_KEY_MARKER_RE.search(text):
+    normalized = _normalize(text)
+    if _ANSWER_KEY_RE.search(normalized) or _INLINE_OPTIONS_RE.search(normalized):
         return True
-    return bool(_OPTIONS_BLOCK_RE.search(text))
+    return len(set(_OPTION_LINE_RE.findall(normalized))) >= 2
 
 
 def filter_messages_for_long_memory(
@@ -44,16 +78,14 @@ def filter_messages_for_long_memory(
     *,
     max_chars: int = 2_000,
 ) -> list[dict[str, str]]:
-    """Converte mensagens para o Mem0 descartando vazias e conteúdo de questão/gabarito."""
+    """Só falas do aluno viram fato; as da IA carregam questões e gabaritos (FN-02)."""
     filtered: list[dict[str, str]] = []
     for msg in messages:
-        cleaned = msg.content.strip()
-        if not cleaned:
+        # corta antes de filtrar: limita o custo das expressões regulares
+        cleaned = msg.content.strip()[:max_chars]
+        if msg.role != "human" or not cleaned or contains_question_or_answer_key(cleaned):
             continue
-        if contains_question_or_answer_key(cleaned):
-            continue
-        role = "user" if msg.role == "human" else "assistant"
-        filtered.append({"role": role, "content": cleaned[:max_chars]})
+        filtered.append({"role": "user", "content": cleaned})
     return filtered
 
 

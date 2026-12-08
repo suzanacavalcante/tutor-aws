@@ -11,7 +11,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Parâmetros da memória curta e do Redis carregados via ambiente."""
 
-    model_config = SettingsConfigDict(env_prefix="", extra="ignore")
+    # RNF-03: sem isto, o erro de validação imprime a REDIS_URL com a senha
+    model_config = SettingsConfigDict(env_prefix="", extra="ignore", hide_input_in_errors=True)
 
     # D-34: aceita `redis://` (local/Compose) e `rediss://` (TLS na AWS)
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", alias="REDIS_URL")
@@ -22,18 +23,17 @@ class Settings(BaseSettings):
     # P-04 / RF-17 / RNF-24: janela e TTL da memória curta
     short_memory_window: int = Field(default=10, ge=1, le=100, alias="SHORT_MEMORY_WINDOW")
     short_memory_ttl: int = Field(default=86_400, ge=60, le=604_800, alias="SHORT_MEMORY_TTL")
-    # ADR-0014 / D-48: TTL próprio do rascunho de simulado
-    mock_exam_full_draft_ttl_seconds: int = Field(
-        default=6_300,  # 90 min (prazo) + 15 min
-        ge=60,
-        alias="MOCK_EXAM_FULL_DRAFT_TTL_SECONDS",
-    )
+    # ADR-0014 / D-48: o TTL do completo sai do `deadline_at`; só o de domínio é configurável
     mock_exam_domain_draft_ttl_seconds: int = Field(
         default=604_800,  # 7 dias
         ge=60,
         alias="MOCK_EXAM_DOMAIN_DRAFT_TTL_SECONDS",
     )
-    max_message_chars: int = Field(default=4_000, ge=100, le=32_000, alias="MAX_MESSAGE_CHARS")
+    # P-04: mensagem do aluno; a resposta da IA tem limite próprio
+    max_message_chars: int = Field(default=2_000, ge=100, le=32_000, alias="MAX_MESSAGE_CHARS")
+    max_ai_message_chars: int = Field(
+        default=4_000, ge=100, le=32_000, alias="MAX_AI_MESSAGE_CHARS"
+    )
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     # Memória longa: Mem0 OSS + pgvector no banco `memory` (usuário `memory_app`, D-21)
@@ -50,6 +50,20 @@ class Settings(BaseSettings):
     memory_llm_model: str = Field(default="qwen2.5:7b", alias="MEMORY_LLM_MODEL")
     ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
     long_memory_recall_limit: int = Field(default=5, ge=1, le=20, alias="LONG_MEMORY_RECALL_LIMIT")
+    # RNF-08/RNF-11: prazo que o chamador espera; leitura está no caminho da resposta
+    long_memory_timeout_seconds: float = Field(
+        default=3.0, gt=0.0, le=30.0, alias="LONG_MEMORY_TIMEOUT_SECONDS"
+    )
+    long_memory_write_timeout_seconds: float = Field(
+        default=10.0, gt=0.0, le=120.0, alias="LONG_MEMORY_WRITE_TIMEOUT_SECONDS"
+    )
+    # o cliente Ollama vem sem timeout: sem isto a thread da extração nunca é liberada
+    long_memory_llm_timeout_seconds: float = Field(
+        default=30.0, gt=0.0, le=300.0, alias="LONG_MEMORY_LLM_TIMEOUT_SECONDS"
+    )
+    long_memory_init_retry_seconds: float = Field(
+        default=30.0, ge=1.0, le=3_600.0, alias="LONG_MEMORY_INIT_RETRY_SECONDS"
+    )
 
     # Observabilidade opcional com Langfuse v2 (ADR-0007, D-32, RNF-08)
     langfuse_public_key: str | None = Field(default=None, alias="LANGFUSE_PUBLIC_KEY")
