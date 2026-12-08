@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -67,17 +67,31 @@ class Settings(BaseSettings):
 
     # Observabilidade opcional com Langfuse v2 (ADR-0007, D-32, RNF-08)
     langfuse_public_key: str | None = Field(default=None, alias="LANGFUSE_PUBLIC_KEY")
-    langfuse_secret_key: str | None = Field(default=None, alias="LANGFUSE_SECRET_KEY")
+    langfuse_secret_key: SecretStr | None = Field(default=None, alias="LANGFUSE_SECRET_KEY")
     langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")
+    # RNF-11: prazo por requisição de envio (o SDK só aceita segundos inteiros)
+    langfuse_timeout_seconds: int = Field(default=3, ge=1, le=30, alias="LANGFUSE_TIMEOUT_SECONDS")
+    langfuse_shutdown_timeout_seconds: float = Field(
+        default=3.0, gt=0.0, le=30.0, alias="LANGFUSE_SHUTDOWN_TIMEOUT_SECONDS"
+    )
+    # com o servidor fora, a fila cheia descarta em vez de crescer (o padrão do SDK é 100.000)
+    langfuse_max_queue_size: int = Field(
+        default=1_000, ge=10, le=100_000, alias="LANGFUSE_MAX_QUEUE_SIZE"
+    )
     app_environment: str = Field(default="local", alias="APP_ENV")
     llm_model: str = Field(default="qwen2.5:7b", alias="LLM_MODEL")
 
     @property
     def langfuse_configured(self) -> bool:
         """Ativa Langfuse apenas quando public_key, secret_key e host estão presentes (RNF-08)."""
+        secret = self.langfuse_secret_key
         return all(
-            isinstance(v, str) and bool(v.strip())
-            for v in (self.langfuse_public_key, self.langfuse_secret_key, self.langfuse_host)
+            value is not None and bool(value.strip())
+            for value in (
+                self.langfuse_public_key,
+                secret.get_secret_value() if secret is not None else None,
+                self.langfuse_host,
+            )
         )
 
     @field_validator("memory_database_url")

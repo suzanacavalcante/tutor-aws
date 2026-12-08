@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -13,7 +13,7 @@ from app.domain.memory import (
     MockExamDraft,
     ThreadOwnershipStatus,
 )
-from app.domain.observability import TraceContext
+from app.domain.observability import GuardReason, S2Reason, TraceContext
 
 
 class Clock(Protocol):
@@ -76,9 +76,13 @@ class LongMemory(Protocol):
 class Observability(Protocol):
     """Porta de observabilidade das conversas e eventos de guarda (ADR-0007, ADR-0013, RNF-08).
 
+    Um `TraceContext` por turno: callbacks e eventos usam o mesmo `trace_id`.
+
     Contrato de falha:
-    - Sem chaves configuradas, opera como no-op (`enabled=False`, callbacks `[]`).
-    - Qualquer falha do backend (Langfuse fora, timeout, rede) nunca propaga exceção ao `/chat`.
+    - Sem chaves configuradas, não envia nada (`enabled=False`, callbacks `[]`).
+    - Os eventos de guarda vão para o log sempre, com ou sem Langfuse (system design, 10).
+    - `True` em `record_*` é "entregue ao SDK", não "recebido pelo servidor".
+    - Nenhum método propaga exceção; `flush` e `shutdown` têm prazo e devolvem `False` no estouro.
     """
 
     @property
@@ -89,15 +93,15 @@ class Observability(Protocol):
         context: TraceContext,
         *,
         tool_name: str,
-        reason: str,
+        reason: GuardReason,
         question_id: str | None = None,
-        metadata: Mapping[str, Any] | None = None,
     ) -> bool: ...
     def record_s2_event(
         self,
         context: TraceContext,
         *,
-        reason: str,
-        metadata: Mapping[str, Any] | None = None,
+        reason: S2Reason,
+        question_id: str | None = None,
     ) -> bool: ...
-    def flush(self) -> None: ...
+    def flush(self) -> bool: ...
+    def shutdown(self) -> bool: ...

@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Agent API do Tutor AWS (BC-02 Conversa)"
 requires-python = ">=3.12"
 dependencies = [
+    # importado pelo adaptador do Langfuse para sanitizar o que sai pela rede (#31)
+    "httpx==0.29.0",
     # langfuse.callback (SDK v2) importa o pacote langchain; a 1.x não serve (ADR-0007, #31)
     "langchain==0.3.30",
     "langfuse==2.60.10",
