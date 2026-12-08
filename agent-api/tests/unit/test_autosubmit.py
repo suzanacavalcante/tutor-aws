@@ -187,12 +187,34 @@ def test_envio_que_nao_saiu_so_se_repete_depois_de_conferir_que_segue_ativo() ->
     _run(scenario)
 
 
-@pytest.mark.parametrize(("error", "status"), [("conflict", 409), ("not_found", 404)])
-def test_recusa_final_remove_o_rascunho(error: str, status: int) -> None:
+def test_not_found_remove_o_rascunho() -> None:
     async def scenario(worker, gateway, memory, manager, transport) -> None:
-        gateway.submit_errors = [(error, status, False)]
+        gateway.submit_errors = [("not_found", 404, False)]
         assert await worker.run_once() == 1
         assert not _has_draft(memory)
+
+    _run(scenario)
+
+
+def test_conflito_transitorio_preserva_o_rascunho_do_simulado_ativo() -> None:
+    """A Study API também dá 409 ao esgotar repetições, com o simulado ainda em andamento."""
+
+    async def scenario(worker, gateway, memory, manager, transport) -> None:
+        gateway.submit_errors = [("conflict", 409, False)]
+        assert await worker.run_once() == 0
+        assert _has_draft(memory)
+        assert await worker.run_once() == 1
+        assert len(gateway.submissions) == 2 and not _has_draft(memory)
+
+    _run(scenario)
+
+
+def test_conflito_com_simulado_encerrado_nao_reenvia() -> None:
+    async def scenario(worker, gateway, memory, manager, transport) -> None:
+        gateway.submit_errors = [("conflict", 409, True)]
+        assert await worker.run_once() == 0
+        assert await worker.run_once() == 1
+        assert len(gateway.submissions) == 1 and not _has_draft(memory)
 
     _run(scenario)
 

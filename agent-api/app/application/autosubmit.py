@@ -16,8 +16,6 @@ from app.domain.mock_flow import mock_exam_status
 
 logger = logging.getLogger("agent_api.autosubmit")
 
-#: O Estudo já encerrou ou não conhece o simulado: o rascunho não tem mais uso.
-_CLOSED_ERRORS = frozenset({"conflict", "not_found"})
 #: O Estudo recusou o conteúdo: reenviar o mesmo envio daria a mesma recusa.
 _REFUSED_ERRORS = frozenset({"validation_error", "request_rejected"})
 
@@ -95,7 +93,9 @@ class MockExamAutoSubmitWorker:
             },
         )
         error = result.get("error")
-        if error is None or error in _CLOSED_ERRORS:
+        # `conflict` não entra: a Study API também o devolve com o simulado ainda em andamento; o
+        # `get_progress` do ciclo seguinte decide
+        if error is None or error == "not_found":
             return await self._discard(draft, error or "submitted")
 
         logger.warning(
