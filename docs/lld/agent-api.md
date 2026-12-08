@@ -7,13 +7,13 @@
 
 ## 1. Responsabilidade do serviço
 
-Orquestrar o Tutor AWS (LangGraph + LLM + cliente MCP + memórias curta e longa) na porta **8003**, sem acessar o banco de dados da `study-api` diretamente. O que o aluno conquistou mora exclusivamente no PostgreSQL da `study-api`; o Redis guarda apenas estado descartável de conversa e o rascunho do simulado em andamento (`ADR-0003`, `ADR-0014`).
+Orquestrar o Tutor AWS (LangGraph + LLM + cliente MCP + memórias curta e longa) na porta **8000**, sem acessar o banco de dados da `study-api` diretamente. O que o aluno conquistou mora exclusivamente no PostgreSQL da `study-api`; o Redis guarda apenas estado descartável de conversa e o rascunho do simulado em andamento (`ADR-0003`, `ADR-0014`).
 
 ## 2. Componentes e camadas (D-38, ADR-0008)
 
 ```mermaid
 flowchart TB
-    subgraph AgentAPI["agent-api (:8003)"]
+    subgraph AgentAPI["agent-api (:8000)"]
         Config["config.py<br/>Settings (REDIS_URL redis/rediss, janela, TTLs, limites)"]
         Log["logging.py<br/>JSON + correlation_id (sem URL/senha)"]
 
@@ -35,7 +35,8 @@ flowchart TB
     FakeMem -.implementa.-> Ports
     RedisMem --> Mem
     RedisMem --> Config
-    RedisMem --> Log
+    FakeMem --> Mem
+    Ports --> Mem
 ```
 
 ## 3. Memória curta, guarda A1 e rascunho do simulado (issue #29)
@@ -47,9 +48,18 @@ flowchart TB
   - `tutor:short_memory:mock_draft:{user_id}:{mock_exam_id}`: hash com o cabeçalho (`user_id`, `mock_exam_id`, `kind`, `deadline_at`) e um campo `answer:{question_id}` por resposta, isolado por `(user_id, mock_exam_id)` (`INV-59`).
 - **Limites de tamanho:** `MAX_MESSAGE_CHARS` = **2000** para a mensagem do aluno (`P-04`); `MAX_AI_MESSAGE_CHARS` = 4000 para a resposta do Tutor. O segundo é **premissa** da #29: a resposta (enunciado, alternativas, explicação) não é entrada do usuário e passa de 2000 com frequência. A memória curta apenas trunca; rejeitar a mensagem acima do limite (`RNF-04`) é da #34.
 - **Vínculo da conversa (`INV-65`):**
-  - Só `bind_thread_owner` cria dono (`SET NX EX`, uma única vez). `verify_thread_owner` **apenas lê**: sem dono (inexistente ou expirado) ou com outro dono, responde `"mismatch"` (`404` na #34), sem gravar nem renovar TTL.
+  - Só `bind_thread_owner` cria dono (`SET NX EX`, uma única vez); repetido pelo próprio dono, responde `"ok"` e renova o TTL. `verify_thread_owner(thread_id, user_id | None)` **apenas lê**, sem gravar nem renovar TTL.
   - `save` renova no mesmo `MULTI` o histórico, o dono e o estado; `set_state` estende o dono. O dono nunca expira antes do que protege.
-  - **Contrato para a #34:** chamar `bind_thread_owner` só para `thread_id` recém-gerado pelo servidor ou, no modo cadastro, logo após `create_user`; para `thread_id` recebido do cliente, usar `verify_thread_owner`.
+  - **Contrato para a #34** (`thread_id` recebido do cliente passa por `verify_thread_owner`):
+
+    | Retorno | Com `user_id` | Sem `user_id` (cadastro, `D-01`) |
+    |---|---|---|
+    | `"ok"` | segue | não ocorre |
+    | `"unowned"` (sem dono, inexistente ou expirado) | `404` | segue |
+    | `"mismatch"` | `404` | `404` (a thread tem dono) |
+    | `"unavailable"` | falha fechada (`DS-03`): sem histórico | idem |
+
+  - `bind_thread_owner` só é chamado para `thread_id` recém-gerado pelo servidor ou, no cadastro, logo após `create_user`.
 - **TTL do estado e do dono:** `SHORT_MEMORY_TTL`; com `active_mock_exam_id`, o maior entre ele, o TTL do rascunho de domínio e 6300s, para `submit_mock_exam` não sair da lista com o rascunho vivo. Os prolongamentos usam `EXPIRE ... GT` (nunca encurtam), o que **exige Redis 7.0 ou superior** (vale para o Compose e o ElastiCache).
 - **Rascunho do simulado (`ADR-0014`, `D-48`):**
   - TTL do completo = `deadline_at + 900 - agora` (prazo obrigatório e com fuso); passado esse instante, a escrita é recusada. Domínio: `MOCK_EXAM_DOMAIN_DRAFT_TTL_SECONDS` (7 dias).
@@ -67,8 +77,9 @@ flowchart TB
 |---|---|
 | `REDIS_UNAVAILABLE_MOCK_NOTICE` está definido e ainda não é mostrado ao aluno: exibir quando `load_mock_draft` devolver `available=False` (`D-48`). | #33 (resposta do Tutor) e #34 (envio) |
 | A porta não lista rascunhos completos com prazo vencido, necessário à tarefa de 30 s do `ADR-0014` (por exemplo, um índice `ZSET` por `deadline_at`). O rascunho expira 15 min após o prazo. | #34 |
-| Chamar `bind`/`verify` conforme o contrato do vínculo acima. | #34 |
-| Redis 7.0 ou superior no Compose e na AWS; Redis real (atomicidade, expiração, `OOM`/`READONLY`) e handshake TLS não verificados. | Fase 6 |
+| Chamar `bind`/`verify` conforme a tabela do contrato do vínculo acima. | #34 |
+| Redis 7.0 ou superior: imagem `redis:7+` no Compose (#44) e ElastiCache 7.x ou Valkey na AWS (#65); a suíte não detectaria um Redis 6. | #44, #65 |
+| Redis real (atomicidade, expiração, `OOM`/`READONLY`) e handshake TLS válido não verificados. | Fase 6 |
 
 ## 4. Decisões relacionadas
 

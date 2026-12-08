@@ -257,15 +257,17 @@ class RedisShortMemory:
             self._log_failure("bind_thread_owner", exc)
             return "unavailable"
 
-    def verify_thread_owner(self, thread_id: str, user_id: str) -> ThreadOwnershipStatus:
-        """Só lê: thread sem dono é recusada, para ninguém assumir histórico alheio (INV-65)."""
-        if not thread_id.strip() or not user_id.strip():
+    def verify_thread_owner(self, thread_id: str, user_id: str | None) -> ThreadOwnershipStatus:
+        """Só lê: não cria nem renova o dono (INV-65)."""
+        if not thread_id.strip() or (user_id is not None and not user_id.strip()):
             return "mismatch"
         try:
             owner = self._client.get(_owner_key(thread_id))
         except _UNAVAILABLE_ERRORS as exc:
             self._log_failure("verify_thread_owner", exc)
             return "unavailable"
+        if owner is None:
+            return "unowned"
         return "ok" if owner == user_id else "mismatch"
 
     def get_state(self, thread_id: str) -> tuple[bool, ConversationState]:

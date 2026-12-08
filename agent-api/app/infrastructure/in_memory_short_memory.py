@@ -134,13 +134,15 @@ class InMemoryShortMemory:
         self._extend(self._owners, thread_id, self._ttl_seconds)
         return "ok"
 
-    def verify_thread_owner(self, thread_id: str, user_id: str) -> ThreadOwnershipStatus:
+    def verify_thread_owner(self, thread_id: str, user_id: str | None) -> ThreadOwnershipStatus:
         if not self.available:
             return "unavailable"
-        entry = self._owners.get(thread_id)
-        if entry is None or self._is_expired(entry[1]) or entry[0] != user_id:
+        if not thread_id.strip() or (user_id is not None and not user_id.strip()):
             return "mismatch"
-        return "ok"
+        entry = self._owners.get(thread_id)
+        if entry is None or self._is_expired(entry[1]):
+            return "unowned"
+        return "ok" if entry[0] == user_id else "mismatch"
 
     def get_state(self, thread_id: str) -> tuple[bool, ConversationState]:
         if not self.available:

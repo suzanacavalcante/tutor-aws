@@ -13,7 +13,7 @@ from typing import Literal
 
 ChatRole = Literal["human", "ai"]
 MockExamKind = Literal["full", "domain"]
-ThreadOwnershipStatus = Literal["ok", "bound", "mismatch", "unavailable"]
+ThreadOwnershipStatus = Literal["ok", "bound", "mismatch", "unowned", "unavailable"]
 
 #: Aviso ao aluno quando o Redis está fora e a prática de questões/simulados é bloqueada (DS-03).
 REDIS_UNAVAILABLE_PRACTICE_NOTICE = (

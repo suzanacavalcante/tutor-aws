@@ -377,11 +377,11 @@ def _full_draft(clock: MutableClock, minutes: float = 90, **answers: str) -> Moc
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
-def test_verify_so_le_e_sem_dono_recusa(backend: str) -> None:
+def test_verify_so_le_e_nao_cria_dono(backend: str) -> None:
     """INV-65 (achado 1): verificar não cria dono; só o bind explícito vincula."""
     memory, fake_redis = _make_memory(backend, MutableClock(T0))
 
-    assert memory.verify_thread_owner("t-1", "alice") == "mismatch"
+    assert memory.verify_thread_owner("t-1", "alice") == "unowned"
     if fake_redis is not None:
         assert fake_redis.get(f"{KEY}:owner:t-1") is None
     assert memory.bind_thread_owner("t-1", "bob") == "bound"
@@ -398,7 +398,39 @@ def test_verify_nao_renova_ttl(backend: str) -> None:
     assert memory.verify_thread_owner("t-1", "alice") == "ok"
     clock.advance(seconds=700)
 
-    assert memory.verify_thread_owner("t-1", "alice") == "mismatch"
+    assert memory.verify_thread_owner("t-1", "alice") == "unowned"
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_verify_separa_thread_sem_dono_de_thread_de_outro_aluno(backend: str) -> None:
+    """D-01 / INV-65: no cadastro (sem `user_id`) só a thread sem dono pode ser usada."""
+    memory, _ = _make_memory(backend, MutableClock(T0))
+    assert memory.save("cadastro", [ChatMessage("human", "quero me cadastrar")]) is True
+
+    assert memory.verify_thread_owner("cadastro", None) == "unowned"
+    assert memory.verify_thread_owner("cadastro", "alice") == "unowned"
+
+    assert memory.bind_thread_owner("cadastro", "alice") == "bound"
+    assert memory.verify_thread_owner("cadastro", None) == "mismatch"
+    assert memory.verify_thread_owner("cadastro", "bob") == "mismatch"
+    assert memory.verify_thread_owner("cadastro", "alice") == "ok"
+
+    # identificador em branco não é "modo cadastro": recusa
+    assert memory.verify_thread_owner("nova", "  ") == "mismatch"
+    assert memory.verify_thread_owner("  ", None) == "mismatch"
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_bind_do_proprio_dono_renova_o_ttl(backend: str) -> None:
+    clock = MutableClock(T0)
+    memory, _ = _make_memory(backend, clock)
+    assert memory.bind_thread_owner("t-1", "alice") == "bound"
+
+    clock.advance(seconds=3_000)
+    assert memory.bind_thread_owner("t-1", "alice") == "ok"
+    clock.advance(seconds=3_000)
+
+    assert memory.verify_thread_owner("t-1", "alice") == "ok"
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
