@@ -50,6 +50,20 @@ class Settings(BaseSettings):
     memory_llm_model: str = Field(default="qwen2.5:7b", alias="MEMORY_LLM_MODEL")
     ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
     long_memory_recall_limit: int = Field(default=5, ge=1, le=20, alias="LONG_MEMORY_RECALL_LIMIT")
+    # RNF-08/RNF-11: prazo que o chamador espera; leitura está no caminho da resposta
+    long_memory_timeout_seconds: float = Field(
+        default=3.0, gt=0.0, le=30.0, alias="LONG_MEMORY_TIMEOUT_SECONDS"
+    )
+    long_memory_write_timeout_seconds: float = Field(
+        default=10.0, gt=0.0, le=120.0, alias="LONG_MEMORY_WRITE_TIMEOUT_SECONDS"
+    )
+    # o cliente Ollama vem sem timeout: sem isto a thread da extração nunca é liberada
+    long_memory_llm_timeout_seconds: float = Field(
+        default=30.0, gt=0.0, le=300.0, alias="LONG_MEMORY_LLM_TIMEOUT_SECONDS"
+    )
+    long_memory_init_retry_seconds: float = Field(
+        default=30.0, ge=1.0, le=3_600.0, alias="LONG_MEMORY_INIT_RETRY_SECONDS"
+    )
 
     @field_validator("memory_database_url")
     @classmethod
