@@ -94,7 +94,7 @@ def _refuse_persistence(pregel: type) -> None:
         # False desliga a persistência; True a herda do grafo pai
         persists = saver is not None and saver is not False
         if persists or kwargs.get("cache") is not None:
-            _blocked("Grafo LangGraph com checkpointer ou cache", _PREGEL_ADVISORY)()
+            _blocked("Montagem de grafo LangGraph com checkpointer ou cache", _PREGEL_ADVISORY)()
         original(self, *args, **kwargs)
 
     pregel.__init__ = init_without_persistence  # type: ignore[misc]
