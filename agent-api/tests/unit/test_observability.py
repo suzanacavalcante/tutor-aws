@@ -407,6 +407,17 @@ def test_cliente_recebe_mask_e_fila_limitada(
     assert task_manager._ingestion_queue.qsize() <= 10
 
 
+def test_timeout_configurado_vale_para_as_requisicoes_do_sdk(
+    collector: _Collector, make_obs: Callable[..., LangfuseObservability]
+) -> None:
+    # sem o repasse, o SDK espera 20 s por requisição e o flush estoura o prazo
+    obs = make_obs(collector.url, LANGFUSE_TIMEOUT_SECONDS=1, LANGFUSE_SHUTDOWN_TIMEOUT_SECONDS=8)
+    collector.mode = "hang"
+    obs.record_s2_event(TraceContext(thread_id="t"), reason=S2Reason.ANSWER_KEY_ASSERTED)
+
+    assert obs.flush() is True
+
+
 @pytest.mark.parametrize("scenario", ["hang", "closed_port"])
 def test_flush_e_shutdown_respeitam_o_prazo(
     collector: _Collector,
