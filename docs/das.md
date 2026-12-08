@@ -72,7 +72,7 @@ O RNF-22 e o RC-05 valem para os quatro serviços (D-39, ADR-0008).
 | RNF-07 | Should | F5-01 (#39), F3-06 (#34) | ADR-0002, ADR-0011, ADR-0012, RFC-0001 | D-42 | agent-api, frontend | a definir | planejado |
 | RNF-08 | Must | F3-02 (#30), F3-03 (#31), F3-07 (#35) | ADR-0004, ADR-0006, ADR-0007 | -- | agent-api | a definir (QA-02, QA-03) | planejado |
 | RNF-09 | Must | F2-01 (#26), F2-03 (#28), F3-07 (#35) | -- | P-03, Q-02 | mcp-server, agent-api | parcial: `mcp-server/tests/unit/test_study_api_client.py` (#26); demais a definir (QA-01) | planejado |
-| RNF-10 | Must | F3-04 (#32), F3-07 (#35), F6-02 (#44) | ADR-0002, ADR-0005, ADR-0012 | D-20 | agent-api, Compose e configuração | a definir (QA-04) | planejado |
+| RNF-10 | Must | F3-04 (#32), F3-07 (#35), F6-02 (#44) | ADR-0002, ADR-0005, ADR-0012 | D-20 | agent-api, Compose e configuração | parcial: `agent-api/tests/unit/test_mcp_tools_loader.py` (#32 — carga não bloqueante com retry/backoff contra `FastMCP` em processo, `tools_loaded` no `/health`, `503` em `/chat` e `/progress`, chamada direta fora do laço do LLM e recarga após queda); validação real entre containers no Compose na #44 (QA-04) | parcial |
 | RNF-11 | Must | F3-01 (#29), F3-07 (#35) | ADR-0003, ADR-0014 | D-03, D-27, D-48, Q-03 | agent-api | a definir (QA-07) | planejado |
 | RNF-12 | Must | F3-06 (#34), F3-07 (#35) | -- | P-02, [system design, seções 4 e 5](arquitetura/system-design.md#5-falhas-e-degradação) | agent-api | a definir (QA-08) | planejado |
 | RNF-13 | Must | F1-10 (#20), F1-12 (#22), F1-15 (#25) | -- | Q-04 | study-api | `test_study_endpoints.py`, `test_progress_revisao_pr99.py` (parcial: sem N+1 comprovado: 10 SELECT fixos com 3000 tentativas); p95 < 300 ms sob carga (QA-09) **não medido** | implementado |

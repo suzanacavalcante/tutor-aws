@@ -3,7 +3,7 @@
 - **Status:** rascunho (em construção, issue a issue da Fase 3; fechamento na #35)
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo, ainda sem quem os chame (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014).
 
 ## 1. Responsabilidade do serviço
 
@@ -21,20 +21,26 @@ flowchart TB
             Mem["memory.py<br/>ChatMessage, ConversationState, MockExamDraft,<br/>trim_messages, calculate_draft_ttl_seconds, allowed_tools_for_state"]
             LongDomain["long_memory.py<br/>filtro anti-gabarito (FN-02), prompt de extração, extract_fact_texts"]
             ObsDomain["observability.py<br/>TraceContext, motivos fechados, campos dos eventos, mascaramento"]
+            McpDomain["mcp.py<br/>MCPServerStatus, exceções MCP, backoff exponencial, parse_mcp_tool_result"]
         end
 
         subgraph App["application/ (só stdlib e domain)"]
-            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory, Observability"]
+            Ports["ports.py<br/>Protocol Clock, ShortMemory, LongMemory, Observability, MCPToolProvider"]
         end
 
-        subgraph Infra["infrastructure/ (única camada com redis/mem0/langfuse)"]
+        subgraph Infra["infrastructure/ (única camada com redis/mem0/langfuse/mcp)"]
             RedisMem["redis_short_memory.py<br/>RedisShortMemory (redis:// e rediss://)"]
             FakeMem["in_memory_short_memory.py<br/>InMemoryShortMemory (fake com Clock)"]
             Mem0Adp["mem0_long_memory.py<br/>Mem0LongMemory (pgvector + fastembed + Ollama)"]
             FakeLong["in_memory_long_memory.py<br/>InMemoryLongMemory (fake por user_id)"]
             Obs["langfuse_observability.py<br/>NoOpObservability, LangfuseObservability"]
             ObsHttp["langfuse_transport.py<br/>saneia a ingestão"]
+            McpAdp["mcp_client.py<br/>MCPToolManager (langchain-mcp-adapters streamable_http)"]
             Guard["dependency_guard.py<br/>bloqueia funções do LangChain com aviso"]
+        end
+
+        subgraph Api["api/ (FastAPI)"]
+            ApiApp["app.py<br/>lifespan não bloqueante, /health, /progress/{user_id}, /chat (503)"]
         end
     end
 
@@ -56,6 +62,12 @@ flowchart TB
     ObsHttp --> ObsDomain
     Obs --> Config
     Ports --> ObsDomain
+    McpAdp -.implementa.-> Ports
+    McpAdp --> McpDomain
+    McpAdp --> Config
+    Ports --> McpDomain
+    ApiApp --> Ports
+    ApiApp --> McpAdp
 ```
 
 ## 3. Memória curta, guarda A1 e rascunho do simulado (issue #29)
@@ -263,11 +275,41 @@ A linha 0.3 tem 4 avisos no `pip-audit`, aceitos por quem responde pelo projeto 
 - `tests/architecture/test_blocked_apis.py` falha se `app/` importar ou chamar essas funções, `langchain_openai` ou os middlewares acima.
 - Os limites estão no débito técnico: é defesa contra uso acidental, não sandbox.
 
-## 6. Decisões relacionadas
+## 6. Carga das tools MCP com retry no startup e chamadas fora do laço do LLM (issue #32, `ADR-0012`, `ADR-0014`, `RNF-10`)
+
+### 6.1 Viabilidade verificada com `langchain-mcp-adapters`
+A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `langchain-mcp-adapters==0.1.14` + `mcp==1.30.0` (compatíveis com a linha `langchain==0.3.30` / `langchain-core==0.3.86` fixada pela #31):
+- `MultiServerMCPClient` com transporte `streamable_http` conecta ao `MCP_SERVER_URL` e devolve `StructuredTool`s cuja execução abre uma sessão `ClientSession` nova por chamada.
+- Por isso, a **mesma** abstração (`MCPToolManager`, atrás da porta `MCPToolProvider`) atende os dois caminhos sem cliente HTTP paralelo:
+  1. **Dentro do laço do LLM:** `get_tools()` entrega a lista de tools ao grafo LangGraph (#33).
+  2. **Fora do laço do LLM:** `call_tool(tool_name, arguments)` chama `await tool.ainvoke(arguments)` diretamente e converte o JSON retornado em `dict` (`parse_mcp_tool_result`), atendendo `GET /progress/{user_id}` (`get_progress`, `ADR-0012`) e o envio manual/automático de simulado (`submit_mock_exam`, `ADR-0014`).
+
+### 6.2 Startup não bloqueante, backoff e prontidão (`tools_loaded`)
+- O `lifespan` do FastAPI chama `mcp_tools.start()`, que agenda uma `asyncio.Task` em segundo plano e libera a API imediatamente. No encerramento, `await mcp_tools.stop()` cancela a tarefa sem deixar corrotinas pendentes.
+- Falhas na carga aplicam **backoff exponencial com teto** (`MCP_STARTUP_INITIAL_BACKOFF_SECONDS=1.0`, `MCP_STARTUP_MAX_BACKOFF_SECONDS=30.0`) e registram no log JSON (`agent_api.mcp`) o número da tentativa, `error_type` (desembrulhando `ExceptionGroup` do AnyIO, sem URL/credenciais) e o próximo intervalo.
+- `GET /health` nunca bloqueia e expõe `tools_loaded` (`true`/`false`) e `tools_count`.
+- Enquanto `tools_loaded` for `False`, `POST /chat` e `GET /progress/{user_id}` retornam **503 Service Unavailable** com mensagem clara (`D-20`, `RNF-10`).
+
+### 6.3 Reconexão / recarga se o `mcp-server` reiniciar
+- Como cada chamada de tool abre uma sessão `streamable_http` nova, um restart rápido do `mcp-server` entre chamadas já é absorvido automaticamente.
+- Se `call_tool` falhar (por exemplo, durante um restart ou queda do `mcp-server`), o `MCPToolManager` executa uma recarga única protegida por `asyncio.Lock` (*single-flight*) e repete a chamada **uma vez**:
+  - Se a recarga funcionar, a operação completa de forma transparente.
+  - Se a recarga falhar, o gerenciador marca `tools_loaded = False`, limpa o cache de tools, reativa a tarefa de retry em segundo plano e levanta `MCPToolCallError` (traduzido para `503` na borda HTTP) até o `mcp-server` voltar.
+
+### 6.4 Pendências e validação manual
+
+| Pendência | Onde resolver |
+|---|---|
+| Integrar `get_tools()` ao grafo LangGraph (`recall → agent → remember`) e à guarda A1. | #33 |
+| Integrar `POST /chat` completo, `GET /history/{thread_id}`, tradução de erros de negócio do `/progress` e tarefa periódica de 30 s chamando `submit_mock_exam`. | #34 |
+| Validar subida real fora de ordem (`agent-api` subindo antes do `mcp-server`) e restart de container no Docker Compose (`QA-04`). | #44, Fase 6 |
+
+## 7. Decisões relacionadas
 
 - [ADR-0003](../adr/0003-redis-para-memoria-curta.md): Redis para memória curta e política de falha `DS-03`.
 - [ADR-0004](../adr/0004-mem0-e-pgvector-para-memoria-longa.md): Mem0 OSS + `pgvector` + `fastembed` com degradação graciosa (`RNF-08`) e fonte da verdade na `study-api` (`D-15`).
 - [ADR-0007](../adr/0007-observabilidade-com-langfuse.md): Langfuse v2 self-hosted (uso local/demo; gatilho obrigatório para v4 antes de exposição/AWS).
 - [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md) e `D-38`: Clean/Hexagonal em 4 pastas verificadas por AST (`tests/architecture/test_dependencies.py`).
+- [ADR-0012](../adr/0012-get-progress-da-agent-api-pela-tool-get-progress.md): `GET /progress` via tool `get_progress` fora do laço do LLM, sem HTTP direto à `study-api`.
 - [ADR-0013](../adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) e [ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md): guarda A1 por estado.
 - [ADR-0014](../adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md): rascunho do simulado no Redis com TTL por tipo.

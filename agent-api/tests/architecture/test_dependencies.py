@@ -96,12 +96,22 @@ def test_autotestes_violacoes_de_camada_falham() -> None:
     assert "redis" in find_domain_violations("import redis\n", ["app", "domain"])
     assert "mem0" in find_domain_violations("import mem0\n", ["app", "domain"])
     assert "langfuse" in find_domain_violations("import langfuse\n", ["app", "domain"])
+    assert "mcp" in find_domain_violations("import mcp\n", ["app", "domain"])
+    assert "langchain_mcp_adapters" in find_domain_violations(
+        "import langchain_mcp_adapters\n", ["app", "domain"]
+    )
+    assert "fastapi" in find_domain_violations("import fastapi\n", ["app", "domain"])
     assert "redis" in find_application_violations("import redis\n", ["app", "application"])
     assert "mem0" in find_application_violations(
         "from mem0 import Memory\n", ["app", "application"]
     )
     assert "langfuse" in find_application_violations(
         "from langfuse import Langfuse\n", ["app", "application"]
+    )
+    assert "mcp" in find_application_violations("import mcp\n", ["app", "application"])
+    assert "langchain_mcp_adapters" in find_application_violations(
+        "from langchain_mcp_adapters.client import MultiServerMCPClient\n",
+        ["app", "application"],
     )
     assert any(
         v.startswith("app.infrastructure")

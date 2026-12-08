@@ -1,1 +1,5 @@
-"""Camada HTTP da agent-api (endpoints em F3-06 / #34; estrutura de 4 pastas da D-38)."""
+"""Camada HTTP (FastAPI) da agent-api."""
+
+from app.api.app import create_app
+
+__all__ = ["create_app"]

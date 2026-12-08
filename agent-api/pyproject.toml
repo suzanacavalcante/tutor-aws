@@ -8,11 +8,15 @@ version = "0.1.0"
 description = "Agent API do Tutor AWS (BC-02 Conversa)"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi==0.165.2",
     # importado pelo adaptador do Langfuse para sanitizar o que sai pela rede (#31)
     "httpx==0.29.0",
     # langfuse.callback (SDK v2) importa o pacote langchain; a 1.x não serve (ADR-0007, #31)
     "langchain==0.3.30",
+    # cliente MCP streamable-http compatível com langchain-core 0.3.x (#32)
+    "langchain-mcp-adapters==0.1.14",
     "langfuse==2.60.10",
+    "mcp==1.30.0",
     # o mem0 não declara os provedores usados; sem eles a memória longa nunca inicializa (#30)
     "fastembed==0.9.1",
     "mem0ai==2.2.1",
@@ -21,6 +25,7 @@ dependencies = [
     "psycopg-pool==3.3.3",
     "pydantic-settings==2.16.3",
     "redis==5.2.1",
+    "uvicorn==0.55.0",
 ]
 
 [project.optional-dependencies]

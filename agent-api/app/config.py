@@ -81,6 +81,21 @@ class Settings(BaseSettings):
     app_environment: str = Field(default="local", alias="APP_ENV")
     llm_model: str = Field(default="qwen2.5:7b", alias="LLM_MODEL")
 
+    # Cliente MCP (streamable-http, ADR-0012, ADR-0014, RNF-10, #32)
+    mcp_server_url: str = Field(default="http://127.0.0.1:8002/mcp", alias="MCP_SERVER_URL")
+    mcp_startup_initial_backoff_seconds: float = Field(
+        default=1.0, gt=0.0, le=60.0, alias="MCP_STARTUP_INITIAL_BACKOFF_SECONDS"
+    )
+    mcp_startup_max_backoff_seconds: float = Field(
+        default=30.0, gt=0.0, le=300.0, alias="MCP_STARTUP_MAX_BACKOFF_SECONDS"
+    )
+    mcp_request_timeout_seconds: float = Field(
+        default=15.0, gt=0.0, le=120.0, alias="MCP_REQUEST_TIMEOUT_SECONDS"
+    )
+    mcp_sse_read_timeout_seconds: float = Field(
+        default=30.0, gt=0.0, le=300.0, alias="MCP_SSE_READ_TIMEOUT_SECONDS"
+    )
+
     @property
     def langfuse_configured(self) -> bool:
         """Ativa Langfuse apenas quando public_key, secret_key e host estão presentes (RNF-08)."""
@@ -104,6 +119,17 @@ class Settings(BaseSettings):
         if parsed.scheme not in ("postgresql", "postgres") or not parsed.hostname:
             raise ValueError(
                 "MEMORY_DATABASE_URL deve usar esquema 'postgresql://' com host válido (D-21)."
+            )
+        return cleaned
+
+    @field_validator("mcp_server_url")
+    @classmethod
+    def _validate_mcp_server_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(
+                "MCP_SERVER_URL deve usar esquema 'http://' ou 'https://' com host válido."
             )
         return cleaned
 
