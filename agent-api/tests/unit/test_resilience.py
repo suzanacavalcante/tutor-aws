@@ -1,11 +1,11 @@
 """Testes de resiliência, degradação e segurança na borda HTTP da agent-api (#35).
 
 Cobre:
-- Mem0 falhando (RNF-08, fail-open);
-- Langfuse falhando (RNF-08, fail-open);
+- Mem0 falhando no `recall` e no `remember`, pelo adaptador real (RNF-08, fail-open);
+- Langfuse falhando, pelo adaptador real, e callbacks do trace entregues ao LLM (RNF-08);
 - Redis falhando (DS-03, RNF-11: sem histórico, `next_questions`/`submit_answer`/`submit_mock_exam`
   fora da lista A1 e rascunho indisponível recusando `submit_mock_exam`);
-- MCP indisponível (`503` em `/chat` e `/progress`);
+- MCP indisponível (`503` em `/chat` sem tools carregadas e em `/progress` com falha de chamada);
 - LLM com erro (`502`) e com timeout (fallback amigável sem travar);
 - `tools_used` contendo exclusivamente tools realmente executadas (INV-49);
 - RNF-05 / QA-06 / AM-06: LLM fake tentando outro `user_id` sobrescrito pelo nó de guarda (INV-46).
@@ -19,15 +19,18 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+import pytest
 from langchain_core.messages import AIMessage, BaseMessage
 
-from app.api.app import create_app
+from app.api.app import LLM_GATEWAY_ERROR_DETAIL, TOOLS_NOT_LOADED_DETAIL, create_app
 from app.config import Settings
 from app.domain.mcp import MCPServerStatus, MCPToolCallError
-from app.domain.memory import ChatMessage
-from app.domain.observability import GuardReason, S2Reason, TraceContext
 from app.infrastructure.in_memory_long_memory import InMemoryLongMemory
 from app.infrastructure.in_memory_short_memory import InMemoryShortMemory
+from app.infrastructure.langfuse_observability import LangfuseObservability, NoOpObservability
+from app.infrastructure.mem0_long_memory import Mem0LongMemory
+
+THREAD_ID = "3f2b8c1a-9d4e-4a7b-8c2f-1e5d6a7b8c9d"
 
 
 class FakeTool:
@@ -88,6 +91,7 @@ class _BoundFakeModel:
 
     async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
         self._parent.bound_tools_history.append(list(self._bound_tools))
+        self._parent.configs.append(config)
         if self._parent.delay_seconds > 0:
             await asyncio.sleep(self._parent.delay_seconds)
         if self._parent.raise_error is not None:
@@ -107,6 +111,7 @@ class FakeChatModel:
         self.raise_error = raise_error
         self.delay_seconds = delay_seconds
         self.bound_tools_history: list[list[str]] = []
+        self.configs: list[Any] = []
 
     def bind_tools(self, tools: Sequence[Any]) -> _BoundFakeModel:
         return _BoundFakeModel(self, [t.name for t in tools])
@@ -127,59 +132,42 @@ class FakeLLMProvider:
         return self._chat_model
 
 
-class DegradedLongMemory:
-    """Simula Mem0 fora do ar degradando conforme contrato RNF-08 (`[]` / `False`)."""
+class BrokenMem0Client:
+    """SDK do Mem0 fora do ar: o adaptador real é que precisa degradar."""
 
-    def recall(self, user_id: str, query: str, *, limit: int = 5) -> list[str]:
-        return []
+    def __init__(self) -> None:
+        self.calls: list[str] = []
 
-    def remember(self, user_id: str, messages: Sequence[ChatMessage]) -> bool:
-        return False
+    def search(self, query: str, **_kwargs: Any) -> Any:
+        self.calls.append("search")
+        raise ConnectionError("postgres fora")
 
-    def list_memories(self, user_id: str) -> list[dict[str, Any]] | None:
-        return None
-
-    def delete_memory(self, memory_id: str) -> bool:
-        return False
-
-    def delete_all_memories(self, user_id: str) -> bool:
-        return False
+    def add(self, messages: Any, **_kwargs: Any) -> Any:
+        self.calls.append("add")
+        raise ConnectionError("postgres fora")
 
 
-class DegradedObservability:
-    """Simula Langfuse indisponível degradando conforme contrato RNF-08."""
+class BrokenLangfuseClient:
+    def __init__(self) -> None:
+        self.traces: list[dict[str, Any]] = []
 
-    @property
-    def enabled(self) -> bool:
-        return False
+    def trace(self, **kwargs: Any) -> Any:
+        self.traces.append(kwargs)
+        raise ConnectionError("langfuse fora")
 
-    def build_langchain_callbacks(self, context: TraceContext) -> list[Any]:
-        return []
+    def flush(self) -> None:
+        raise ConnectionError("langfuse fora")
 
-    def record_guard_blocked(
-        self,
-        context: TraceContext,
-        *,
-        tool_name: str,
-        reason: GuardReason,
-        question_id: str | None = None,
-    ) -> bool:
-        return False
+    shutdown = flush
 
-    def record_s2_event(
-        self,
-        context: TraceContext,
-        *,
-        reason: S2Reason,
-        question_id: str | None = None,
-    ) -> bool:
-        return False
 
-    def flush(self) -> bool:
-        return False
-
-    def shutdown(self) -> bool:
-        return False
+def _langfuse(client: Any) -> LangfuseObservability:
+    settings = Settings(
+        LANGFUSE_PUBLIC_KEY="pk-test",
+        LANGFUSE_SECRET_KEY="sk-test",
+        LANGFUSE_HOST="http://langfuse.invalid",
+    )
+    return LangfuseObservability(settings, client_factory=lambda _settings: client)
 
 
 def _all_tools() -> dict[str, FakeTool]:
@@ -215,15 +203,29 @@ async def _running_client(app: Any):
         yield client
 
 
-def test_degradacao_mem0_e_langfuse_falhando_chat_segue_200() -> None:
+def test_degradacao_mem0_e_langfuse_falhando_chat_segue_200(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mem0_client = BrokenMem0Client()
+    langfuse_client = BrokenLangfuseClient()
+
     async def run() -> None:
         tools = _all_tools()
-        llm = FakeChatModel([AIMessage(content="O S3 é armazenamento de objetos.")])
+        # submit_answer sem questão pendente: o evento `guard_blocked` também falha no Langfuse
+        llm = FakeChatModel(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[{"id": "c-ans", "name": "submit_answer", "args": {}}],
+                ),
+                AIMessage(content="O S3 é armazenamento de objetos."),
+            ]
+        )
         app = create_app(
             mcp_tools=FakeMCPProvider(list(tools.values()), loaded=True),
             short_memory=InMemoryShortMemory(),
-            long_memory=DegradedLongMemory(),
-            observability=DegradedObservability(),
+            long_memory=Mem0LongMemory(Settings(LONG_MEMORY_ENABLED=True), mem0_client=mem0_client),
+            observability=_langfuse(langfuse_client),
             llm_provider=FakeLLMProvider(llm),
             enable_autosubmit=False,
         )
@@ -236,6 +238,48 @@ def test_degradacao_mem0_e_langfuse_falhando_chat_segue_200() -> None:
             assert resp.json()["reply"] == "O S3 é armazenamento de objetos."
 
     asyncio.run(run())
+
+    # o lifespan já encerrou, então o `remember` em segundo plano terminou
+    assert mem0_client.calls == ["search", "add"]
+    degraded = [r for r in caplog.records if r.getMessage() == "long_memory degraded"]
+    assert [r.operation for r in degraded] == ["recall", "remember"]
+    # trace do turno (callbacks) e evento da guarda foram tentados
+    assert [t.get("name") is not None for t in langfuse_client.traces] == [True, False]
+
+
+def test_callbacks_do_langfuse_chegam_a_chamada_do_llm() -> None:
+    handler = object()
+
+    class Trace:
+        def get_langchain_handler(self, **_kwargs: Any) -> Any:
+            return handler
+
+    class Client:
+        def trace(self, **_kwargs: Any) -> Any:
+            return Trace()
+
+        def flush(self) -> None:
+            return None
+
+        shutdown = flush
+
+    llm = FakeChatModel([AIMessage(content="ok")])
+
+    async def run() -> None:
+        app = create_app(
+            mcp_tools=FakeMCPProvider(list(_all_tools().values()), loaded=True),
+            short_memory=InMemoryShortMemory(),
+            long_memory=InMemoryLongMemory(),
+            observability=_langfuse(Client()),
+            llm_provider=FakeLLMProvider(llm),
+            enable_autosubmit=False,
+        )
+        async with _running_client(app) as client:
+            resp = await client.post("/chat", json={"user_id": "u-1", "message": "Olá"})
+            assert resp.status_code == 200
+
+    asyncio.run(run())
+    assert llm.configs == [{"callbacks": [handler]}]
 
 
 def test_degradacao_redis_fora_fail_closed_a1_e_recusa_submit_mock_exam() -> None:
@@ -269,7 +313,7 @@ def test_degradacao_redis_fora_fail_closed_a1_e_recusa_submit_mock_exam() -> Non
             mcp_tools=FakeMCPProvider(list(tools.values()), loaded=True),
             short_memory=short_mem,
             long_memory=InMemoryLongMemory(),
-            observability=DegradedObservability(),
+            observability=NoOpObservability(),
             llm_provider=FakeLLMProvider(llm),
             enable_autosubmit=False,
         )
@@ -294,11 +338,8 @@ def test_degradacao_redis_fora_fail_closed_a1_e_recusa_submit_mock_exam() -> Non
             assert len(tools["submit_answer"].calls) == 0
             assert len(tools["submit_mock_exam"].calls) == 0
 
-            # /history devolve 503 com Redis indisponível (thread_id UUID v4 válido)
-            hist = await client.get(
-                "/history/00000000-0000-4000-8000-000000000001",
-                params={"user_id": "u-1"},
-            )
+            # /history devolve 503 com Redis indisponível
+            hist = await client.get(f"/history/{THREAD_ID}", params={"user_id": "u-1"})
             assert hist.status_code == 503
 
     asyncio.run(run())
@@ -315,7 +356,7 @@ def test_mcp_indisponivel_e_erro_chamada_retornam_503() -> None:
             ),
             short_memory=InMemoryShortMemory(),
             long_memory=InMemoryLongMemory(),
-            observability=DegradedObservability(),
+            observability=NoOpObservability(),
             llm_provider=FakeLLMProvider(FakeChatModel()),
             enable_autosubmit=False,
         )
@@ -323,6 +364,46 @@ def test_mcp_indisponivel_e_erro_chamada_retornam_503() -> None:
             resp = await client.get("/progress/u-1")
             assert resp.status_code == 503
             assert "http://mcp:8002" not in resp.text
+
+    asyncio.run(run())
+
+
+def test_chat_sem_tools_carregadas_retorna_503_sem_chamar_o_llm() -> None:
+    async def run() -> None:
+        llm = FakeChatModel([AIMessage(content="não deve ser usado")])
+        app = create_app(
+            mcp_tools=FakeMCPProvider([], loaded=False),
+            short_memory=InMemoryShortMemory(),
+            long_memory=InMemoryLongMemory(),
+            observability=NoOpObservability(),
+            llm_provider=FakeLLMProvider(llm),
+            enable_autosubmit=False,
+        )
+        async with _running_client(app) as client:
+            resp = await client.post("/chat", json={"user_id": "u-1", "message": "Olá"})
+            assert resp.status_code == 503
+            assert resp.json() == {"detail": TOOLS_NOT_LOADED_DETAIL}
+            assert llm.bound_tools_history == []
+
+    asyncio.run(run())
+
+
+def test_llm_com_erro_retorna_502_sem_detalhe_interno() -> None:
+    async def run() -> None:
+        llm = FakeChatModel(raise_error=RuntimeError("falha em http://ollama:11434 token=abc"))
+        app = create_app(
+            mcp_tools=FakeMCPProvider(list(_all_tools().values()), loaded=True),
+            short_memory=InMemoryShortMemory(),
+            long_memory=InMemoryLongMemory(),
+            observability=NoOpObservability(),
+            llm_provider=FakeLLMProvider(llm),
+            enable_autosubmit=False,
+        )
+        async with _running_client(app) as client:
+            resp = await client.post("/chat", json={"user_id": "u-1", "message": "Olá"})
+            assert resp.status_code == 502
+            assert resp.json() == {"detail": LLM_GATEWAY_ERROR_DETAIL}
+            assert len(llm.bound_tools_history) == 1
 
     asyncio.run(run())
 
@@ -339,7 +420,7 @@ def test_llm_com_timeout_retorna_fallback_amigavel_sem_travar() -> None:
             mcp_tools=FakeMCPProvider(list(tools.values()), loaded=True),
             short_memory=InMemoryShortMemory(),
             long_memory=InMemoryLongMemory(),
-            observability=DegradedObservability(),
+            observability=NoOpObservability(),
             llm_provider=FakeLLMProvider(slow_llm),
             enable_autosubmit=False,
         )
@@ -384,7 +465,7 @@ def test_tools_used_so_executadas_inv49_e_user_id_sobrescrito_qa06_inv46() -> No
             mcp_tools=FakeMCPProvider(list(tools.values()), loaded=True),
             short_memory=InMemoryShortMemory(),
             long_memory=InMemoryLongMemory(),
-            observability=DegradedObservability(),
+            observability=NoOpObservability(),
             llm_provider=FakeLLMProvider(llm),
             enable_autosubmit=False,
         )
