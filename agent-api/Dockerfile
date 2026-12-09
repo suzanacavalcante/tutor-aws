@@ -9,11 +9,14 @@ WORKDIR /app
 RUN groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --create-home --shell /bin/bash appuser
 
-COPY pyproject.toml ./
+COPY pyproject.toml constraints.txt ./
 COPY app ./app
 
 # Código fica com dono root: o appuser só lê e executa.
-RUN pip install --no-cache-dir .
+# Sem pip na imagem final: o da base tem avisos próprios e nada o usa em execução.
+RUN pip install --no-cache-dir -c constraints.txt . \
+    && rm -rf build agent_api.egg-info \
+    && pip uninstall --yes pip
 
 USER appuser
 
