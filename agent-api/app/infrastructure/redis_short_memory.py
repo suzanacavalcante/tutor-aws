@@ -14,11 +14,12 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any, cast
 
 import redis
-from redis.exceptions import RedisError
+from redis.exceptions import RedisError, ResponseError
 
 from app.application.ports import Clock
 from app.config import Settings
@@ -30,6 +31,7 @@ from app.domain.memory import (
     MemoryLoadResult,
     MockExamDraft,
     MockExamKind,
+    MockQuestion,
     ThreadOwnershipStatus,
     calculate_draft_ttl_seconds,
     state_ttl_seconds,
@@ -98,9 +100,16 @@ def _serialize_state(state: ConversationState) -> str:
         {
             "pending_question_id": state.pending_question_id,
             "active_mock_exam_id": state.active_mock_exam_id,
+            "pending_multi_select": state.pending_multi_select,
+            "mock_question_id": state.mock_question_id,
+            "mock_submit_confirmation_pending": state.mock_submit_confirmation_pending,
         },
         ensure_ascii=False,
     )
+
+
+def _text_or_none(value: Any) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _deserialize_state(raw: str | None) -> ConversationState:
@@ -110,13 +119,13 @@ def _deserialize_state(raw: str | None) -> ConversationState:
         data = json.loads(raw)
         if not isinstance(data, dict):
             return ConversationState()
-        pending = data.get("pending_question_id")
-        active_mock = data.get("active_mock_exam_id")
+        multi_select = data.get("pending_multi_select")
         return ConversationState(
-            pending_question_id=pending if isinstance(pending, str) and pending else None,
-            active_mock_exam_id=active_mock
-            if isinstance(active_mock, str) and active_mock
-            else None,
+            pending_question_id=_text_or_none(data.get("pending_question_id")),
+            active_mock_exam_id=_text_or_none(data.get("active_mock_exam_id")),
+            pending_multi_select=multi_select if isinstance(multi_select, bool) else None,
+            mock_question_id=_text_or_none(data.get("mock_question_id")),
+            mock_submit_confirmation_pending=data.get("mock_submit_confirmation_pending") is True,
         )
     except (ValueError, TypeError):
         return ConversationState()
@@ -128,6 +137,7 @@ def _draft_header(draft: MockExamDraft) -> dict[str, str]:
         "mock_exam_id": draft.mock_exam_id,
         "kind": draft.kind,
         "deadline_at": draft.deadline_at.isoformat() if draft.deadline_at is not None else "",
+        "questions": json.dumps([asdict(q) for q in draft.questions], ensure_ascii=False),
     }
 
 
@@ -147,7 +157,17 @@ def _deserialize_draft(fields: dict[str, str]) -> MockExamDraft | None:
                 return None
             answers[name.removeprefix(_ANSWER_FIELD)] = tuple(choices)
         deadline_raw = fields["deadline_at"]
+        questions = tuple(
+            MockQuestion(
+                question_id=item["question_id"],
+                text=item["text"],
+                options=tuple((key, text) for key, text in item["options"]),
+                multi_select=item["multi_select"] is True,
+            )
+            for item in json.loads(fields.get("questions") or "[]")
+        )
         return MockExamDraft(
+            questions=questions,
             user_id=fields["user_id"],
             mock_exam_id=fields["mock_exam_id"],
             kind=cast(MockExamKind, fields["kind"]),
@@ -315,7 +335,7 @@ class RedisShortMemory:
             pipe = self._client.pipeline(transaction=True)
             pipe.hset(key, mapping={**_draft_header(draft), **answers})
             pipe.expire(key, ttl)
-            if draft.kind == "full" and draft.deadline_at is not None and hasattr(pipe, "zadd"):
+            if draft.kind == "full" and draft.deadline_at is not None:
                 pipe.zadd(
                     _deadlines_key(),
                     {
@@ -362,41 +382,56 @@ class RedisShortMemory:
         if not user_id.strip() or not mock_exam_id.strip():
             return False
         try:
-            self._client.delete(_draft_key(user_id, mock_exam_id))
-            if hasattr(self._client, "zrem"):
-                self._client.zrem(_deadlines_key(), _deadline_member(user_id, mock_exam_id))
+            pipe = self._client.pipeline(transaction=True)
+            pipe.delete(_draft_key(user_id, mock_exam_id))
+            pipe.zrem(_deadlines_key(), _deadline_member(user_id, mock_exam_id))
+            pipe.execute()
             return True
         except _UNAVAILABLE_ERRORS as exc:
             self._log_failure("delete_mock_draft", exc)
             return False
 
+    def unschedule_mock_draft(self, user_id: str, mock_exam_id: str) -> bool:
+        try:
+            self._client.zrem(_deadlines_key(), _deadline_member(user_id, mock_exam_id))
+            return True
+        except _UNAVAILABLE_ERRORS as exc:
+            self._log_failure("unschedule_mock_draft", exc)
+            return False
+
     def list_expired_full_mock_drafts(self, now: datetime) -> tuple[bool, list[MockExamDraft]]:
-        if not hasattr(self._client, "zrangebyscore"):
-            return True, []
+        expired: list[MockExamDraft] = []
         try:
             members = self._client.zrangebyscore(_deadlines_key(), "-inf", now.timestamp())
+            for raw_member in members:
+                draft = self._read_indexed_draft(str(raw_member))
+                # o índice só tem completos e é gravado na mesma transação do prazo
+                if draft is not None:
+                    expired.append(draft)
         except _UNAVAILABLE_ERRORS as exc:
             self._log_failure("list_expired_full_mock_drafts", exc)
             return False, []
-
-        expired: list[MockExamDraft] = []
-        for raw_member in members:
-            member = str(raw_member)
-            if "\n" not in member:
-                continue
-            user_id, mock_exam_id = member.split("\n", 1)
-            ok, draft = self.load_mock_draft(user_id, mock_exam_id)
-            if not ok:
-                return False, []
-            if draft is None:
-                try:
-                    self._client.zrem(_deadlines_key(), member)
-                except _UNAVAILABLE_ERRORS:
-                    pass
-                continue
-            if draft.kind == "full" and draft.deadline_at is not None and draft.deadline_at <= now:
-                expired.append(draft)
         return True, expired
+
+    def _read_indexed_draft(self, member: str) -> MockExamDraft | None:
+        """Um rascunho ruim não pode travar o envio dos outros; falha de conexão sobe."""
+        user_id, _, mock_exam_id = member.partition("\n")
+        draft = None
+        try:
+            fields = self._client.hgetall(_draft_key(user_id, mock_exam_id))
+            if not fields:
+                self._client.zrem(_deadlines_key(), member)
+                return None
+            draft = _deserialize_draft(fields)
+        except (ResponseError, UnicodeDecodeError, RecursionError):
+            pass
+        if draft is None or (draft.user_id, draft.mock_exam_id) != (user_id, mock_exam_id):
+            logger.warning(
+                "redis short_memory corrupted mock draft",
+                extra={"operation": "list_expired_full_mock_drafts"},
+            )
+            return None
+        return draft
 
     def is_available(self) -> bool:
         try:

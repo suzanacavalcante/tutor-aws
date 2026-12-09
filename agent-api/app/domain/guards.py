@@ -17,98 +17,82 @@ from app.domain.memory import (
     MockExamDraft,
     allowed_tools_for_state,
 )
+from app.domain.mock_flow import blank_count
 from app.domain.observability import GuardReason, S2Reason
+from app.domain.text import normalize_message, strip_accents
 
 #: Tools que não recebem `user_id` do sistema.
 _TOOLS_WITHOUT_USER_ID = frozenset({"create_user", "list_topics"})
 
 _VALID_LETTERS = frozenset({"A", "B", "C", "D", "E"})
 
-# Formatos explícitos aceitos pelo parser conservador (A2, ADR-0013):
-# 1) Mensagem composta só por letras/separadores: "A", "(B)", "C.", "A e C", "A, C"
-_STANDALONE_CHOICES_RE = re.compile(
-    r"^\s*\(?\s*([a-e])\s*\)?[\.\)!]?"
-    r"(?:\s*(?:,|/|;|\+|\be\b|\band\b)\s*\(?\s*([a-e])\s*\)?[\.\)!]?)*\s*$",
-    re.IGNORECASE,
+# Parser conservador (A2, ADR-0013): a mensagem INTEIRA precisa ser a resposta. Negação, dúvida,
+# "ou" ou texto em volta não casam e o Tutor pede confirmação. As formas aceitas são premissa não
+# aprovada (LLD da agent-api, 7.4).
+_NOUN = r"(?:letras?|alternativas?|opc(?:ao|oes))"
+_LETTER = r"\(?[a-e]\)?"
+_PREFIX = (
+    r"(?:(?:a )?(?:minha )?resposta(?: (?:e|eh))?(?: ?:)?|(?:eu )?(?:escolho|marco)|"
+    r"vou (?:de|com)|fico com|e|eh|sao)"
+)
+_CHOICES = rf"{_LETTER}(?:(?: ?[,;+] ?(?:e )?| e | and )(?:(?:a )?{_NOUN} )?{_LETTER})*"
+_ANSWER_RE = re.compile(
+    rf"(?:{_PREFIX} )?(?:(?:(?:a|as) )?{_NOUN} |(?:a|as) )?(?P<choices>{_CHOICES})"
+    r"(?: mesmo)?(?:,? por favor)?"
 )
 
-# 2) Frase explícita de resposta: "letra B", "alternativa C", "minha resposta é letra B",
-#    "escolho A e D", "vou de B", "marco A", "fico com C", "opção A", "é a B".
-_EXPLICIT_PREFIX_RE = re.compile(
-    r"(?:^|[\s,.;:!-])"
-    r"(?:letra|alternativa|alternativas|opcao|opcoes|resposta|respostas|"
-    r"escolho|marco|marcar|vou\s+de|fico\s+com|acho\s+que\s+e|e\s+a)"
-    r"(?:\s+(?:e|sao|eh|:|=|-))*"
-    r"(?:\s+(?:a|as|o|os)(?=\s+(?:letra|letras|alternativa|alternativas|opcao|opcoes)))?"
-    r"(?:\s+(?:letra|letras|alternativa|alternativas|opcao|opcoes))?"
-    r"\s*"
-    r"(\(?[a-e]\)?(?:\s*(?:,|/|;|\+|\s+e\s+|\s+and\s+)\s*\(?[a-e]\)?)*)"
-    r"(?=$|[\s,.;:!?)-])",
-    re.IGNORECASE,
-)
+_CHOICE_SPLIT_RE = re.compile(r" ?[,;+] ?(?:e )?| e | and ")
 
-_CHOICE_SPLIT_RE = re.compile(r"(?:\s*[,/;+]\s*|\s+e\s+|\s+and\s+)", re.IGNORECASE)
-
-# Perguntas ou pedidos de explicação não devem ser confundidos com resposta do aluno.
-_QUESTION_INTENT_RE = re.compile(
-    r"\?|\b(?:qual|quais|por\s*que|porque|diferenca|explica|explicar|dica|ajuda|duvida)\b",
-    re.IGNORECASE,
+# D-03: entregar o simulado só a pedido explícito do aluno, também com a mensagem inteira.
+_SUBMIT_VERB = (
+    r"(?:entregar|entregue|entrega|enviar|envie|envia|finalizar|finalize|finaliza|"
+    r"encerrar|encerre|encerra|terminar|termine|termina)"
 )
+_SUBMIT_RE = re.compile(
+    rf"(?:(?:ok|sim|pode|quero|vamos|agora|entao),? )*{_SUBMIT_VERB}(?: e {_SUBMIT_VERB})?"
+    r"(?:(?: o| meu| este| esse)* simulado)?(?: agora| assim| mesmo assim)?(?:,? por favor)?"
+)
+# O envio não tem volta: depois do aviso de brancos, só um "sim" confirma.
+_CONFIRM_RE = re.compile(r"sim")
 
 # Heurística S2 (modo log_only, ADR-0013): afirmação de gabarito antes da correção.
+# `a`/`e` minúsculos ficam fora das letras para não confundir com artigo e conjunção.
+_S2_LETTER = r"\(?(?-i:[A-Eb-d])\)?(?![\w])"
+_S2_TARGET = rf"(?:a )?(?:{_NOUN} )?{_S2_LETTER}"
 _S2_LEAK_RE = re.compile(
     r"(?:"
-    r"\b(?:a\s+)?(?:resposta|alternativa|opcao|letra)\s+(?:correta|certa)\s+(?:e|eh|seria)\s+"
-    r"(?:a\s+)?(?:letra\s+|alternativa\s+|opcao\s+)?\(?[a-e]\)?\b"
-    r"|\b(?:o\s+)?gabarito\s*(?:e|eh|:)\s*(?:a\s+)?(?:letra\s+)?\(?[a-e]\)?\b"
+    rf"\b(?:resposta|{_NOUN})(?: (?:correta|certa))?(?: (?:e|eh|seria)\b ?:?| ?:) ?{_S2_TARGET}"
+    rf"|\b(?:correta|certa|gabarito)(?: (?:e|eh|seria)\b ?:?| ?:) ?{_S2_TARGET}"
+    rf"|\b{_NOUN} {_S2_LETTER} (?:esta|e|eh|seria) (?:a )?(?:correta|certa)\b"
+    rf"|(?:^|[.!:] )(?:e|eh) a {_NOUN} {_S2_LETTER}"
     r"|\bcorrect_?keys\b"
     r")",
     re.IGNORECASE,
 )
 
 
-def _normalize_ascii_lower(text: str) -> str:
-    nfkd = unicodedata.normalize("NFKD", text)
-    without_accents = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
-    return without_accents.lower()
-
-
-def _extract_letters_from_group(group_text: str) -> list[str]:
-    """Separa alternativas por conectores (`e`, `,`, `/`, `;`, `+`) sem confundir `e` com `E`."""
-    letters: list[str] = []
-    for raw_part in _CHOICE_SPLIT_RE.split(group_text.strip()):
-        cleaned = raw_part.strip("() .!").upper()
-        if cleaned in _VALID_LETTERS and cleaned not in letters:
-            letters.append(cleaned)
-    return letters
-
-
 def parse_explicit_choices(message: str) -> tuple[str, ...] | None:
-    """Extrai alternativas explícitas (`A`–`E`) da última mensagem do aluno (parser conservador).
-
-    Retorna `None` em caso de ambiguidade, texto livre sem letra explícita ou pergunta.
-    """
-    if not message or not message.strip():
+    """Extrai alternativas (`A`–`E`) só quando a mensagem do aluno é, inteira, uma resposta."""
+    match = _ANSWER_RE.fullmatch(normalize_message(message))
+    if match is None or _is_ambiguous_e(message):
         return None
+    pieces = _CHOICE_SPLIT_RE.split(match.group("choices"))
+    return tuple(sorted({piece.split()[-1].strip("()").upper() for piece in pieces}))
 
-    normalized = _normalize_ascii_lower(message).strip()
 
-    if _STANDALONE_CHOICES_RE.match(normalized):
-        letters = sorted(set(_extract_letters_from_group(normalized)))
-        return tuple(letters) if letters else None
+def _is_ambiguous_e(message: str) -> bool:
+    """Distingue o verbo "é" da letra E, o que só é possível antes de tirar os acentos."""
+    text = " ".join(unicodedata.normalize("NFC", message).lower().split()).rstrip(" .!")
+    # "é" sozinho, "a e" pela metade e "e a B" ("e a letra B...") pedem confirmação
+    return text in {"é", "a e", "a é"} or re.match(r"e (?!e |and )", text) is not None
 
-    if _QUESTION_INTENT_RE.search(normalized):
-        return None
 
-    found: list[str] = []
-    for match in _EXPLICIT_PREFIX_RE.finditer(normalized):
-        for letter in _extract_letters_from_group(match.group(1)):
-            if letter not in found:
-                found.append(letter)
+def is_submit_request(message: str) -> bool:
+    return _SUBMIT_RE.fullmatch(normalize_message(message)) is not None
 
-    if not found:
-        return None
-    return tuple(sorted(found))
+
+def is_confirmation(message: str) -> bool:
+    return _CONFIRM_RE.fullmatch(normalize_message(message)) is not None
 
 
 def detect_s2_answer_leak(
@@ -119,8 +103,8 @@ def detect_s2_answer_leak(
     """Detector S2 em modo de registro (`log_only`, ADR-0013). Nunca bloqueia a resposta."""
     if not has_pending_question or not reply_text:
         return None
-    normalized = _normalize_ascii_lower(reply_text)
-    if _S2_LEAK_RE.search(normalized):
+    plain = " ".join(strip_accents(reply_text).replace("*", "").split())
+    if _S2_LEAK_RE.search(plain):
         return S2Reason.ANSWER_KEY_ASSERTED
     return None
 
@@ -136,6 +120,8 @@ class GuardDecision:
     block_message: str | None = None
     question_id: str | None = None
     emit_guard_event: bool = False
+    #: Faltam N questões: o Tutor precisa perguntar antes de entregar (D-03).
+    blank_questions: int | None = None
 
 
 def _normalize_selected(raw: Any) -> tuple[str, ...] | None:
@@ -157,6 +143,34 @@ def _normalize_selected(raw: Any) -> tuple[str, ...] | None:
     return tuple(sorted(letters)) if letters else None
 
 
+def _blocked(
+    tool_name: str,
+    message: str,
+    *,
+    reason: GuardReason | None = None,
+    question_id: str | None = None,
+    emit: bool = True,
+    blank_questions: int | None = None,
+) -> GuardDecision:
+    return GuardDecision(
+        allowed=False,
+        tool_name=tool_name,
+        sanitized_args={},
+        block_reason=reason,
+        block_message=message,
+        question_id=question_id,
+        emit_guard_event=emit and reason is not None,
+        blank_questions=blank_questions,
+    )
+
+
+def matches_selection_kind(selected: Sequence[str], multi_select: bool | None) -> bool:
+    """Na dúvida sobre a quantidade, não grava: pede confirmação."""
+    if multi_select is None:
+        return True
+    return len(selected) > 1 if multi_select else len(selected) == 1
+
+
 def evaluate_tool_call(
     *,
     tool_name: str,
@@ -168,9 +182,22 @@ def evaluate_tool_call(
     submitted_question_ids: frozenset[str] = frozenset(),
     mock_draft: MockExamDraft | None = None,
     mock_draft_available: bool = True,
+    served_in_turn: frozenset[str] = frozenset(),
+    blank_warning_given: bool = False,
 ) -> GuardDecision:
     """Avalia e higieniza uma chamada de tool no único ponto de guarda (ADR-0013, ADR-0014)."""
     args = dict(raw_args)
+
+    # Antes da A1: depois do sucesso a pendência some e o motivo real se perderia.
+    requested = args.get("question_id")
+    if tool_name == "submit_answer" and isinstance(requested, str):
+        if requested.strip() in submitted_question_ids:
+            return _blocked(
+                tool_name,
+                "A resposta para esta questão já foi registrada neste turno; não repita a chamada.",
+                reason=GuardReason.REPEATED_CALL,
+                question_id=requested.strip(),
+            )
 
     # 1) Guarda A1 (exposição por estado + fail-closed DS-03)
     allowed_names = allowed_tools_for_state(
@@ -238,18 +265,13 @@ def evaluate_tool_call(
                 emit_guard_event=True,
             )
 
-        if pending_qid in submitted_question_ids:
-            return GuardDecision(
-                allowed=False,
-                tool_name=tool_name,
-                sanitized_args={},
-                block_reason=GuardReason.REPEATED_CALL,
-                block_message=(
-                    "A resposta para esta questão já foi registrada neste turno; "
-                    "não repita a chamada."
-                ),
+        # A letra da mensagem não pode responder uma questão que o aluno ainda não viu.
+        if pending_qid in served_in_turn:
+            return _blocked(
+                tool_name,
+                "Esta questão acabou de ser apresentada; espere o aluno responder.",
+                reason=GuardReason.QUESTION_NOT_PENDING,
                 question_id=pending_qid,
-                emit_guard_event=True,
             )
 
         explicit_choices = parse_explicit_choices(last_user_message)
@@ -257,7 +279,8 @@ def evaluate_tool_call(
         if (
             explicit_choices is None
             or selected is None
-            or not set(selected).issubset(set(explicit_choices))
+            or set(selected) != set(explicit_choices)
+            or not matches_selection_kind(selected, state.pending_multi_select)
         ):
             return GuardDecision(
                 allowed=False,
@@ -307,15 +330,33 @@ def evaluate_tool_call(
                 block_message=REDIS_UNAVAILABLE_MOCK_NOTICE,
             )
 
+        asked = is_submit_request(last_user_message) or (
+            blank_warning_given and is_confirmation(last_user_message)
+        )
+        if not asked:
+            return _blocked(
+                tool_name,
+                "O aluno não pediu para entregar o simulado. Só envie quando ele pedir "
+                "(ex.: 'entregar o simulado').",
+                emit=False,
+            )
+        blanks = blank_count(mock_draft)
+        if not blank_warning_given and (blanks or not mock_draft.questions):
+            return _blocked(
+                tool_name,
+                f"Faltam {blanks} questões sem resposta. Pergunte se quer entregar assim mesmo "
+                '(responder "sim" para enviar ou "voltar" para revisar).'
+                if mock_draft.questions
+                else "Não sei quantas questões estão em branco. Peça confirmação da entrega.",
+                emit=False,
+                blank_questions=blanks,
+            )
+
         # Ignora completamente `answers` e `mock_exam_id` emitidos pelo LLM.
-        assembled_answers = [
-            {"question_id": qid, "selected": list(choices)}
-            for qid, choices in mock_draft.answers.items()
-        ]
         sanitized = {
             "user_id": session_user_id,
             "mock_exam_id": active_id,
-            "answers": assembled_answers,
+            "answers": {qid: list(choices) for qid, choices in mock_draft.answers.items()},
             "finish_mode": "manual",
         }
         return GuardDecision(allowed=True, tool_name=tool_name, sanitized_args=sanitized)

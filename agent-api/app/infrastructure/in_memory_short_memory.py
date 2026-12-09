@@ -53,6 +53,7 @@ class InMemoryShortMemory:
         self._owners: dict[str, tuple[str, datetime]] = {}
         self._states: dict[str, tuple[ConversationState, datetime]] = {}
         self._drafts: dict[tuple[str, str], tuple[MockExamDraft, datetime]] = {}
+        self._unscheduled: set[tuple[str, str]] = set()
 
     def _is_expired(self, expires_at: datetime) -> bool:
         return self._clock.now() >= expires_at
@@ -184,6 +185,7 @@ class InMemoryShortMemory:
             merged.update(entry[0].answers)
         merged.update(answers)
         self._drafts[key] = (replace(draft, answers=merged), self._expiry(ttl))
+        self._unscheduled.discard(key)
         return True
 
     def save_mock_draft(self, draft: MockExamDraft) -> bool:
@@ -222,11 +224,19 @@ class InMemoryShortMemory:
             if self._is_expired(exp):
                 stale_keys.append(key)
                 continue
+            if key in self._unscheduled:
+                continue
             if draft.kind == "full" and draft.deadline_at is not None and draft.deadline_at <= now:
                 expired.append(draft)
         for key in stale_keys:
             self._drafts.pop(key, None)
         return True, expired
+
+    def unschedule_mock_draft(self, user_id: str, mock_exam_id: str) -> bool:
+        if not self.available:
+            return False
+        self._unscheduled.add((user_id, mock_exam_id))
+        return True
 
     def is_available(self) -> bool:
         return self.available
