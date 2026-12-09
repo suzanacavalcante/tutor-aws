@@ -87,6 +87,9 @@ Arquitetura Clean/Hexagonal: `domain` (regras puras), `application` (casos de us
 - [ ] LLD, ADRs e DAS atualizados.
 
 ## Fase 3: agent-api (porta 8000)
+
+**Status (2026-12-08):** implementada, aguardando aprovação de quem responde pelo projeto (#35 no PR #119). As premissas das seções 7.4 e 8.4 do [LLD](docs/lld/agent-api.md) não estão aprovadas; latência e infraestrutura real não foram medidas nem testadas.
+
 - [ ] `memory_short.py`: Redis, lista por `thread_id`, janela de N mensagens e TTL.
 - [ ] Rascunho do simulado no Redis, gravado pelo código a partir das mensagens do aluno, e envio do simulado pela `agent-api` fora do laço do LLM: manual, a pedido do aluno, e automático por tarefa periódica ao fim do prazo (ADR-0013, ADR-0014, D-48, D-49).
 - [ ] `memory_long.py`: Mem0 (pgvector no banco `memory`, D-21; fastembed; LLM do provedor do projeto, D-25) atrás de uma interface (port), com degradação graciosa.
