@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any, cast
 
 import redis
-from redis.exceptions import RedisError
+from redis.exceptions import RedisError, ResponseError
 
 from app.application.ports import Clock
 from app.config import Settings
@@ -62,6 +62,14 @@ def _state_key(thread_id: str) -> str:
 
 def _draft_key(user_id: str, mock_exam_id: str) -> str:
     return f"{_KEY_PREFIX}:mock_draft:{user_id}:{mock_exam_id}"
+
+
+def _deadlines_key() -> str:
+    return f"{_KEY_PREFIX}:mock_draft_deadlines"
+
+
+def _deadline_member(user_id: str, mock_exam_id: str) -> str:
+    return f"{user_id}\n{mock_exam_id}"
 
 
 def _serialize_message(msg: ChatMessage) -> str:
@@ -327,6 +335,15 @@ class RedisShortMemory:
             pipe = self._client.pipeline(transaction=True)
             pipe.hset(key, mapping={**_draft_header(draft), **answers})
             pipe.expire(key, ttl)
+            if draft.kind == "full" and draft.deadline_at is not None:
+                pipe.zadd(
+                    _deadlines_key(),
+                    {
+                        _deadline_member(draft.user_id, draft.mock_exam_id): (
+                            draft.deadline_at.timestamp()
+                        )
+                    },
+                )
             pipe.execute()
             return True
         except _UNAVAILABLE_ERRORS as exc:
@@ -365,8 +382,60 @@ class RedisShortMemory:
         if not user_id.strip() or not mock_exam_id.strip():
             return False
         try:
-            self._client.delete(_draft_key(user_id, mock_exam_id))
+            pipe = self._client.pipeline(transaction=True)
+            pipe.delete(_draft_key(user_id, mock_exam_id))
+            pipe.zrem(_deadlines_key(), _deadline_member(user_id, mock_exam_id))
+            pipe.execute()
             return True
         except _UNAVAILABLE_ERRORS as exc:
             self._log_failure("delete_mock_draft", exc)
+            return False
+
+    def unschedule_mock_draft(self, user_id: str, mock_exam_id: str) -> bool:
+        try:
+            self._client.zrem(_deadlines_key(), _deadline_member(user_id, mock_exam_id))
+            return True
+        except _UNAVAILABLE_ERRORS as exc:
+            self._log_failure("unschedule_mock_draft", exc)
+            return False
+
+    def list_expired_full_mock_drafts(self, now: datetime) -> tuple[bool, list[MockExamDraft]]:
+        expired: list[MockExamDraft] = []
+        try:
+            members = self._client.zrangebyscore(_deadlines_key(), "-inf", now.timestamp())
+            for raw_member in members:
+                draft = self._read_indexed_draft(str(raw_member))
+                # o índice só tem completos e é gravado na mesma transação do prazo
+                if draft is not None:
+                    expired.append(draft)
+        except _UNAVAILABLE_ERRORS as exc:
+            self._log_failure("list_expired_full_mock_drafts", exc)
+            return False, []
+        return True, expired
+
+    def _read_indexed_draft(self, member: str) -> MockExamDraft | None:
+        """Um rascunho ruim não pode travar o envio dos outros; falha de conexão sobe."""
+        user_id, _, mock_exam_id = member.partition("\n")
+        draft = None
+        try:
+            fields = self._client.hgetall(_draft_key(user_id, mock_exam_id))
+            if not fields:
+                self._client.zrem(_deadlines_key(), member)
+                return None
+            draft = _deserialize_draft(fields)
+        except (ResponseError, UnicodeDecodeError, RecursionError):
+            pass
+        if draft is None or (draft.user_id, draft.mock_exam_id) != (user_id, mock_exam_id):
+            logger.warning(
+                "redis short_memory corrupted mock draft",
+                extra={"operation": "list_expired_full_mock_drafts"},
+            )
+            return None
+        return draft
+
+    def is_available(self) -> bool:
+        try:
+            return bool(self._client.ping())
+        except _UNAVAILABLE_ERRORS as exc:
+            self._log_failure("ping", exc)
             return False

@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     mcp_sse_read_timeout_seconds: float = Field(
         default=30.0, gt=0.0, le=300.0, alias="MCP_SSE_READ_TIMEOUT_SECONDS"
     )
+    # ADR-0014 / D-49: tarefa periódica de envio automático de simulados completos vencidos
+    mock_exam_autosubmit_interval_seconds: float = Field(
+        default=30.0, gt=0.0, le=300.0, alias="MOCK_EXAM_AUTOSUBMIT_INTERVAL_SECONDS"
+    )
+    # CORS explícito: acesso via proxy do Next (vazio por padrão = nenhuma origem externa)
+    cors_allowed_origins: str = Field(default="", alias="CORS_ALLOWED_ORIGINS")
 
     @property
     def langfuse_configured(self) -> bool:

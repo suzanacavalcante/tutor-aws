@@ -292,11 +292,11 @@ def test_startup_sucesso_imediato_e_chamadas_fora_do_laco_do_llm() -> None:
 
             health = await client.get("/health")
             assert health.status_code == 200
-            assert health.json() == {
-                "status": "ok",
-                "tools_loaded": True,
-                "tools_count": 11,
-            }
+            health_body = health.json()
+            assert health_body["status"] == "ok"
+            assert health_body["tools_loaded"] is True
+            assert health_body["tools_count"] == 11
+            assert "dependencies" in health_body
 
             # Tools prontas para o grafo LangGraph
             tool_names = {tool.name for tool in manager.get_tools()}

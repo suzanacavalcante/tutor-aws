@@ -55,6 +55,20 @@ class ShortMemory(Protocol):
         self, user_id: str, mock_exam_id: str
     ) -> tuple[bool, MockExamDraft | None]: ...
     def delete_mock_draft(self, user_id: str, mock_exam_id: str) -> bool: ...
+    def list_expired_full_mock_drafts(self, now: datetime) -> tuple[bool, list[MockExamDraft]]:
+        """Lista rascunhos de simulados completos com `deadline_at <= now` (ADR-0014, #34).
+
+        Rascunho corrompido é pulado; `False` significa falha do armazenamento.
+        """
+        ...
+
+    def unschedule_mock_draft(self, user_id: str, mock_exam_id: str) -> bool:
+        """Tira o rascunho da fila de envio automático sem apagar as respostas."""
+        ...
+
+    def is_available(self) -> bool:
+        """Verificação informativa de conectividade para `/health`."""
+        ...
 
 
 class LongMemory(Protocol):
