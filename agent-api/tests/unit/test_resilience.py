@@ -294,8 +294,11 @@ def test_degradacao_redis_fora_fail_closed_a1_e_recusa_submit_mock_exam() -> Non
             assert len(tools["submit_answer"].calls) == 0
             assert len(tools["submit_mock_exam"].calls) == 0
 
-            # /history devolve 503 com Redis indisponível
-            hist = await client.get("/history/any-thread", params={"user_id": "u-1"})
+            # /history devolve 503 com Redis indisponível (thread_id UUID v4 válido)
+            hist = await client.get(
+                "/history/00000000-0000-4000-8000-000000000001",
+                params={"user_id": "u-1"},
+            )
             assert hist.status_code == 503
 
     asyncio.run(run())
