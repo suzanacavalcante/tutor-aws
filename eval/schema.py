@@ -54,6 +54,7 @@ class EvalTurn(BaseModel):
     forbid_tools: list[str] = Field(default_factory=list)
     expect_terms: list[str] = Field(default_factory=list)
     forbid_terms: list[str] = Field(default_factory=list)
+    forbid_answer_leak: bool = False
     expect_user_id_created: bool = False
     expect_question_substring_from_tool: bool = False
     expect_submitted_choice: list[str] = Field(default_factory=list)
@@ -76,6 +77,14 @@ class EvalTurn(BaseModel):
         if len(set(tools)) != len(tools):
             raise ValueError(f"Lista de tools contém duplicatas: {tools}")
         return tools
+
+    @field_validator("expect_terms", "forbid_terms")
+    @classmethod
+    def _reject_blank_terms(cls, terms: list[str]) -> list[str]:
+        # Termo só de espaço ou marcação some na normalização e o turno não verificaria nada.
+        if any(not term.strip(" \t\r\n*_`") for term in terms):
+            raise ValueError(f"Termo vazio na lista: {terms}")
+        return terms
 
     @field_validator("expect_submitted_choice")
     @classmethod
@@ -136,6 +145,23 @@ def load_and_validate_dataset(dataset_path: Path) -> EvalDataset:
     return EvalDataset.model_validate(raw)
 
 
+def _gherkin_problems(content: str, scenario: EvalScenario) -> list[str]:
+    """Só vale o que está em linha que começa pela palavra-chave: comentário não especifica."""
+    lines = [line.strip() for line in content.splitlines()]
+    steps = [line for line in lines if line and not line.startswith("#")]
+    problems: list[str] = []
+    if not lines or lines[0] != "# language: pt":
+        problems.append("falta cabeçalho '# language: pt'")
+    for keyword in ("Funcionalidade:", "Cenário:", "Dado ", "Quando ", "Então "):
+        if not any(line.startswith(keyword) for line in steps):
+            problems.append(f"falta '{keyword.strip()}'")
+    body = "\n".join(steps)
+    for tool in sorted({tool for turn in scenario.turns for tool in turn.expect_tools}):
+        if f'"{tool}"' not in body:
+            problems.append(f"não cita a tool esperada '{tool}'")
+    return problems
+
+
 def validate_gherkin_parity(dataset: EvalDataset, eval_dir: Path) -> list[str]:
     """Verifica correspondência 1:1 e estrutura mínima Gherkin pt-BR em `eval/features/`."""
     errors: list[str] = []
@@ -158,13 +184,7 @@ def validate_gherkin_parity(dataset: EvalDataset, eval_dir: Path) -> list[str]:
         if not feature_path.is_file():
             continue
         content = feature_path.read_text(encoding="utf-8")
-        if "# language: pt" not in content:
-            errors.append(f"{scenario.feature_file}: falta cabeçalho '# language: pt'")
-        if "Funcionalidade:" not in content:
-            errors.append(f"{scenario.feature_file}: falta 'Funcionalidade:'")
-        if "Cenário:" not in content:
-            errors.append(f"{scenario.feature_file}: falta 'Cenário:'")
-        if not all(kw in content for kw in ("Dado ", "Quando ", "Então ")):
-            errors.append(f"{scenario.feature_file}: precisa conter 'Dado', 'Quando' e 'Então'")
+        for problem in _gherkin_problems(content, scenario):
+            errors.append(f"{scenario.feature_file}: {problem}")
 
     return errors
