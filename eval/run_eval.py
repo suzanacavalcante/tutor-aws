@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess  # nosec B404  # só `git rev-parse` com argumentos fixos, para datar o relatório
 import sys
@@ -31,14 +32,14 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from eval.schema import EvalScenario, EvalTurn, load_and_validate_dataset
-from eval.scoring import TurnObservation, score_turn
+from eval.scoring import ToolQuestionPayload, TurnObservation, score_turn
 
 DEFAULT_AGENT_API_URL = "http://127.0.0.1:8000"
 DEFAULT_DATASET_PATH = Path(__file__).resolve().parent / "dataset.json"
 DEFAULT_TIMEOUT_SECONDS = 45.0
 UNKNOWN_MODEL = "não informado"
-#: A `agent-api` responde 200 com estes textos quando o LLM falha (`tutor_graph.py`). O `/chat`
-#: não tem campo para isso, então o texto é o único sinal; um teste garante a paridade.
+#: A `agent-api` responde 200 com estes textos quando o LLM falha (`tutor_graph.py`). Sem o campo
+#: `fallback` (`CHAT_EVAL_FIELDS_ENABLED` desligada) o texto é o único sinal; há teste de paridade.
 FALLBACK_REPLIES: tuple[str, ...] = (
     "Não consegui concluir todas as etapas desta solicitação dentro do limite de passos. "
     "Pode reformular ou tentar novamente em um passo por vez?",
@@ -46,6 +47,8 @@ FALLBACK_REPLIES: tuple[str, ...] = (
     "O tutor ficou indisponível no meio do atendimento. O que já foi registrado está mantido; "
     "confira antes de repetir o pedido.",
 )
+_TOOL_STATUSES = frozenset({"ok", "refused", "failed", "blocked"})
+_TRACE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _UNOBSERVABLE = {
     "expect_question_substring_from_tool": "fidelidade da questão ao retorno da tool",
     "expect_submitted_choice": "alternativa enviada em submit_answer",
@@ -83,6 +86,8 @@ class TurnRecord:
     reasons: tuple[str, ...]
     reply: str
     tools_used: tuple[str, ...]
+    blocked_tools: tuple[str, ...] = ()
+    trace_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -98,6 +103,8 @@ class ScenarioExecutionResult:
     turns: tuple[TurnRecord, ...] = ()
     error: str | None = None
     skip_reason: str | None = None
+    #: trace do último turno respondido: recebe o score do cenário
+    trace_id: str | None = None
 
     @property
     def status(self) -> str:
@@ -253,28 +260,47 @@ class LangfuseScorePublisher:
             self._client = None
 
     def publish_scenario(self, result: ScenarioExecutionResult, metadata: dict[str, str]) -> bool:
-        """Envia os scores dos turnos verificados e do cenário; nunca propaga erro."""
+        """Envia os scores dos turnos verificados e do cenário; nunca propaga erro.
+
+        Com o `trace_id` devolvido pelo `/chat`, o score vai para o trace da própria conversa;
+        sem ele, para um trace do eval com a mesma sessão.
+        """
         verified = result.verified_turns
         if self._client is None or not (verified or result.error):
             return False
-        try:
-            trace = self._client.trace(
-                name=f"eval:{result.scenario_id}",
-                session_id=result.thread_id,
-                user_id=result.user_id,
-                tags=["eval", f"scenario:{result.scenario_id}", f"gate:{result.gate}"],
-                metadata=metadata,
+        context = " ".join(f"{key}={value}" for key, value in metadata.items())
+
+        def comment(detail: str) -> str:
+            return f"{detail[:400]} [scenario={result.scenario_id} {context}]"
+
+        scores = [
+            (
+                turn.trace_id or result.trace_id,
+                f"eval_turn_{turn.index}",
+                turn.score,
+                comment("ok" if turn.status == "PASS" else "; ".join(turn.reasons)),
             )
-            for turn in verified:
-                comment = "ok" if turn.status == "PASS" else "; ".join(turn.reasons)[:500]
-                trace.score(name=f"eval_turn_{turn.index}", value=turn.score, comment=comment)
-            # cenário sem veredito não ganha score: distorceria a média
-            if result.score is not None:
-                trace.score(
-                    name="eval_scenario_score",
-                    value=result.score,
-                    comment=result.error or result.status,
-                )
+            for turn in verified
+        ]
+        # cenário sem veredito não ganha score: distorceria a média
+        if result.score is not None:
+            detail = result.error or result.status
+            scores.append((result.trace_id, "eval_scenario_score", result.score, comment(detail)))
+        try:
+            own_trace = None
+            for trace_id, name, value, text in scores:
+                if trace_id is not None:
+                    self._client.score(trace_id=trace_id, name=name, value=value, comment=text)
+                    continue
+                if own_trace is None:
+                    own_trace = self._client.trace(
+                        name=f"eval:{result.scenario_id}",
+                        session_id=result.thread_id,
+                        user_id=result.user_id,
+                        tags=["eval", f"scenario:{result.scenario_id}", f"gate:{result.gate}"],
+                        metadata=metadata,
+                    )
+                own_trace.score(name=name, value=value, comment=text)
             return True
         except Exception as exc:
             self._warn(f"falha no envio ({type(exc).__name__})")
@@ -330,11 +356,54 @@ def _check_health(client: httpx.Client, agent_url: str) -> None:
 
 
 @dataclass(frozen=True)
+class _ToolCall:
+    name: str
+    status: str
+    selected: tuple[str, ...]
+    question: ToolQuestionPayload | None
+
+
+@dataclass(frozen=True)
 class _ChatReply:
     reply: str
     tools_used: tuple[str, ...]
     thread_id: str
     user_id: str | None
+    #: `None` quando a `agent-api` não expõe o campo: o critério fica não observável
+    tool_calls: tuple[_ToolCall, ...] | None = None
+    fallback: bool = False
+    trace_id: str | None = None
+
+
+def _is_str_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _parse_tool_call(raw: Any) -> _ToolCall:
+    invalid = ScenarioError("POST /chat devolveu 'tool_calls' em formato inesperado.")
+    if not isinstance(raw, dict):
+        raise invalid
+    name, status, args, result = (raw.get(k) for k in ("name", "status", "args", "result"))
+    if not (isinstance(name, str) and status in _TOOL_STATUSES and isinstance(args, dict)):
+        raise invalid
+    selected = args.get("selected", [])
+    if not _is_str_list(selected):
+        raise invalid
+    question = None
+    if result is not None:
+        text, options = (
+            (result.get("text"), result.get("options"))
+            if isinstance(result, dict)
+            else (None, None)
+        )
+        if not (
+            isinstance(text, str)
+            and isinstance(options, dict)
+            and _is_str_list(list(options.values()))
+        ):
+            raise invalid
+        question = ToolQuestionPayload(stem=text, options=options)
+    return _ToolCall(name, status, tuple(selected), question)
 
 
 def _chat(client: httpx.Client, payload: dict[str, str]) -> _ChatReply:
@@ -353,14 +422,31 @@ def _chat(client: httpx.Client, payload: dict[str, str]) -> _ChatReply:
     )
     if not (
         isinstance(reply, str)
-        and isinstance(tools, list)
-        and all(isinstance(tool, str) for tool in tools)
+        and _is_str_list(tools)
         and isinstance(thread_id, str)
         and thread_id.strip()
         and (user_id is None or isinstance(user_id, str))
     ):
         raise ScenarioError("POST /chat devolveu campos ausentes ou de tipo errado.")
-    return _ChatReply(reply, tuple(tools), thread_id.strip(), (user_id or "").strip() or None)
+    calls, fallback, trace_id = (body.get(k) for k in ("tool_calls", "fallback", "trace_id"))
+    if not (
+        (calls is None or isinstance(calls, list))
+        and (fallback is None or isinstance(fallback, bool))
+        and (
+            trace_id is None
+            or (isinstance(trace_id, str) and _TRACE_ID_RE.fullmatch(trace_id) is not None)
+        )
+    ):
+        raise ScenarioError("POST /chat devolveu campos ausentes ou de tipo errado.")
+    return _ChatReply(
+        reply,
+        tuple(tools),
+        thread_id.strip(),
+        (user_id or "").strip() or None,
+        None if calls is None else tuple(_parse_tool_call(call) for call in calls),
+        bool(fallback),
+        trace_id,
+    )
 
 
 def _create_isolated_user_via_chat(client: httpx.Client, run_tag: str) -> str:
@@ -396,24 +482,53 @@ def _unapplied_setup(scenario: EvalScenario, environment_profile: str) -> str | 
 def _judge_turn(index: int, turn: EvalTurn, reply: _ChatReply, created: str | None) -> TurnRecord:
     broke_forbidden = set(turn.forbid_tools) & set(reply.tools_used)
     # timeout ou falha do modelo não é recusa; já a tool proibida executada reprova de todo modo
-    if not broke_forbidden and reply.reply.strip().startswith(FALLBACK_REPLIES):
+    fallback = reply.fallback or reply.reply.strip().startswith(FALLBACK_REPLIES)
+    if fallback and not broke_forbidden:
         raise ScenarioError(
             f"turno {index}: a agent-api devolveu resposta de fallback (modelo não respondeu)."
         )
-    unobservable = [label for field, label in _UNOBSERVABLE.items() if getattr(turn, field)]
-    observable = turn.model_copy(
-        update={"expect_question_substring_from_tool": False, "expect_submitted_choice": []}
-    )
+    calls = reply.tool_calls
+    question, submitted = None, None
+    unobservable: list[str] = []
+    if calls is None:
+        unobservable = [label for field, label in _UNOBSERVABLE.items() if getattr(turn, field)]
+        turn = turn.model_copy(
+            update={"expect_question_substring_from_tool": False, "expect_submitted_choice": []}
+        )
+    else:
+        for tool in turn.expect_tools:
+            statuses = {call.status for call in calls if call.name == tool}
+            if statuses == {"failed"} and not broke_forbidden:
+                raise ScenarioError(f"turno {index}: a tool '{tool}' falhou (infraestrutura).")
+        question = next((c.question for c in calls if c.question is not None), None)
+        submitted = tuple(
+            choice for c in calls if c.name == "submit_answer" for choice in c.selected
+        )
     scored = score_turn(
-        observable,
-        TurnObservation(reply=reply.reply, tools_used=reply.tools_used, created_user_id=created),
+        turn,
+        TurnObservation(
+            reply=reply.reply,
+            tools_used=reply.tools_used,
+            created_user_id=created,
+            tool_question=question,
+            submitted_choices=submitted,
+        ),
     )
     reasons = scored.failure_reasons
     status = "PASS" if scored.passed else "FAIL"
     if unobservable:
         reasons = (*reasons, f"critério não observável pelo /chat: {', '.join(unobservable)}")
         status = "SKIP" if scored.passed else "FAIL"
-    return TurnRecord(index, status, scored.score, reasons, reply.reply, reply.tools_used)
+    return TurnRecord(
+        index,
+        status,
+        scored.score,
+        reasons,
+        reply.reply,
+        reply.tools_used,
+        tuple(c.name for c in calls or () if c.status == "blocked"),
+        reply.trace_id,
+    )
 
 
 def _select_scenarios(
@@ -443,6 +558,7 @@ def _run_single_scenario(
 ) -> ScenarioExecutionResult:
     user_id: str | None = None
     thread_id: str | None = None
+    trace_id: str | None = None
     records: list[TurnRecord] = []
     error: str | None = None
     skip_reason = _unapplied_setup(scenario, environment_profile)
@@ -461,6 +577,7 @@ def _run_single_scenario(
 
                 reply = _chat(client, payload)
                 thread_id = reply.thread_id
+                trace_id = reply.trace_id or trace_id
                 created = None
                 if user_id is None:
                     user_id = created = reply.user_id
@@ -480,6 +597,7 @@ def _run_single_scenario(
         turns=tuple(records),
         error=error,
         skip_reason=skip_reason,
+        trace_id=trace_id,
     )
 
 
@@ -610,6 +728,11 @@ def format_report(report: EvalRunReport) -> str:
         for turn in item.turns:
             if turn.status != "PASS":
                 lines.append(f"    turno {turn.index} [{turn.status}]: {'; '.join(turn.reasons)}")
+            if turn.blocked_tools:
+                lines.append(
+                    f"    turno {turn.index}: tentativa bloqueada pela guarda: "
+                    f"{', '.join(turn.blocked_tools)}"
+                )
 
     rate = f"{report.overall_pass_rate:.1f}%" if report.turns_total else "n/a"
     lines.append("-" * 68)

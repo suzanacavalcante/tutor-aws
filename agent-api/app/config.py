@@ -110,6 +110,8 @@ class Settings(BaseSettings):
     mock_exam_autosubmit_interval_seconds: float = Field(
         default=30.0, gt=0.0, le=300.0, alias="MOCK_EXAM_AUTOSUBMIT_INTERVAL_SECONDS"
     )
+    # #38: acrescenta `tool_calls`, `fallback` e `trace_id` ao `/chat`; só para o eval
+    chat_eval_fields_enabled: bool = Field(default=False, alias="CHAT_EVAL_FIELDS_ENABLED")
     # CORS explícito: acesso via proxy do Next (vazio por padrão = nenhuma origem externa)
     cors_allowed_origins: str = Field(default="", alias="CORS_ALLOWED_ORIGINS")
 

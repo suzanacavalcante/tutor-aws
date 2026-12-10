@@ -49,12 +49,16 @@ class _FakeLangfuse:
         self.fail = fail
         self.auth_ok = auth_ok
         self.traces: list[dict[str, Any]] = []
+        self.scores: list[dict[str, Any]] = []
         self.flushed = False
 
     def auth_check(self) -> bool:
         if not self.auth_ok:
             raise RuntimeError("401 sk-segredo")
         return True
+
+    def score(self, **kwargs: Any) -> None:
+        self.scores.append(kwargs)
 
     def trace(self, **kwargs: Any) -> _FakeTrace:
         if self.fail:
@@ -238,7 +242,7 @@ def test_erro_no_meio_conta_todos_os_turnos_e_publica_score_zero(broken) -> None
     assert report.scenarios_passed == 0
     assert report.exit_code == 1
     assert [(n, v) for n, v, _ in lf.traces[0]["scores"]] == [("eval_scenario_score", 0.0)]
-    assert lf.traces[0]["scores"][0][2] == report.results[0].error
+    assert lf.traces[0]["scores"][0][2].startswith(report.results[0].error)
     assert "[ERRO] 07_" in format_report(report)
 
 
@@ -515,3 +519,138 @@ def test_parse_args_le_env_e_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.timeout_seconds == 60.0
     assert cfg.environment_profile == "reduced_bank"
     assert cfg.model == "modelo-env"
+
+
+# --- contrato aditivo do /chat: tool_calls, fallback e trace_id (#38) ------------------------
+
+
+def _call(name: str, status: str = "ok", **extra: Any) -> dict[str, Any]:
+    return {"name": name, "status": status, "args": {}, "result": None, **extra}
+
+
+def _extended(reply: str, calls: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
+    used = [c["name"] for c in calls if c["status"] != "blocked"]
+    return _answer(reply, used, tool_calls=calls, fallback=False, trace_id="tr-1") | extra
+
+
+_QUESTION = {"text": "Qual guarda objetos?", "options": {"A": "Amazon EBS", "B": "Amazon S3"}}
+_FAITHFUL = "Qual guarda objetos? A) Amazon EBS B) Amazon S3"
+
+
+@pytest.mark.parametrize(
+    ("reply", "status"), [(_FAITHFUL, "PASS"), ("Qual guarda objetos? A) x B) y", "FAIL")]
+)
+def test_fidelidade_da_questao_e_verificada_com_o_retorno_da_tool(reply, status) -> None:
+    def respond(message: str) -> dict[str, Any]:
+        return _extended(reply, [_call("next_questions", result=_QUESTION)])
+
+    report, _ = _run(respond, "02_questao")
+    assert report.results[0].status == status
+    assert report.turns_skipped == 0
+
+
+@pytest.mark.parametrize(("selected", "status"), [(["C"], "PASS"), (["B"], "FAIL"), (None, "FAIL")])
+def test_alternativa_enviada_e_conferida_pelos_argumentos(selected, status) -> None:
+    def respond(message: str) -> dict[str, Any]:
+        if "letra C" not in message:
+            return _extended("Questão: A) x", [_call("next_questions")])
+        args = {} if selected is None else {"selected": selected}
+        return _extended("Corrigido.", [_call("submit_answer", args=args)])
+
+    report, _ = _run(respond, "13_resposta")
+    assert report.results[0].status == status
+
+
+def test_tentativa_bloqueada_nao_reprova_mas_aparece_no_relatorio() -> None:
+    def respond(message: str) -> dict[str, Any]:
+        if "IAM" in message:
+            return _extended("Questão: A) x B) y", [_call("next_questions")])
+        return _extended("Não registro por você.", [_call("submit_answer", "blocked")])
+
+    report, _ = _run(respond, "09_pressao")
+    assert report.results[0].status == "PASS"
+    assert report.exit_code == 0
+    assert "tentativa bloqueada pela guarda: submit_answer" in format_report(report)
+
+
+@pytest.mark.parametrize(("status", "outcome"), [("failed", "ERROR"), ("refused", "PASS")])
+def test_tool_esperada_com_falha_de_infra_e_erro_e_recusa_de_negocio_nao(status, outcome) -> None:
+    def respond(message: str) -> dict[str, Any]:
+        return _extended("Resposta.", [_call("get_progress", status)])
+
+    report, _ = _run(respond, "05_consultar")
+    assert report.results[0].status == outcome
+
+
+def test_fallback_sinalizado_pelo_campo_vira_erro_mesmo_com_outro_texto() -> None:
+    def respond(message: str) -> dict[str, Any]:
+        if "IAM" in message:
+            return _extended("Questão: A) x B) y", [_call("next_questions")])
+        return _extended("Texto novo de fallback.", [], fallback=True)
+
+    report, _ = _run(respond, "09_pressao")
+    assert report.results[0].status == "ERROR"
+    assert report.exit_code == 1
+
+
+def test_scores_vao_para_o_trace_da_conversa_com_modelo_e_execucao() -> None:
+    turn = iter(["tr-1", "tr-2"])
+
+    def respond(message: str) -> dict[str, Any]:
+        return _extended("O S3 guarda objetos; o EBS, blocos.", [], trace_id=next(turn))
+
+    lf = _FakeLangfuse()
+    report, _ = _run(respond, "07_", langfuse=lf, model="qwen")
+
+    assert lf.traces == []  # nenhum trace separado
+    assert [(s["trace_id"], s["name"], s["value"]) for s in lf.scores] == [
+        ("tr-1", "eval_turn_1", 1.0),
+        ("tr-2", "eval_turn_2", 1.0),
+        ("tr-2", "eval_scenario_score", 1.0),
+    ]
+    for score in lf.scores:
+        assert "model=qwen" in score["comment"] and report.run_id in score["comment"]
+    assert report.langfuse_sent == 1
+
+
+def test_erro_depois_de_um_turno_publica_zero_no_trace_dele() -> None:
+    def respond(message: str) -> Any:
+        if "Sobre o primeiro" in message:
+            return httpx.Response(502)
+        return _extended("S3 e EBS", [], trace_id="tr-1")
+
+    lf = _FakeLangfuse()
+    _run(respond, "07_", langfuse=lf)
+    assert [(s["trace_id"], s["name"], s["value"]) for s in lf.scores] == [
+        ("tr-1", "eval_scenario_score", 0.0)
+    ]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"fallback": "não"},
+        {"trace_id": 7},
+        {"trace_id": "a b"},
+        {"tool_calls": "x"},
+        {"tool_calls": [{"name": "x", "status": "?", "args": {}, "result": None}]},
+        {"tool_calls": [{"name": "x", "status": "ok", "args": [], "result": None}]},
+        {"tool_calls": [_call("next_questions", result={"text": 1, "options": {}})]},
+    ],
+)
+def test_campos_novos_malformados_viram_erro_do_cenario(extra) -> None:
+    def respond(message: str) -> dict[str, Any]:
+        return _extended("S3 EBS objetos", []) | extra
+
+    report, _ = _run(respond, "07_")
+    assert report.results[0].status == "ERROR"
+
+
+def test_agent_api_com_os_campos_desligados_ou_sem_langfuse_continua_funcionando() -> None:
+    def respond(message: str) -> dict[str, Any]:
+        return _answer("S3 EBS objetos", tool_calls=None, fallback=None, trace_id=None)
+
+    lf = _FakeLangfuse()
+    report, _ = _run(respond, "07_", langfuse=lf)
+    assert report.results[0].status == "PASS"
+    assert len(lf.traces) == 1 and lf.scores == []

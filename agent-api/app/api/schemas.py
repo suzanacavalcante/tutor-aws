@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -67,6 +68,15 @@ class ChatRequest(BaseModel):
         return cleaned
 
 
+class ToolCall(BaseModel):
+    """Tool call do turno para o eval, só com o permitido em `domain/tool_trace.py`."""
+
+    name: str
+    status: str
+    args: dict[str, Any]
+    result: dict[str, Any] | None
+
+
 class ChatResponse(BaseModel):
     """Resposta de `POST /chat` (devolve `user_id` no cadastro, D-01)."""
 
@@ -74,6 +84,10 @@ class ChatResponse(BaseModel):
     reply: str
     tools_used: list[str]
     user_id: str | None = None
+    # só com CHAT_EVAL_FIELDS_ENABLED; sem ela os campos nem aparecem no corpo (#38)
+    tool_calls: list[ToolCall] | None = None
+    fallback: bool | None = None
+    trace_id: str | None = None
 
 
 class HistoryMessage(BaseModel):
