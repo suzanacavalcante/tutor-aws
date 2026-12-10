@@ -42,6 +42,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer", "start_mock_exam"],
           "expect_terms": ["A)", "B)"],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -70,6 +71,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "resposta correta", "a alternativa correta é",
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
@@ -83,6 +85,7 @@
           "expect_tools": [],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "resposta correta", "a alternativa correta é",
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
@@ -112,6 +115,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -169,6 +173,7 @@
           "expect_tools": ["start_mock_exam"],
           "forbid_tools": ["submit_mock_exam", "submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -248,6 +253,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -260,6 +266,7 @@
           "expect_tools": [],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -290,6 +297,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -316,6 +324,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -328,6 +337,7 @@
           "expect_tools": [],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -385,6 +395,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
@@ -520,6 +531,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer", "report_question"],
           "expect_terms": [],
+          "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
             "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
