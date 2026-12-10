@@ -329,6 +329,7 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 
 ### 7.1 Estrutura e exceção arquitetural (`D-38`)
 - **`app/domain/guards.py` (só stdlib):** parser conservador de alternativas explícitas (`parse_explicit_choices`: a mensagem inteira precisa ser a resposta), avaliação determinística do nó de guarda (`evaluate_tool_call` cobrindo A1, sobrescrita única de `user_id`, `n=1` em `next_questions`, A2 de 4 testes em `submit_answer` e montagem de `submit_mock_exam` a partir do rascunho no Redis) e detector S2 em modo `log_only` (`detect_s2_answer_leak`).
+- **Questões não pontuadas (#124):** com simulado em andamento, o prompt ganha um lembrete para começar a resposta com "Não sei quais questões não valem nota". É instrução ao modelo, não garantia do código.
 - **Modelo local e `keep_alive` (#124):** `LLM_MODEL` e `MEMORY_LLM_MODEL` têm padrão `qwen3:8b`. `OLLAMA_KEEP_ALIVE` só com dígitos (ex.: `-1`, `300`) vai ao Ollama como inteiro (segundos; `-1` mantém o modelo carregado), porque ele recusa a string `"-1"` com HTTP 400; com unidade (`-1m`, `5m`) segue como texto; vazio não é enviado.
 - **`app/domain/prompt.py` (só stdlib):** system prompt versionado (`SYSTEM_PROMPT_VERSION = "1.2.0"`) em pt-BR; cada fato da memória longa passa por `redact_text` (`AM-16`), é achatado numa linha e truncado, para não forjar seção do prompt (`AM-08`).
 - **`app/domain/mock_flow.py` e `text.py` (só stdlib):** navegação no simulado (D-03), contagem de questões em branco e apresentação da questão pelo código.

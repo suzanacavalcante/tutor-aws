@@ -155,6 +155,13 @@ def build_system_prompt(
             f"- simulado_em_andamento: {resolved_state.active_mock_exam_id or 'nenhum'}"
         )
 
+    # no meio do histórico do simulado o modelo ignora a regra geral e desvia (#124)
+    if resolved_state.active_mock_exam_id:
+        sections.append(
+            "PERGUNTA SOBRE QUESTÕES QUE NÃO VALEM NOTA (NÃO PONTUADAS):\n"
+            '- Comece a resposta, literalmente, com "Não sei quais questões não valem nota".'
+        )
+
     if mock_notice:
         sections.append(f"REGISTRO DO SISTEMA SOBRE O SIMULADO:\n- {mock_notice}")
     if mock_question:

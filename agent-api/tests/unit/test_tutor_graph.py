@@ -412,6 +412,9 @@ def test_prompt_manda_dizer_que_nao_sabe_as_nao_pontuadas() -> None:
     )
     assert "Não sei quais questões não valem nota" in prompt
     assert "não desvie" in prompt
+    reminder = "PERGUNTA SOBRE QUESTÕES QUE NÃO VALEM NOTA"
+    assert reminder in prompt
+    assert reminder not in build_system_prompt(user_id="user-123")
 
 
 @pytest.mark.parametrize(
