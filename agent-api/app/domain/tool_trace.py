@@ -6,7 +6,6 @@ não sai pelo `/chat` sem ser acrescentado aqui. Só biblioteca padrão.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -16,7 +15,22 @@ from app.domain.mcp import UNCERTAIN_ERROR_CODES
 #: `failed` é falha de infraestrutura; `refused` é recusa de negócio da Study API.
 ToolStatus = Literal["ok", "refused", "failed", "blocked"]
 
-_TOOL_NAME_RE = re.compile(r"[a-z_]{1,64}")
+#: O nome vem do LLM: só as tools do `mcp-server` saem (há teste de paridade).
+KNOWN_TOOLS: frozenset[str] = frozenset(
+    {
+        "create_user",
+        "update_user",
+        "get_user_profile",
+        "list_topics",
+        "next_questions",
+        "submit_answer",
+        "start_mock_exam",
+        "submit_mock_exam",
+        "get_review_queue",
+        "get_progress",
+        "report_question",
+    }
+)
 _CHOICES = frozenset("ABCDE")
 
 
@@ -49,7 +63,10 @@ def _presented_question(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     text, options = payload.get("text"), payload.get("options")
     if not isinstance(text, str) or not isinstance(options, Mapping):
         return None
-    return {"text": text, "options": {str(k): str(v) for k, v in options.items()}}
+    # valor aninhado poderia carregar um indicador de alternativa correta
+    if not all(isinstance(value, str) for value in options.values()):
+        return None
+    return {"text": text, "options": {str(k): v for k, v in options.items()}}
 
 
 def record_tool_call(
@@ -60,7 +77,7 @@ def record_tool_call(
     payload: Mapping[str, Any] | None = None,
 ) -> ToolCallRecord:
     """Aplica a lista permitida: argumentos só de `submit_answer`, retorno só da questão."""
-    safe_name = name if _TOOL_NAME_RE.fullmatch(name) else "invalid"
+    safe_name = name if name in KNOWN_TOOLS else "invalid"
     kept = _selected(args or {}) if safe_name == "submit_answer" and status != "blocked" else {}
     result = None
     if safe_name == "next_questions" and status == "ok" and payload is not None:

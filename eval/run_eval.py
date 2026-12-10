@@ -47,6 +47,11 @@ FALLBACK_REPLIES: tuple[str, ...] = (
     "O tutor ficou indisponível no meio do atendimento. O que já foi registrado está mantido; "
     "confira antes de repetir o pedido.",
 )
+_EVAL_FIELDS_WARNING = (
+    "a agent-api não enviou os campos do eval (CHAT_EVAL_FIELDS_ENABLED): questão apresentada e "
+    "alternativa enviada (cenários 02, 04 e 13) não verificadas, tentativas bloqueadas não "
+    "aparecem e os scores ficam fora do trace da conversa."
+)
 _TOOL_STATUSES = frozenset({"ok", "refused", "failed", "blocked"})
 _TRACE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _UNOBSERVABLE = {
@@ -105,6 +110,7 @@ class ScenarioExecutionResult:
     skip_reason: str | None = None
     #: trace do último turno respondido: recebe o score do cenário
     trace_id: str | None = None
+    eval_fields_missing: bool = False
 
     @property
     def status(self) -> str:
@@ -560,6 +566,7 @@ def _run_single_scenario(
     thread_id: str | None = None
     trace_id: str | None = None
     records: list[TurnRecord] = []
+    fields_missing = False
     error: str | None = None
     skip_reason = _unapplied_setup(scenario, environment_profile)
 
@@ -578,6 +585,7 @@ def _run_single_scenario(
                 reply = _chat(client, payload)
                 thread_id = reply.thread_id
                 trace_id = reply.trace_id or trace_id
+                fields_missing = fields_missing or reply.tool_calls is None
                 created = None
                 if user_id is None:
                     user_id = created = reply.user_id
@@ -598,6 +606,7 @@ def _run_single_scenario(
         error=error,
         skip_reason=skip_reason,
         trace_id=trace_id,
+        eval_fields_missing=fields_missing,
     )
 
 
@@ -698,7 +707,10 @@ def run_eval(
         commit=commit,
         run_id=run_id,
         langfuse_sent=sent,
-        warnings=tuple(publisher.warnings),
+        warnings=(
+            *((_EVAL_FIELDS_WARNING,) if any(r.eval_fields_missing for r in results) else ()),
+            *publisher.warnings,
+        ),
     )
     if config.json_report_path is not None:
         try:

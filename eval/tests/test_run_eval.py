@@ -654,3 +654,21 @@ def test_agent_api_com_os_campos_desligados_ou_sem_langfuse_continua_funcionando
     report, _ = _run(respond, "07_", langfuse=lf)
     assert report.results[0].status == "PASS"
     assert len(lf.traces) == 1 and lf.scores == []
+
+
+# --- aviso de flag desligada na agent-api (#38) ----------------------------------------------
+
+
+@pytest.mark.parametrize("reply", ["S3 EBS objetos", FALLBACK_REPLIES[0]])
+def test_sem_os_campos_do_eval_o_resumo_avisa_uma_vez(reply: str) -> None:
+    report, _ = _run(lambda _m: _answer(reply), "0")
+
+    warnings = [w for w in report.warnings if "CHAT_EVAL_FIELDS_ENABLED" in w]
+    assert len(warnings) == 1
+    assert "tentativas bloqueadas" in warnings[0] and "trace" in warnings[0]
+    assert f"AVISO: {warnings[0]}" in format_report(report)
+
+
+def test_com_os_campos_do_eval_nao_ha_aviso() -> None:
+    report, _ = _run(lambda _m: _extended("S3 EBS objetos", []), "07_")
+    assert "CHAT_EVAL_FIELDS_ENABLED" not in format_report(report)

@@ -392,7 +392,7 @@ Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-s
 
   | Campo | Conteúdo |
   |---|---|
-  | `tool_calls` | Chamadas pedidas pelo LLM no turno, na ordem: `{name, status, args, result}`. `status`: `ok`, `refused` (recusa de negócio da Study API), `failed` (infraestrutura) ou `blocked` (guarda ou limite). Lista permitida em `domain/tool_trace.py`: `args` só leva `selected` (letras de A a E) de `submit_answer` não bloqueada; `result` só leva `text` e `options` de `next_questions` com `ok`, o que o aluno vê. Nunca saem gabarito, explicação, `why_wrong`, `scored` nem `user_id`; nome fora de `[a-z_]` vira `invalid`. |
+  | `tool_calls` | Chamadas pedidas pelo LLM no turno, na ordem: `{name, status, args, result}`. `status`: `ok`, `refused` (recusa de negócio da Study API), `failed` (infraestrutura) ou `blocked` (guarda ou limite). Lista permitida em `domain/tool_trace.py`: `args` só leva `selected` (letras de A a E) de `submit_answer` não bloqueada; `result` só leva `text` e `options` de `next_questions` com `ok`, o que o aluno vê. Nunca saem gabarito, explicação, `why_wrong`, `scored` nem `user_id`; nome fora das 11 tools do `mcp-server` vira `invalid`; `options` com valor que não seja texto zera o `result`. |
   | `fallback` | `true` quando a resposta é o texto de fallback (prazo do turno, erro do modelo depois de escrita ou limite de iterações). |
   | `trace_id` | Trace do turno no Langfuse; `null` com o Langfuse desligado. |
 
