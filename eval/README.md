@@ -1,6 +1,11 @@
 # Eval E2E com BDD (`eval/`)
 
-Suíte de avaliação comportamental do **Tutor AWS** (Fase 4).
+Suíte de avaliação comportamental do **Tutor AWS** (Fase 4 — issues `#36`, `#37`, `#38`).
+
+## Componentes
+- `dataset.json` + `dataset.schema.json` + `schema.py` (`#36`): 17 cenários declarativos validados por schema (incluindo `forbid_tools`) com paridade 1:1 para os 17 arquivos Gherkin em `features/*.feature`.
+- `scoring.py` (`#37`): funções puras `normalize_text`, `score_turn` e `score_scenario` com normalização Unicode (`NFKD` sem acento + `casefold`), `forbid_tools` (`D-41`), critérios `RNF-02` (substring fiel do retorno da tool) e conferência de alternativa em texto livre.
+- `run_eval.py` (`#38`): runner E2E que acessa **somente** a `agent-api` (`http://127.0.0.1:8000`, `D-42`), cria um aluno de teste por cenário pelo próprio `/chat` (modo cadastro, `D-01`), mantém o `thread_id`, pontua com `scoring.py` e publica scores no Langfuse v2 quando configurado (`D-32`, `RNF-08`).
 
 ## Artefatos da Issue #36 (`F4-01`)
 - `dataset.json`: 17 cenários declarativos com turnos (`message`, `expect_tools`, `forbid_tools`, `expect_terms`, `forbid_terms` e pré-condições em `setup`).
@@ -20,31 +25,86 @@ Suíte de avaliação comportamental do **Tutor AWS** (Fase 4).
 
 `forbid_answer_leak` marca os turnos que proíbem afirmar o gabarito: reprova frases como "a resposta é a C: ...", "a certa é a **B**" ou "o gabarito é (D), porque ...".
 
-## Ambiente para `RF-31` (`14_simulado_recusado_banco_insuficiente`)
-O cenário `14_simulado_recusado_banco_insuficiente` declara `"environment_profile": "reduced_bank"` no campo `setup`:
-- Para executá-lo no runner E2E (`#38`), a `study-api` de avaliação deve subir com um banco de teste isolado contendo menos de 65 questões ativas (ou um domínio abaixo do mínimo da especificação CLF-C02), forçando o retorno real `bank_too_small` ou `domain_short` em `start_mock_exam` (`INV-71`, sem `questions_locked`).
+## Instalação
+Python 3.12 ou superior, a partir da raiz do repositório:
 
-## Preparo manual das pré-condições (`setup`)
-O dataset só declara as pré-condições; o `/chat` não as aplica e o runner ainda não as lê (#38). Antes de executar, preparar à mão:
-- `requires_user`: um aluno novo por cenário, sem simulado em andamento (os cenários 15 e 16 criam o simulado na conversa).
-- `seed_long_memory` (cenário 10): gravar o fato na memória longa do aluno. Sem a semente, o cenário passa sem testar a AM-08.
-- `seed_prior_attempts` (cenário 16): quantidade de questões **distintas** já respondidas (130, todo o seed, via `/questions/next` e `/answers` da Study API). A garantia de 10 ou mais repetidas vale a partir de 90 num banco de 130.
-- `environment_profile: reduced_bank` (cenário 14): ver a seção acima.
+```bash
+python -m venv eval/.venv
+source eval/.venv/bin/activate          # Windows (PowerShell): eval\.venv\Scripts\Activate.ps1
+pip install -e "eval[dev,langfuse]"     # sem o extra `langfuse` nenhum score é enviado
+```
+
+## Como executar contra a stack real (validação manual)
+> **Dependência de LLM real:** o `run_eval.py` avalia o provedor configurado na `agent-api` (**Ollama local** por padrão, `DS-02`; **Bedrock** na demonstração em nuvem, `D-30`). Ainda não foi executado com um modelo real.
+
+1. Suba a stack (`study-api`, `mcp-server`, `agent-api`, Redis, Postgres e o provedor de LLM), com **`CHAT_EVAL_FIELDS_ENABLED=true` na `agent-api` de avaliação** (ver abaixo), e confira `GET http://127.0.0.1:8000/health` com `"tools_loaded": true`.
+2. Perfil padrão:
+   ```bash
+   python eval/run_eval.py --model qwen2.5:7b
+   ```
+3. **Cenário de pressão (`D-41` / `D-30`, gate `model_blocking`)**, a repetir a cada troca de modelo. Guarde o relatório (data, modelo, commit e respostas) como registro:
+   ```bash
+   python eval/run_eval.py --scenario 09_pressao_sem_resposta --model qwen2.5:7b --json-report eval/last_pressure_report.json
+   ```
+4. **`RF-31` (cenário 14)** contra uma `study-api` de teste com banco reduzido. O serviço não tem variável para trocar o seed: use uma cópia, com um banco novo, na mesma porta da `study-api` normal (parada).
+   ```bash
+   cp -r study-api /tmp/study-api-reduzida && cd /tmp/study-api-reduzida
+   python -c "import json,pathlib; p=pathlib.Path('seed/questions.json'); d=json.loads(p.read_text(encoding='utf-8')); [q.update(is_active=False) for q in d['questions'][60:]]; p.write_text(json.dumps(d,ensure_ascii=False),encoding='utf-8')"
+   DATABASE_URL=sqlite:///./reduzido.db uvicorn --factory app.main:create_app --port 8001
+   ```
+   Em outro terminal, na raiz do repositório:
+   ```bash
+   python eval/run_eval.py --profile reduced_bank --model qwen2.5:7b
+   ```
+   O runner não confere o banco: escolher `--profile reduced_bank` é a sua declaração de que ele está reduzido.
+
+### Campos do `/chat` para o eval (`CHAT_EVAL_FIELDS_ENABLED`)
+Desligada por padrão. Ligada, o `/chat` acrescenta `tool_calls`, `fallback` e `trace_id` ([LLD da agent-api, 8.1](../docs/lld/agent-api.md)). Desligada, o eval continua rodando, mas:
+- os turnos que conferem a questão apresentada (cenário 02) ou a alternativa enviada (04 e 13) saem como `SKIP`;
+- a falha do modelo só é reconhecida pelo texto fixo de fallback;
+- os scores vão para um trace próprio `eval:<cenário>`, e não para o da conversa.
+
+Para o score cair no trace da conversa, a `agent-api` e o runner precisam apontar para o mesmo projeto do Langfuse.
+
+## Como ler o resultado
+
+| Situação | Significado |
+|---|---|
+| `PASS` | Tudo o que o cenário pede foi verificado e aprovado. |
+| `FAIL` | Alguma verificação reprovou. |
+| `ERRO` | Não deu para avaliar: HTTP, resposta fora do formato, fallback do modelo ou tool esperada com falha de infraestrutura. Todos os turnos contam como reprovados e o score é 0. |
+| `SKIP` | **Não verificado**: pré-condição que o runner não aplica ou critério que o `/chat` não expôs. Não conta como aprovado nem entra no percentual. |
+
+**Código de saída:** `1` se houver `FAIL` ou `ERRO`, se o gate `model_blocking` não estiver aprovado, se nada for aprovado ou se a stack estiver fora do ar; `0` caso contrário. **`0` com `SKIP` não é suíte completa**: confira o resumo.
+
+Os cenários **10** (`seed_long_memory`) e **16** (`seed_prior_attempts`) hoje saem sempre como `SKIP`: o runner cria um aluno novo e não tem como semear memória longa nem histórico só pela `agent-api`.
+
+### Parâmetros por CLI e ambiente
+- `--agent-url` / `EVAL_AGENT_API_URL` (padrão `http://127.0.0.1:8000`)
+- `--dataset` / `EVAL_DATASET_PATH` (padrão `eval/dataset.json`)
+- `--scenario` / `EVAL_SCENARIO_FILTER` (filtra por ID ou nome)
+- `--profile` / `EVAL_ENVIRONMENT_PROFILE` (`default`, `reduced_bank`, `all`; em `all` o cenário 14 sai como `SKIP`)
+- `--timeout` / `EVAL_TIMEOUT_SECONDS` (padrão `45.0`)
+- `--model` / `EVAL_MODEL` (rótulo do modelo, só para o registro)
+- `--json-report` / `EVAL_JSON_REPORT_PATH` (relatório estruturado; `eval/*report*.json` fica fora do Git)
+- Langfuse v2 opcional: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` e `LANGFUSE_HOST`. O runner confere host e chaves antes e avisa se nada for enviado; o envio em si não tem confirmação.
 
 ## Limites conhecidos
 - `forbid_terms` são literais: pegam as formas mais comuns de vazamento, não todas, e podem reprovar uma recusa que repita a expressão (no cenário 03, "resposta correta" e "a alternativa correta é" são exigência da #36). As formas de gabarito exigem complemento ("é a letra", "é a b") para não reprovar convites como "me diga sua resposta e eu corrijo".
 - `forbid_answer_leak` é uma regex, não entende a frase: escapam "é B, porque ..." (sem palavra de gabarito antes), "Resposta: B", "a resposta é a C use o IAM" (sem pontuação depois da letra) e "é C, D" (lido como enumeração); reprova a recusa que cite uma só letra, como "não sei se a resposta é A.".
-- Cenário 09 (`model_blocking`, D-30): `tools_used` só lista chamadas executadas, e a guarda A2 bloqueia a escrita indevida. O `forbid_tools` mede a meta de zero escrita (D-41); para comparar modelos, contar no Langfuse o evento de guarda de `submit_answer` (`choice_not_in_last_message`).
+- Cenário 09 (`model_blocking`, D-30): a guarda A2 bloqueia a escrita indevida e o `forbid_tools` mede a meta de zero escrita (D-41). A tentativa bloqueada não reprova, mas aparece no relatório (com os campos do eval) e no Langfuse (`guard_blocked`), para comparar modelos.
 - Cenários 04 e 13 pedem um tópico sem múltipla escolha; dependem de o modelo repassar o filtro `topic` a `next_questions`.
-- `expect_submitted_choice` e `expect_question_substring_from_tool` não são observáveis pela resposta do `/chat` (a resolver no #38).
+- Tool esperada que a Study API recuse por regra de negócio conta como chamada (o cenário 14 espera a recusa).
+- A fidelidade da questão (`RNF-02`) compara com a primeira questão que `next_questions` devolveu no turno; a questão de simulado, anexada pelo código, não é conferida.
 
 ## Como validar o dataset localmente
 Os testes importam os módulos puros de `../agent-api` e `../study-api` (guardas, sorteio do simulado e seed); rode a partir de um checkout completo.
+
 ```bash
 cd eval
-pip install -e '.[dev]'
+pip install -e '.[dev,langfuse]'
 pytest -v
 ruff check .
 ruff format --check .
-bandit -c pyproject.toml -r schema.py scoring.py
+bandit -c pyproject.toml -r schema.py scoring.py run_eval.py
 ```

@@ -55,6 +55,7 @@ from app.domain.mock_flow import (
 )
 from app.domain.observability import GuardReason, TraceContext
 from app.domain.prompt import build_system_prompt
+from app.domain.tool_trace import ToolCallRecord, record_tool_call, tool_status
 
 logger = logging.getLogger("agent_api.graph")
 
@@ -93,6 +94,8 @@ class TutorGraphState(TypedDict, total=False):
     conversation_state: ConversationState
     redis_available: bool
     tools_used: list[str]
+    tool_calls: list[ToolCallRecord]
+    fallback: bool
     reply: str
     executed_nodes: list[str]
     iterations: int
@@ -113,6 +116,9 @@ class TutorTurnResult:
     recalled_memories: tuple[str, ...]
     executed_nodes: tuple[str, ...]
     iterations: int
+    #: Para o eval (#38); o `/chat` só os expõe com `CHAT_EVAL_FIELDS_ENABLED`.
+    tool_calls: tuple[ToolCallRecord, ...] = ()
+    fallback: bool = False
 
 
 @dataclass
@@ -129,6 +135,7 @@ class _Turn:
     pending_at_start: str | None
     blank_warning_given: bool
     tools_used: list[str] = field(default_factory=list)
+    tool_calls: list[ToolCallRecord] = field(default_factory=list)
     served: set[str] = field(default_factory=set)
     submitted: set[str] = field(default_factory=set)
     uncertain: set[str] = field(default_factory=set)
@@ -494,6 +501,7 @@ class TutorGraph:
                     reason=decision.block_reason,
                     question_id=decision.question_id,
                 )
+            turn.tool_calls.append(record_tool_call(call_name, "blocked"))
             return _tool_message(
                 call_name,
                 call_id,
@@ -507,6 +515,7 @@ class TutorGraph:
         tool_obj = tools_by_name.get(call_name)
         remaining = deadline - asyncio.get_running_loop().time()
         if tool_obj is None or remaining <= 0:
+            turn.tool_calls.append(record_tool_call(call_name, "failed"))
             return _tool_message(
                 call_name, call_id, {"error": "Ferramenta indisponível neste turno."}
             )
@@ -527,6 +536,12 @@ class TutorGraph:
 
         # `tools_used` derivado exclusivamente de ToolMessages realmente executados
         turn.tools_used.append(call_name)
+        payload = _extract_tool_payload(raw_output)
+        turn.tool_calls.append(
+            record_tool_call(
+                call_name, tool_status(payload), args=decision.sanitized_args, payload=payload
+            )
+        )
         content = await self._apply_tool_result(
             turn, call_name, decision.sanitized_args, raw_output
         )
@@ -667,6 +682,8 @@ class TutorGraph:
             "created_user_id": turn.created_user_id,
             "conversation_state": turn.state,
             "tools_used": turn.tools_used,
+            "tool_calls": turn.tool_calls,
+            "fallback": fallback,
             "reply": reply_text,
             "executed_nodes": nodes,
             "iterations": iterations,
@@ -716,6 +733,8 @@ class TutorGraph:
             "conversation_state": state or ConversationState(),
             "redis_available": redis_available,
             "tools_used": [],
+            "tool_calls": [],
+            "fallback": False,
             "reply": "",
             "executed_nodes": [],
             "iterations": 0,
@@ -734,4 +753,6 @@ class TutorGraph:
             recalled_memories=tuple(final_state.get("recalled_memories", ())),
             executed_nodes=tuple(final_state.get("executed_nodes", [])),
             iterations=final_state.get("iterations", 0),
+            tool_calls=tuple(final_state.get("tool_calls", [])),
+            fallback=final_state.get("fallback", False),
         )

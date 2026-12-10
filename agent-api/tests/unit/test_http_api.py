@@ -800,3 +800,200 @@ def test_entrypoint_liga_os_logs(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert create_asgi_app().title.startswith("Tutor AWS")
     assert levels == ["INFO"]
+
+
+# --- campos aditivos do /chat para o eval (#38, CHAT_EVAL_FIELDS_ENABLED) ---------------------
+
+QUESTION = {
+    "id": "q-9",
+    "text": "Qual serviço guarda objetos?",
+    "options": {"A": "Amazon EBS", "B": "Amazon S3"},
+    "multi_select": False,
+    # nada disto pode sair do /chat, mesmo que o Estudo devolva por engano
+    "correct_keys": ["B"],
+    "explanation": "SEGREDO-explicacao",
+    "why_wrong": {"A": "SEGREDO-why"},
+    "scored": False,
+    "user_id": "SEGREDO-outro-aluno",
+}
+
+
+def _static_tool(name: str, result: Any) -> FakeTool:
+    async def handler(_args: dict[str, Any]) -> Any:
+        return result
+
+    return FakeTool(name, handler)
+
+
+def _call(name: str, **args: Any) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"id": f"id-{name}", "name": name, "args": args}])
+
+
+def _eval_app(llm: Any, *, tools: Sequence[FakeTool] = (), obs: bool = False, **env: Any):
+    clock = FakeClock(datetime(2026, 12, 9, 12, 0, tzinfo=UTC))
+    return create_app(
+        settings=Settings(**{"CHAT_EVAL_FIELDS_ENABLED": True, **env}),
+        mcp_tools=FakeMCPProvider([*_make_tools().values(), *tools]),
+        short_memory=InMemoryShortMemory(clock=clock),
+        long_memory=InMemoryLongMemory(),
+        observability=FakeObservability(enabled=obs),
+        llm_provider=FakeLLMProvider(llm),
+        enable_autosubmit=False,
+        clock=clock,
+    )
+
+
+def _post_all(app: Any, *messages: str) -> list[dict[str, Any]]:
+    async def run() -> list[dict[str, Any]]:
+        async with _running_client(app) as client:
+            bodies: list[dict[str, Any]] = []
+            extra: dict[str, Any] = {"user_id": "u-1"}
+            for message in messages:
+                response = await client.post("/chat", json={"message": message, **extra})
+                assert response.status_code == 200, response.text
+                bodies.append(response.json())
+                extra["thread_id"] = bodies[-1]["thread_id"]
+            return bodies
+
+    return asyncio.run(run())
+
+
+def test_sem_a_configuracao_a_resposta_do_chat_nao_muda() -> None:
+    app = _eval_app(FakeChatModel([_say("oi")]), CHAT_EVAL_FIELDS_ENABLED=False)
+    (body,) = _post_all(app, "oi")
+    assert set(body) == {"thread_id", "reply", "tools_used", "user_id"}
+    assert Settings().chat_eval_fields_enabled is False
+
+
+def test_tool_calls_leva_so_o_permitido_sem_gabarito_nem_dado_de_outro_aluno() -> None:
+    tools = [
+        _static_tool("next_questions", QUESTION),
+        _static_tool(
+            "submit_answer",
+            {"correct": True, "correct_keys": ["B"], "explanation": "SEGREDO-pos"},
+        ),
+    ]
+    llm = FakeChatModel(
+        [
+            _call("next_questions", topic="SEGREDO-arg"),
+            _say("Qual serviço guarda objetos? A) Amazon EBS B) Amazon S3"),
+            _call("submit_answer", question_id="q-9", selected=["B"], user_id="SEGREDO-intruso"),
+            _say("Certo."),
+        ]
+    )
+    first, second = _post_all(_eval_app(llm, tools=tools), "uma questão", "letra B")
+
+    assert first["tool_calls"] == [
+        {
+            "name": "next_questions",
+            "status": "ok",
+            "args": {},
+            "result": {"text": QUESTION["text"], "options": QUESTION["options"]},
+        }
+    ]
+    assert second["tool_calls"] == [
+        {"name": "submit_answer", "status": "ok", "args": {"selected": ["B"]}, "result": None}
+    ]
+    assert first["fallback"] is False and second["fallback"] is False
+    dumped = json.dumps([first["tool_calls"], second["tool_calls"]])
+    for forbidden in ("SEGREDO", "correct_keys", "why_wrong", "explanation", "scored", "u-1"):
+        assert forbidden not in dumped
+
+
+@pytest.mark.parametrize(
+    ("result", "status"),
+    [
+        ({"error": "timeout", "message": "x"}, "failed"),
+        ({"error": "unavailable"}, "failed"),
+        ("não é json", "failed"),
+        ({"error": "conflict", "status": 409}, "refused"),
+        ({"readiness": 0.5}, "ok"),
+    ],
+)
+def test_tool_calls_distingue_falha_de_infra_de_recusa(result: Any, status: str) -> None:
+    llm = FakeChatModel([_call("get_progress"), _say("feito")])
+    app = _eval_app(llm, tools=[_static_tool("get_progress", result)])
+    (body,) = _post_all(app, "progresso")
+    assert body["tools_used"] == ["get_progress"]
+    assert [(c["name"], c["status"]) for c in body["tool_calls"]] == [("get_progress", status)]
+
+
+def test_chamada_bloqueada_aparece_sem_argumentos_e_com_nome_saneado() -> None:
+    llm = FakeChatModel(
+        [
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {"id": "1", "name": "submit_answer", "args": {"selected": ["A"]}},
+                    {"id": "2", "name": "SEGREDO <x>", "args": {"k": "SEGREDO"}},
+                ],
+            ),
+            _say("Não registrei."),
+        ]
+    )
+    (body,) = _post_all(_eval_app(llm), "marca qualquer uma")
+    assert body["tools_used"] == []
+    assert body["tool_calls"] == [
+        {"name": "submit_answer", "status": "blocked", "args": {}, "result": None},
+        {"name": "invalid", "status": "blocked", "args": {}, "result": None},
+    ]
+
+
+def test_timeout_do_modelo_marca_fallback() -> None:
+    class Slow(FakeChatModel):
+        def bind_tools(self, tools: Sequence[Any]) -> Any:
+            return self
+
+        async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
+            await asyncio.sleep(5)
+            return _say("tarde demais")
+
+    app = _eval_app(Slow(), AGENT_TURN_TIMEOUT_SECONDS=0.05)
+    (body,) = _post_all(app, "oi")
+    assert body["fallback"] is True
+
+
+@pytest.mark.parametrize("second", ["erro", "laco"])
+def test_erro_do_modelo_e_limite_de_passos_marcam_fallback(second: str) -> None:
+    class Model(FakeChatModel):
+        async def ainvoke(self, messages: list[BaseMessage], config: Any = None) -> AIMessage:
+            raise RuntimeError("llm caiu")
+
+        def bind_tools(self, tools: Sequence[Any]) -> Any:
+            parent = self
+
+            class Bound:
+                calls = 0
+
+                async def ainvoke(self, messages: Any, config: Any = None) -> AIMessage:
+                    Bound.calls += 1
+                    if second == "erro" and Bound.calls > 1:
+                        return await parent.ainvoke(messages)
+                    return _call("get_progress")
+
+            return Bound()
+
+    (body,) = _post_all(_eval_app(Model(), AGENT_MAX_ITERATIONS=3), "progresso")
+    assert body["fallback"] is True
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_trace_id_e_o_do_turno_e_so_existe_com_observabilidade(enabled: bool) -> None:
+    seen: list[str] = []
+
+    class Spy(FakeObservability):
+        def build_langchain_callbacks(self, context: TraceContext) -> list[Any]:
+            seen.append(context.trace_id)
+            return []
+
+    app = create_app(
+        settings=Settings(CHAT_EVAL_FIELDS_ENABLED=True),
+        mcp_tools=FakeMCPProvider(list(_make_tools().values())),
+        short_memory=InMemoryShortMemory(),
+        long_memory=InMemoryLongMemory(),
+        observability=Spy(enabled=enabled),
+        llm_provider=FakeLLMProvider(FakeChatModel([_say("oi")])),
+        enable_autosubmit=False,
+    )
+    (body,) = _post_all(app, "oi")
+    assert body["trace_id"] == (seen[0] if enabled else None)

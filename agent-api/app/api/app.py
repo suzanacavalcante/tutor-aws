@@ -15,6 +15,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -285,7 +286,7 @@ def create_app(
             ],
         )
 
-    @app.post("/chat", response_model=ChatResponse)
+    @app.post("/chat", response_model=ChatResponse, response_model_exclude_unset=True)
     async def chat(request: ChatRequest) -> ChatResponse:
         if not resolved_mcp.tools_loaded:
             raise HTTPException(
@@ -395,11 +396,20 @@ def create_app(
         if effective_user_id:
             _schedule_remember(effective_user_id, human_msg)
 
+        eval_fields: dict[str, Any] = {}
+        if resolved_settings.chat_eval_fields_enabled:
+            eval_fields = {
+                "tool_calls": [asdict(call) for call in turn.tool_calls],
+                "fallback": turn.fallback,
+                # sem Langfuse o trace não existe e um score nele ficaria órfão
+                "trace_id": trace_context.trace_id if resolved_obs.enabled else None,
+            }
         return ChatResponse(
             thread_id=thread_id,
             reply=reply,
             tools_used=list(turn.tools_used),
             user_id=effective_user_id,
+            **eval_fields,
         )
 
     return app

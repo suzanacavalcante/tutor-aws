@@ -284,7 +284,7 @@ Total: **11 tools** (sete comandos — incluindo `report_question`, D-61 / #86 �
 
 | Endpoint | Contrato | Erros | Consumidor previsto |
 |---|---|---|---|
-| `POST /chat` | entrada `{user_id?, message, thread_id?}`; saída `{thread_id, reply, tools_used, user_id?}` (o `user_id` volta quando o cadastro acontece: D-01); `thread_id` é UUID v4 vinculado ao `user_id` que o criou (D-44) | 422 (mensagem inválida), 404 (`thread_id` de outro `user_id`, D-44), 503 (tools não carregadas, RNF-10), 502 (falha do LLM) | Apresentação (por `api/chat`) e eval |
+| `POST /chat` | entrada `{user_id?, message, thread_id?}`; saída `{thread_id, reply, tools_used, user_id?}` (o `user_id` volta quando o cadastro acontece: D-01); `thread_id` é UUID v4 vinculado ao `user_id` que o criou (D-44). Com `CHAT_EVAL_FIELDS_ENABLED` (desligada por padrão), a saída acrescenta `tool_calls`, `fallback` e `trace_id` para o eval, sem gabarito (aprovado por quem responde pelo projeto em 2026-12-09; [LLD, 8.1](../lld/agent-api.md)) | 422 (mensagem inválida), 404 (`thread_id` de outro `user_id`, D-44), 503 (tools não carregadas, RNF-10), 502 (falha do LLM) | Apresentação (por `api/chat`) e eval |
 | `GET /history/{thread_id}` | mensagens da memória curta; exige o `user_id` dono do `thread_id` | 404 se a conversa não existe, expirou ou não é daquele `user_id` (D-44) | eval e diagnóstico, sem rota de proxy (D-22) |
 | `GET /progress/{user_id}` | o progresso repassado da Study API (`ProgressOut`), com erros traduzidos | erros traduzidos, sem detalhes internos; 503 enquanto as tools não carregaram (D-20, RNF-10) | Apresentação (por `api/progress`) |
 | `GET /health` | estado do serviço, `tools_loaded` e, só como informação, Redis, Mem0 e Langfuse | n/a | healthcheck do compose |

@@ -1,4 +1,6 @@
 .env
+# relatórios do eval (respostas do agente)
+eval/*report*.json
 __pycache__/
 *.pyc
 .venv/

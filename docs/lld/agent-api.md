@@ -388,6 +388,15 @@ Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-s
 ### 8.1 Contratos HTTP (`app/api/`)
 
 - **`POST /chat`**: recebe `{user_id?, message, thread_id?}` e devolve `{thread_id, reply, tools_used, user_id?}`. `message` não vazia e `<= MAX_MESSAGE_CHARS`; falha do LLM é `502` sem detalhes internos; `tools_loaded=False` é `503`.
+- **Campos aditivos para o eval** (#38; mudança de contrato **aprovada por quem responde pelo projeto em 2026-12-09**, só para estes três campos no PR #123): com `CHAT_EVAL_FIELDS_ENABLED=true` (padrão `false`), o `/chat` devolve também:
+
+  | Campo | Conteúdo |
+  |---|---|
+  | `tool_calls` | Chamadas pedidas pelo LLM no turno, na ordem: `{name, status, args, result}`. `status`: `ok`, `refused` (recusa de negócio da Study API), `failed` (infraestrutura) ou `blocked` (guarda ou limite). Lista permitida em `domain/tool_trace.py`: `args` só leva `selected` (letras de A a E) de `submit_answer` não bloqueada; `result` só leva `text` e `options` de `next_questions` com `ok`, o que o aluno vê. Nunca saem gabarito, explicação, `why_wrong`, `scored` nem `user_id`; nome fora das 11 tools do `mcp-server` vira `invalid`; `options` com valor que não seja texto zera o `result`. |
+  | `fallback` | `true` quando a resposta é o texto de fallback (prazo do turno, erro do modelo depois de escrita ou limite de iterações). |
+  | `trace_id` | Trace do turno no Langfuse; `null` com o Langfuse desligado. |
+
+  Com a flag desligada, os três campos não aparecem e o contrato anterior não muda. A flag expõe o enunciado e a alternativa enviada a quem chamar o `/chat`: ligar só no ambiente de avaliação.
 - **`GET /history/{thread_id}`** (`D-22`): exige `user_id` (query ou `X-User-Id`); outro dono é `404`; Redis fora é `503`. Uso de eval e diagnóstico, sem proxy no navegador.
 - **`GET /progress/{user_id}`** (`ADR-0012`): chama `get_progress` fora do laço do LLM e repassa o payload da Study API (`due_reviews_preview`, `mock_history`, `active_mock_exam.deadline_at`, `server_time`); erros viram `404`, `422` ou `503`.
 - **`GET /health`**: `status`, `tools_loaded`, `tools_count` e estado informativo de `redis`, `long_memory` e `langfuse`.
