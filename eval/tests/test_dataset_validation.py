@@ -33,6 +33,18 @@ def test_paridade_1_para_1_com_arquivos_gherkin() -> None:
     assert errors == []
 
 
+def test_paridade_reprova_feature_so_com_palavras_chave_em_comentario(tmp_path: Path) -> None:
+    dataset = load_and_validate_dataset(DATASET_PATH)
+    (tmp_path / "features").mkdir()
+    for scenario in dataset.scenarios:
+        (tmp_path / scenario.feature_file).write_text(
+            "# language: pt\n# Funcionalidade: Cenário: Dado Quando Então\n", encoding="utf-8"
+        )
+    errors = validate_gherkin_parity(dataset, tmp_path)
+    for scenario in dataset.scenarios:
+        assert any(e.startswith(f"{scenario.feature_file}: falta 'Dado'") for e in errors)
+
+
 def test_json_schema_exportado_esta_sincronizado() -> None:
     exported = json.loads(JSON_SCHEMA_PATH.read_text(encoding="utf-8"))
     assert exported == EvalDataset.model_json_schema()
@@ -95,7 +107,7 @@ def test_cenarios_obrigatorios_da_issue_36_estao_presentes() -> None:
 
     # (7) Questões não pontuadas (RN-10, FN-01)
     nao_pont = by_id["15_questoes_nao_pontuadas"]
-    assert nao_pont.setup.active_mock_exam == "full"
+    assert "start_mock_exam" in nao_pont.turns[0].expect_tools
 
     # (8) Questões repetidas (RF-32)
     rep = by_id["16_questoes_repetidas_simulado"]
