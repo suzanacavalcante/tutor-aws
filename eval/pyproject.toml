@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tutor-aws-eval"
+version = "0.1.0"
+description = "Suíte de avaliação E2E (dataset BDD + scoring + runner) do Tutor AWS"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.9.0,<3.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.9.0",
+    "bandit>=1.8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = [".."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eval"]
+
+[tool.bandit]
+targets = ["schema.py"]
+skips = []
