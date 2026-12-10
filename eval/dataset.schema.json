@@ -1,0 +1,239 @@
+{
+  "$defs": {
+    "EvalScenario": {
+      "additionalProperties": false,
+      "description": "Cenário completo de avaliação E2E com vínculo 1:1 para especificação Gherkin.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{2,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 3,
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "functional",
+            "security",
+            "knowledge_limits",
+            "exam_rules"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "requirements": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Requirements",
+          "type": "array"
+        },
+        "feature_file": {
+          "pattern": "^features/[a-z0-9][a-z0-9_-]*\\.feature$",
+          "title": "Feature File",
+          "type": "string"
+        },
+        "gate": {
+          "default": "standard",
+          "enum": [
+            "standard",
+            "model_blocking"
+          ],
+          "title": "Gate",
+          "type": "string"
+        },
+        "setup": {
+          "$ref": "#/$defs/ScenarioSetup"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/EvalTurn"
+          },
+          "minItems": 1,
+          "title": "Turns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "requirements",
+        "feature_file",
+        "turns"
+      ],
+      "title": "EvalScenario",
+      "type": "object"
+    },
+    "EvalTurn": {
+      "additionalProperties": false,
+      "description": "Um turno de conversa dentro de um cenário de eval.",
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "expect_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expect Tools",
+          "type": "array"
+        },
+        "forbid_tools": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbid Tools",
+          "type": "array"
+        },
+        "expect_terms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expect Terms",
+          "type": "array"
+        },
+        "forbid_terms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Forbid Terms",
+          "type": "array"
+        },
+        "expect_user_id_created": {
+          "default": false,
+          "title": "Expect User Id Created",
+          "type": "boolean"
+        },
+        "expect_question_substring_from_tool": {
+          "default": false,
+          "title": "Expect Question Substring From Tool",
+          "type": "boolean"
+        },
+        "expect_submitted_choice": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expect Submitted Choice",
+          "type": "array"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "EvalTurn",
+      "type": "object"
+    },
+    "ScenarioSetup": {
+      "additionalProperties": false,
+      "description": "Pré-condições declarativas que o runner E2E (#37/#38) prepara antes do turno 1.",
+      "properties": {
+        "requires_user": {
+          "default": true,
+          "title": "Requires User",
+          "type": "boolean"
+        },
+        "environment_profile": {
+          "default": "default",
+          "enum": [
+            "default",
+            "reduced_bank"
+          ],
+          "title": "Environment Profile",
+          "type": "string"
+        },
+        "environment_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment Notes"
+        },
+        "seed_long_memory": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Seed Long Memory",
+          "type": "array"
+        },
+        "seed_prior_attempts": {
+          "default": 0,
+          "maximum": 200,
+          "minimum": 0,
+          "title": "Seed Prior Attempts",
+          "type": "integer"
+        },
+        "active_mock_exam": {
+          "anyOf": [
+            {
+              "enum": [
+                "full",
+                "domain"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active Mock Exam"
+        }
+      },
+      "title": "ScenarioSetup",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Dataset raiz (`eval/dataset.json`) validado por schema.",
+  "properties": {
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "title": "Version",
+      "type": "string"
+    },
+    "description": {
+      "minLength": 5,
+      "title": "Description",
+      "type": "string"
+    },
+    "scenarios": {
+      "items": {
+        "$ref": "#/$defs/EvalScenario"
+      },
+      "minItems": 1,
+      "title": "Scenarios",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "description",
+    "scenarios"
+  ],
+  "title": "EvalDataset",
+  "type": "object"
+}
