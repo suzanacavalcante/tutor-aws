@@ -8,10 +8,14 @@ version = "0.1.0"
 description = "Suíte de avaliação E2E (dataset BDD + scoring + runner) do Tutor AWS"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.27.0,<1.0.0",
     "pydantic>=2.9.0,<3.0.0",
 ]
 
 [project.optional-dependencies]
+langfuse = [
+    "langfuse>=2.0.0,<3.0.0",
+]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.9.0",
@@ -33,5 +37,5 @@ select = ["E", "F", "W", "I", "B", "UP"]
 known-first-party = ["eval"]
 
 [tool.bandit]
-targets = ["schema.py", "scoring.py"]
+targets = ["schema.py", "scoring.py", "run_eval.py"]
 skips = []
