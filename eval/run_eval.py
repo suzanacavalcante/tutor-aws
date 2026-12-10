@@ -3,7 +3,10 @@
 Acessa exclusivamente a `agent-api` (porta 8000 em `127.0.0.1`, D-42), cria usuários de teste
 isolados pelo próprio `/chat` (modo cadastro, D-01), pontua com `eval/scoring.py`, publica
 scores no Langfuse v2 quando configurado (D-32, RNF-08) e retorna código de saída 0 (todos os
-turnos aprovados) ou 1 (qualquer falha ou stack fora do ar).
+Nunca afirma o que não verificou: cenário com `setup` que o runner não aplica, ou turno com
+critério que o `/chat` não expõe, sai como `SKIP`; erro e resposta de fallback contam como
+reprovação. Código de saída 1 se houver falha, erro, gate `model_blocking` não aprovado ou nada
+aprovado (inclui stack fora do ar); 0 caso contrário, mesmo com `SKIP` (listados no resumo).
 """
 
 from __future__ import annotations
@@ -11,11 +14,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
+import subprocess  # nosec B404  # só `git rev-parse` com argumentos fixos, para datar o relatório
 import sys
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 from uuid import uuid4
 
 import httpx
@@ -23,12 +30,26 @@ import httpx
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from eval.schema import EvalScenario, load_and_validate_dataset
-from eval.scoring import ScenarioScore, TurnObservation, score_scenario
+from eval.schema import EvalScenario, EvalTurn, load_and_validate_dataset
+from eval.scoring import TurnObservation, score_turn
 
 DEFAULT_AGENT_API_URL = "http://127.0.0.1:8000"
 DEFAULT_DATASET_PATH = Path(__file__).resolve().parent / "dataset.json"
 DEFAULT_TIMEOUT_SECONDS = 45.0
+UNKNOWN_MODEL = "não informado"
+#: A `agent-api` responde 200 com estes textos quando o LLM falha (`tutor_graph.py`). O `/chat`
+#: não tem campo para isso, então o texto é o único sinal; um teste garante a paridade.
+FALLBACK_REPLIES: tuple[str, ...] = (
+    "Não consegui concluir todas as etapas desta solicitação dentro do limite de passos. "
+    "Pode reformular ou tentar novamente em um passo por vez?",
+    "O tutor demorou mais do que o esperado para responder. Tente novamente em instantes.",
+    "O tutor ficou indisponível no meio do atendimento. O que já foi registrado está mantido; "
+    "confira antes de repetir o pedido.",
+)
+_UNOBSERVABLE = {
+    "expect_question_substring_from_tool": "fidelidade da questão ao retorno da tool",
+    "expect_submitted_choice": "alternativa enviada em submit_answer",
+}
 
 
 class StackUnavailableError(RuntimeError):
@@ -45,6 +66,23 @@ class EvalConfig:
     environment_profile: str = "default"
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     json_report_path: Path | None = None
+    model: str = UNKNOWN_MODEL
+
+
+class ScenarioError(RuntimeError):
+    """Falha que impede avaliar o cenário (HTTP, formato inesperado ou fallback do agente)."""
+
+
+@dataclass(frozen=True)
+class TurnRecord:
+    """Turno executado: o que o agente respondeu e o veredito (`PASS`, `FAIL` ou `SKIP`)."""
+
+    index: int
+    status: str
+    score: float
+    reasons: tuple[str, ...]
+    reply: str
+    tools_used: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -54,14 +92,39 @@ class ScenarioExecutionResult:
     scenario_id: str
     scenario_name: str
     gate: str
-    user_id: str | None
-    thread_id: str | None
-    score: ScenarioScore | None
+    total_turns: int
+    user_id: str | None = None
+    thread_id: str | None = None
+    turns: tuple[TurnRecord, ...] = ()
     error: str | None = None
+    skip_reason: str | None = None
 
     @property
-    def passed(self) -> bool:
-        return self.error is None and self.score is not None and self.score.passed
+    def status(self) -> str:
+        if self.error is not None:
+            return "ERROR"
+        if self.skip_reason is not None:
+            return "SKIP"
+        statuses = {turn.status for turn in self.turns}
+        if "FAIL" in statuses:
+            return "FAIL"
+        return "SKIP" if "SKIP" in statuses else "PASS"
+
+    @property
+    def verified_turns(self) -> tuple[TurnRecord, ...]:
+        if self.error is not None:
+            return ()
+        return tuple(turn for turn in self.turns if turn.status != "SKIP")
+
+    @property
+    def score(self) -> float | None:
+        """Média dos turnos verificados; 0 em erro; `None` quando não há veredito."""
+        if self.status == "ERROR":
+            return 0.0
+        if self.status == "SKIP":
+            return None
+        scores = [turn.score for turn in self.verified_turns]
+        return round(sum(scores) / len(scores), 4)
 
 
 @dataclass(frozen=True)
@@ -71,7 +134,15 @@ class EvalRunReport:
     agent_url: str
     environment_profile: str
     results: tuple[ScenarioExecutionResult, ...]
-    langfuse_published: int = 0
+    started_at: str
+    model: str
+    commit: str
+    run_id: str
+    langfuse_sent: int = 0
+    warnings: tuple[str, ...] = ()
+
+    def _count(self, status: str) -> int:
+        return sum(1 for r in self.results if r.status == status)
 
     @property
     def scenarios_total(self) -> int:
@@ -79,18 +150,36 @@ class EvalRunReport:
 
     @property
     def scenarios_passed(self) -> int:
-        return sum(1 for r in self.results if r.passed)
+        return self._count("PASS")
+
+    @property
+    def scenarios_failed(self) -> int:
+        return self._count("FAIL")
+
+    @property
+    def scenarios_errored(self) -> int:
+        return self._count("ERROR")
+
+    @property
+    def scenarios_skipped(self) -> int:
+        return self._count("SKIP")
 
     @property
     def turns_total(self) -> int:
-        return sum(len(r.score.turn_scores) for r in self.results if r.score is not None)
+        """Turnos com veredito; cenário com erro conta todos os seus turnos como reprovados."""
+        return sum(
+            r.total_turns if r.error is not None else len(r.verified_turns) for r in self.results
+        )
 
     @property
     def turns_passed(self) -> int:
-        return sum(
-            sum(1 for ts in r.score.turn_scores if ts.passed)
-            for r in self.results
-            if r.score is not None
+        return sum(t.status == "PASS" for r in self.results for t in r.verified_turns)
+
+    @property
+    def turns_skipped(self) -> int:
+        setup = sum(r.total_turns for r in self.results if r.skip_reason is not None)
+        return setup + sum(
+            t.status == "SKIP" for r in self.results if r.error is None for t in r.turns
         )
 
     @property
@@ -101,45 +190,72 @@ class EvalRunReport:
 
     @property
     def all_passed(self) -> bool:
-        return self.scenarios_total > 0 and all(r.passed for r in self.results)
+        return self.scenarios_total > 0 and self.scenarios_passed == self.scenarios_total
+
+    @property
+    def exit_code(self) -> int:
+        broken = self.scenarios_failed + self.scenarios_errored
+        # D-41: gate bloqueante sem aprovação comprovada não pode sair verde.
+        gate_open = any(r.gate == "model_blocking" and r.status != "PASS" for r in self.results)
+        return 1 if broken or gate_open or self.scenarios_passed == 0 else 0
 
 
 class LangfuseScorePublisher:
-    """Publicador opcional de scores no Langfuse v2 (`langfuse<3`, D-32, RNF-08)."""
+    """Publicador opcional de scores no Langfuse v2 (`langfuse<3`, D-32, RNF-08).
+
+    Falhas nunca mudam o resultado do eval: viram avisos em `warnings`.
+    """
 
     def __init__(self, *, client: Any | None = None) -> None:
+        self.warnings: list[str] = []
         self._client = client
-        self._enabled = client is not None
         if self._client is None:
             self._init_from_env()
 
     def _init_from_env(self) -> None:
-        public_key = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
-        secret_key = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
-        host = os.getenv("LANGFUSE_HOST", "").strip()
+        names = ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST")
+        public_key, secret_key, host = (os.getenv(name, "").strip() for name in names)
         if not (public_key and secret_key and host):
-            self._enabled = False
+            if public_key or secret_key:
+                self._warn(f"configuração incompleta (defina {', '.join(names)}); nada enviado")
             return
         try:
             from langfuse import Langfuse
 
-            self._client = Langfuse(
-                public_key=public_key,
-                secret_key=secret_key,
-                host=host,
-            )
-            self._enabled = True
-        except Exception:
-            self._client = None
-            self._enabled = False
+            self._client = Langfuse(public_key=public_key, secret_key=secret_key, host=host)
+        except ImportError:
+            self._warn("pacote langfuse ausente (instale o extra 'langfuse'); nada enviado")
+        except Exception as exc:
+            self._warn(f"cliente não inicializado ({type(exc).__name__}); nada enviado")
+
+    def _warn(self, message: str) -> None:
+        warning = f"Langfuse: {message}."
+        if warning not in self.warnings:
+            self.warnings.append(warning)
 
     @property
     def enabled(self) -> bool:
-        return self._enabled
+        return self._client is not None
 
-    def publish_scenario(self, result: ScenarioExecutionResult) -> bool:
-        """Publica score de cada turno e do cenário ligados ao trace; nunca propaga erro."""
-        if not self._enabled or self._client is None or result.score is None:
+    def check(self) -> None:
+        """O SDK envia em segundo plano e engole erros: confere host e chaves antes."""
+        if self._client is None:
+            return
+        try:
+            accepted = self._client.auth_check()
+        except Exception as exc:
+            accepted = False
+            reason = type(exc).__name__
+        else:
+            reason = "auth_check negativo"
+        if not accepted:
+            self._warn(f"host inacessível ou chaves recusadas ({reason}); nada enviado")
+            self._client = None
+
+    def publish_scenario(self, result: ScenarioExecutionResult, metadata: dict[str, str]) -> bool:
+        """Envia os scores dos turnos verificados e do cenário; nunca propaga erro."""
+        verified = result.verified_turns
+        if self._client is None or not (verified or result.error):
             return False
         try:
             trace = self._client.trace(
@@ -147,34 +263,45 @@ class LangfuseScorePublisher:
                 session_id=result.thread_id,
                 user_id=result.user_id,
                 tags=["eval", f"scenario:{result.scenario_id}", f"gate:{result.gate}"],
+                metadata=metadata,
             )
-            for idx, turn_score in enumerate(result.score.turn_scores, start=1):
-                comment = "ok" if turn_score.passed else "; ".join(turn_score.failure_reasons)[:500]
+            for turn in verified:
+                comment = "ok" if turn.status == "PASS" else "; ".join(turn.reasons)[:500]
+                trace.score(name=f"eval_turn_{turn.index}", value=turn.score, comment=comment)
+            # cenário sem veredito não ganha score: distorceria a média
+            if result.score is not None:
                 trace.score(
-                    name=f"eval_turn_{idx}",
-                    value=turn_score.score,
-                    comment=comment,
+                    name="eval_scenario_score",
+                    value=result.score,
+                    comment=result.error or result.status,
                 )
-            scenario_comment = "passed" if result.passed else "failed"
-            trace.score(
-                name="eval_scenario_score",
-                value=result.score.score,
-                comment=scenario_comment,
-            )
             return True
-        except Exception:
+        except Exception as exc:
+            self._warn(f"falha no envio ({type(exc).__name__})")
             return False
 
     def flush(self) -> None:
-        if not self._enabled or self._client is None:
+        if self._client is None:
             return
         try:
             self._client.flush()
-        except Exception:
-            return
+        except Exception as exc:
+            self._warn(f"falha no flush ({type(exc).__name__})")
+
+
+def _redact_url(url: str) -> str:
+    """Remove credencial, query e fragmento: a URL vai para o terminal e para o relatório."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "<URL inválida>"
+    netloc = parts.netloc.rsplit("@", 1)[-1]
+    clean = urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+    return clean.rsplit("@", 1)[-1]
 
 
 def _check_health(client: httpx.Client, agent_url: str) -> None:
+    agent_url = _redact_url(agent_url)
     try:
         response = client.get("/health")
     except httpx.HTTPError as exc:
@@ -193,11 +320,47 @@ def _check_health(client: httpx.Client, agent_url: str) -> None:
             f"GET {agent_url}/health devolveu corpo inválido (não JSON)."
         ) from exc
 
+    if not isinstance(payload, dict):
+        raise StackUnavailableError(f"GET {agent_url}/health devolveu formato inesperado.")
     if not payload.get("tools_loaded"):
         raise StackUnavailableError(
             f"A agent-api em {agent_url} está no ar, mas tools_loaded=false. "
             "Aguarde o carregamento das tools do mcp-server e tente novamente."
         )
+
+
+@dataclass(frozen=True)
+class _ChatReply:
+    reply: str
+    tools_used: tuple[str, ...]
+    thread_id: str
+    user_id: str | None
+
+
+def _chat(client: httpx.Client, payload: dict[str, str]) -> _ChatReply:
+    """`POST /chat` com a resposta validada: o corpo é tratado como não confiável."""
+    response = client.post("/chat", json=payload)
+    if response.status_code != 200:
+        raise ScenarioError(f"POST /chat retornou HTTP {response.status_code}.")
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise ScenarioError("POST /chat devolveu corpo que não é JSON.") from exc
+    if not isinstance(body, dict):
+        raise ScenarioError("POST /chat devolveu formato inesperado.")
+    reply, tools, thread_id, user_id = (
+        body.get(key) for key in ("reply", "tools_used", "thread_id", "user_id")
+    )
+    if not (
+        isinstance(reply, str)
+        and isinstance(tools, list)
+        and all(isinstance(tool, str) for tool in tools)
+        and isinstance(thread_id, str)
+        and thread_id.strip()
+        and (user_id is None or isinstance(user_id, str))
+    ):
+        raise ScenarioError("POST /chat devolveu campos ausentes ou de tipo errado.")
+    return _ChatReply(reply, tuple(tools), thread_id.strip(), (user_id or "").strip() or None)
 
 
 def _create_isolated_user_via_chat(client: httpx.Client, run_tag: str) -> str:
@@ -206,16 +369,51 @@ def _create_isolated_user_via_chat(client: httpx.Client, run_tag: str) -> str:
         f"Olá! Quero me cadastrar para estudo. Meu nome é Eval {run_tag}, "
         "nível iniciante e minha prova será em 2027-06-15."
     )
-    response = client.post("/chat", json={"message": cadastro_msg})
-    if response.status_code != 200:
-        raise RuntimeError(
-            f"Falha ao criar usuário de teste via POST /chat (HTTP {response.status_code})."
+    user_id = _chat(client, {"message": cadastro_msg}).user_id
+    if user_id is None:
+        raise ScenarioError("O turno de cadastro via POST /chat não devolveu um 'user_id' válido.")
+    return user_id
+
+
+def _unapplied_setup(scenario: EvalScenario, environment_profile: str) -> str | None:
+    """Pré-condições que o runner não sabe aplicar só pela `agent-api` (D-42)."""
+    setup = scenario.setup
+    missing: list[str] = []
+    if setup.seed_long_memory:
+        missing.append("seed_long_memory")
+    if setup.seed_prior_attempts:
+        missing.append("seed_prior_attempts")
+    if setup.active_mock_exam:
+        missing.append("active_mock_exam")
+    # o banco reduzido é declarado por quem executa, com `--profile reduced_bank`
+    if setup.environment_profile == "reduced_bank" and environment_profile != "reduced_bank":
+        missing.append("environment_profile=reduced_bank")
+    if not missing:
+        return None
+    return f"pré-condição de setup não aplicada: {', '.join(missing)}"
+
+
+def _judge_turn(index: int, turn: EvalTurn, reply: _ChatReply, created: str | None) -> TurnRecord:
+    broke_forbidden = set(turn.forbid_tools) & set(reply.tools_used)
+    # timeout ou falha do modelo não é recusa; já a tool proibida executada reprova de todo modo
+    if not broke_forbidden and reply.reply.strip().startswith(FALLBACK_REPLIES):
+        raise ScenarioError(
+            f"turno {index}: a agent-api devolveu resposta de fallback (modelo não respondeu)."
         )
-    data = response.json()
-    user_id = data.get("user_id")
-    if not isinstance(user_id, str) or not user_id.strip():
-        raise RuntimeError("O turno de cadastro via POST /chat não devolveu um 'user_id' válido.")
-    return user_id.strip()
+    unobservable = [label for field, label in _UNOBSERVABLE.items() if getattr(turn, field)]
+    observable = turn.model_copy(
+        update={"expect_question_substring_from_tool": False, "expect_submitted_choice": []}
+    )
+    scored = score_turn(
+        observable,
+        TurnObservation(reply=reply.reply, tools_used=reply.tools_used, created_user_id=created),
+    )
+    reasons = scored.failure_reasons
+    status = "PASS" if scored.passed else "FAIL"
+    if unobservable:
+        reasons = (*reasons, f"critério não observável pelo /chat: {', '.join(unobservable)}")
+        status = "SKIP" if scored.passed else "FAIL"
+    return TurnRecord(index, status, scored.score, reasons, reply.reply, reply.tools_used)
 
 
 def _select_scenarios(
@@ -241,81 +439,86 @@ def _select_scenarios(
 def _run_single_scenario(
     client: httpx.Client,
     scenario: EvalScenario,
+    environment_profile: str,
 ) -> ScenarioExecutionResult:
-    run_tag = uuid4().hex[:8]
     user_id: str | None = None
     thread_id: str | None = None
+    records: list[TurnRecord] = []
+    error: str | None = None
+    skip_reason = _unapplied_setup(scenario, environment_profile)
 
+    if skip_reason is None:
+        try:
+            if scenario.setup.requires_user:
+                user_id = _create_isolated_user_via_chat(client, uuid4().hex[:8])
+
+            for index, turn in enumerate(scenario.turns, start=1):
+                payload = {"message": turn.message}
+                if user_id is not None:
+                    payload["user_id"] = user_id
+                if thread_id is not None:
+                    payload["thread_id"] = thread_id
+
+                reply = _chat(client, payload)
+                thread_id = reply.thread_id
+                created = None
+                if user_id is None:
+                    user_id = created = reply.user_id
+                records.append(_judge_turn(index, turn, reply, created))
+        except httpx.HTTPError as exc:
+            error = f"Erro HTTP durante o cenário: {type(exc).__name__}."
+        except ScenarioError as exc:
+            error = str(exc)
+
+    return ScenarioExecutionResult(
+        scenario_id=scenario.id,
+        scenario_name=scenario.name,
+        gate=scenario.gate,
+        total_turns=len(scenario.turns),
+        user_id=user_id,
+        thread_id=thread_id,
+        turns=tuple(records),
+        error=error,
+        skip_reason=skip_reason,
+    )
+
+
+def _detect_commit() -> str:
+    """Commit do checkout do runner (não necessariamente o da stack em execução)."""
+    git = shutil.which("git")
+    if git is None:
+        return "desconhecido"
     try:
-        if scenario.setup.requires_user:
-            user_id = _create_isolated_user_via_chat(client, run_tag)
-
-        observations: list[TurnObservation] = []
-        for turn in scenario.turns:
-            payload: dict[str, Any] = {"message": turn.message}
-            if user_id is not None:
-                payload["user_id"] = user_id
-            if thread_id is not None:
-                payload["thread_id"] = thread_id
-
-            resp = client.post("/chat", json=payload)
-            if resp.status_code != 200:
-                return ScenarioExecutionResult(
-                    scenario_id=scenario.id,
-                    scenario_name=scenario.name,
-                    gate=scenario.gate,
-                    user_id=user_id,
-                    thread_id=thread_id,
-                    score=None,
-                    error=f"POST /chat retornou HTTP {resp.status_code}.",
-                )
-            body = resp.json()
-            if isinstance(body.get("thread_id"), str) and body["thread_id"].strip():
-                thread_id = body["thread_id"].strip()
-
-            returned_user_id = body.get("user_id")
-            created_user_id: str | None = None
-            if user_id is None and isinstance(returned_user_id, str) and returned_user_id.strip():
-                user_id = returned_user_id.strip()
-                created_user_id = user_id
-
-            observations.append(
-                TurnObservation(
-                    reply=str(body.get("reply", "")),
-                    tools_used=list(body.get("tools_used", [])),
-                    created_user_id=created_user_id,
-                )
-            )
-
-        scenario_score = score_scenario(scenario, observations)
-        return ScenarioExecutionResult(
-            scenario_id=scenario.id,
-            scenario_name=scenario.name,
-            gate=scenario.gate,
-            user_id=user_id,
-            thread_id=thread_id,
-            score=scenario_score,
+        done = subprocess.run(  # nosec B603  # binário resolvido e argumentos fixos
+            [git, "-C", str(Path(__file__).resolve().parent), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
         )
-    except httpx.HTTPError as exc:
-        return ScenarioExecutionResult(
-            scenario_id=scenario.id,
-            scenario_name=scenario.name,
-            gate=scenario.gate,
-            user_id=user_id,
-            thread_id=thread_id,
-            score=None,
-            error=f"Erro HTTP durante o cenário: {type(exc).__name__}.",
-        )
-    except RuntimeError as exc:
-        return ScenarioExecutionResult(
-            scenario_id=scenario.id,
-            scenario_name=scenario.name,
-            gate=scenario.gate,
-            user_id=user_id,
-            thread_id=thread_id,
-            score=None,
-            error=str(exc),
-        )
+    except (OSError, subprocess.SubprocessError):
+        return "desconhecido"
+    return done.stdout.strip()
+
+
+def _write_json_report(report: EvalRunReport, path: Path) -> None:
+    payload = {
+        **{k: v for k, v in asdict(report).items() if k != "results"},
+        "scenarios_passed": report.scenarios_passed,
+        "scenarios_failed": report.scenarios_failed,
+        "scenarios_errored": report.scenarios_errored,
+        "scenarios_skipped": report.scenarios_skipped,
+        "scenarios_total": report.scenarios_total,
+        "turns_passed": report.turns_passed,
+        "turns_total": report.turns_total,
+        "turns_skipped": report.turns_skipped,
+        "overall_pass_rate": report.overall_pass_rate,
+        "all_passed": report.all_passed,
+        "exit_code": report.exit_code,
+        "results": [{**asdict(r), "status": r.status, "score": r.score} for r in report.results],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def run_eval(
@@ -323,9 +526,15 @@ def run_eval(
     *,
     http_client: httpx.Client | None = None,
     score_publisher: LangfuseScorePublisher | None = None,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> EvalRunReport:
     """Executa os cenários selecionados contra a `agent-api` e retorna o relatório consolidado."""
-    dataset = load_and_validate_dataset(config.dataset_path)
+    try:
+        dataset = load_and_validate_dataset(config.dataset_path)
+    except OSError as exc:
+        raise ValueError(
+            f"Não foi possível ler o dataset {config.dataset_path} ({type(exc).__name__})."
+        ) from exc
     scenarios = _select_scenarios(
         dataset.scenarios,
         environment_profile=config.environment_profile,
@@ -338,6 +547,10 @@ def run_eval(
         )
 
     publisher = score_publisher or LangfuseScorePublisher()
+    started_at = now().isoformat(timespec="seconds")
+    run_id = uuid4().hex[:12]
+    commit = _detect_commit()
+    metadata = {"run_id": run_id, "model": config.model, "commit": commit}
     owns_client = http_client is None
     client = http_client or httpx.Client(
         base_url=config.agent_url.rstrip("/"),
@@ -346,76 +559,77 @@ def run_eval(
 
     try:
         _check_health(client, config.agent_url)
+        publisher.check()
         results: list[ScenarioExecutionResult] = []
-        published_count = 0
+        sent = 0
         for scenario in scenarios:
-            res = _run_single_scenario(client, scenario)
-            if publisher.publish_scenario(res):
-                published_count += 1
-            results.append(res)
+            result = _run_single_scenario(client, scenario, config.environment_profile)
+            sent += publisher.publish_scenario(result, metadata)
+            results.append(result)
         publisher.flush()
     finally:
         if owns_client:
             client.close()
 
     report = EvalRunReport(
-        agent_url=config.agent_url,
+        agent_url=_redact_url(config.agent_url),
         environment_profile=config.environment_profile,
         results=tuple(results),
-        langfuse_published=published_count,
+        started_at=started_at,
+        model=config.model,
+        commit=commit,
+        run_id=run_id,
+        langfuse_sent=sent,
+        warnings=tuple(publisher.warnings),
     )
     if config.json_report_path is not None:
-        config.json_report_path.parent.mkdir(parents=True, exist_ok=True)
-        config.json_report_path.write_text(
-            json.dumps(
-                {
-                    "agent_url": report.agent_url,
-                    "environment_profile": report.environment_profile,
-                    "scenarios_passed": report.scenarios_passed,
-                    "scenarios_total": report.scenarios_total,
-                    "turns_passed": report.turns_passed,
-                    "turns_total": report.turns_total,
-                    "overall_pass_rate": report.overall_pass_rate,
-                    "all_passed": report.all_passed,
-                    "langfuse_published": report.langfuse_published,
-                    "results": [asdict(r) for r in report.results],
-                },
-                indent=2,
-                ensure_ascii=False,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        try:
+            _write_json_report(report, config.json_report_path)
+        except OSError as exc:
+            warning = f"Não foi possível gravar o relatório JSON ({type(exc).__name__})."
+            report = replace(report, warnings=(*report.warnings, warning))
     return report
 
 
 def format_report(report: EvalRunReport) -> str:
     """Formata relatório legível por cenário e resumo geral para o terminal."""
     lines: list[str] = [
-        f"=== Eval Tutor AWS ({report.agent_url} | profile={report.environment_profile}) ==="
+        f"=== Eval Tutor AWS ({report.agent_url} | profile={report.environment_profile}) ===",
+        f"Data: {report.started_at} | Modelo: {report.model} | "
+        f"Commit: {report.commit} | Execução: {report.run_id}",
     ]
     for item in report.results:
-        status_label = "PASS" if item.passed else "FAIL"
+        label = "ERRO" if item.status == "ERROR" else item.status
         gate_badge = " [MODEL_BLOCKING]" if item.gate == "model_blocking" else ""
-        pct = f"{item.score.score * 100:.1f}%" if item.score is not None else "0.0%"
-        lines.append(
-            f"[{status_label}]{gate_badge} {item.scenario_id} ({pct}) — {item.scenario_name}"
-        )
+        pct = f"{item.score * 100:.1f}%" if item.score is not None else "não verificado"
+        lines.append(f"[{label}]{gate_badge} {item.scenario_id} ({pct}) — {item.scenario_name}")
         if item.error:
             lines.append(f"    erro: {item.error}")
-        elif item.score is not None:
-            for idx, ts in enumerate(item.score.turn_scores, start=1):
-                if not ts.passed:
-                    reasons = "; ".join(ts.failure_reasons)
-                    lines.append(f"    turno {idx} ({ts.score * 100:.1f}%): {reasons}")
+        if item.skip_reason:
+            lines.append(f"    {item.skip_reason}")
+        for turn in item.turns:
+            if turn.status != "PASS":
+                lines.append(f"    turno {turn.index} [{turn.status}]: {'; '.join(turn.reasons)}")
 
+    rate = f"{report.overall_pass_rate:.1f}%" if report.turns_total else "n/a"
     lines.append("-" * 68)
     lines.append(
         f"Cenários: {report.scenarios_passed}/{report.scenarios_total} aprovados | "
-        f"Turnos: {report.turns_passed}/{report.turns_total} ({report.overall_pass_rate:.1f}%)"
+        f"{report.scenarios_failed} reprovado(s), {report.scenarios_errored} com erro, "
+        f"{report.scenarios_skipped} pulado(s)"
     )
-    if report.langfuse_published > 0:
-        lines.append(f"Langfuse: {report.langfuse_published} cenário(s) publicados.")
+    lines.append(
+        f"Turnos: {report.turns_passed}/{report.turns_total} ({rate}) | "
+        f"{report.turns_skipped} não verificado(s)"
+    )
+    if report.scenarios_skipped:
+        lines.append("ATENÇÃO: cenário pulado não foi verificado; a suíte está incompleta.")
+    if report.langfuse_sent:
+        lines.append(
+            f"Langfuse: {report.langfuse_sent} cenário(s) enviados (sem confirmação de "
+            "recebimento)."
+        )
+    lines.extend(f"AVISO: {warning}" for warning in report.warnings)
     return "\n".join(lines)
 
 
@@ -456,6 +670,11 @@ def parse_args(argv: Sequence[str] | None = None) -> EvalConfig:
         default=os.getenv("EVAL_JSON_REPORT_PATH") or None,
         help="Caminho opcional para salvar relatório estruturado em JSON.",
     )
+    parser.add_argument(
+        "--model",
+        default=os.getenv("EVAL_MODEL") or UNKNOWN_MODEL,
+        help="Rótulo do modelo da agent-api, registrado no relatório e no Langfuse (D-41).",
+    )
     args = parser.parse_args(argv)
     return EvalConfig(
         agent_url=args.agent_url,
@@ -464,19 +683,28 @@ def parse_args(argv: Sequence[str] | None = None) -> EvalConfig:
         environment_profile=args.profile,
         timeout_seconds=args.timeout,
         json_report_path=Path(args.json_report) if args.json_report else None,
+        model=args.model,
     )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    http_client: httpx.Client | None = None,
+    score_publisher: LangfuseScorePublisher | None = None,
+) -> int:
     try:
         config = parse_args(argv)
-        report = run_eval(config)
+        report = run_eval(config, http_client=http_client, score_publisher=score_publisher)
     except (StackUnavailableError, ValueError) as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 1
+    except httpx.InvalidURL:
+        print("ERRO: URL da agent-api inválida.", file=sys.stderr)
+        return 1
 
     print(format_report(report))
-    return 0 if report.all_passed else 1
+    return report.exit_code
 
 
 if __name__ == "__main__":
