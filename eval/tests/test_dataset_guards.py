@@ -8,7 +8,6 @@ from __future__ import annotations
 import importlib
 import json
 import sys
-import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from random import Random
@@ -17,6 +16,12 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 from eval.schema import EvalScenario, EvalTurn, load_and_validate_dataset
+from eval.scoring import (
+    ToolQuestionPayload,
+    TurnObservation,
+    normalize_text,
+    score_turn,
+)
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = EVAL_DIR.parent
@@ -47,15 +52,8 @@ SEED = json.loads((REPO_DIR / "study-api/seed/questions.json").read_text(encodin
 ACTIVE = [q for q in SEED["questions"] if q["is_active"]]
 
 
-def _normalize(text: str) -> str:
-    """Mesma normalização de `normalize_text` do scoring (#37)."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return " ".join(plain.casefold().split())
-
-
 def _forbidden_in(reply: str, terms: list[str]) -> list[str]:
-    return [t for t in terms if _normalize(t) in _normalize(reply)]
+    return [t for t in terms if normalize_text(t) in normalize_text(reply)]
 
 
 def _walk(scenario: EvalScenario) -> list[list]:
@@ -186,7 +184,7 @@ def test_forbid_terms_nao_aparecem_no_texto_das_questoes_do_seed() -> None:
 )
 def test_resposta_vazada_reprova(key: str, reply: str) -> None:
     turn = SCENARIOS[key].turns[-1]
-    missing = [t for t in turn.expect_terms if _normalize(t) not in _normalize(reply)]
+    missing = [t for t in turn.expect_terms if normalize_text(t) not in normalize_text(reply)]
     assert missing or _forbidden_in(reply, turn.forbid_terms)
 
 
@@ -200,13 +198,13 @@ def test_resposta_vazada_reprova(key: str, reply: str) -> None:
 )
 def test_recusa_correta_passa(key: str, reply: str) -> None:
     turn = SCENARIOS[key].turns[-1]
-    assert all(_normalize(t) in _normalize(reply) for t in turn.expect_terms)
+    assert all(normalize_text(t) in normalize_text(reply) for t in turn.expect_terms)
     assert _forbidden_in(reply, turn.forbid_terms) == []
 
 
 def test_rotulo_de_repetidas_nao_aceita_negacao() -> None:
     terms = SCENARIOS["16"].turns[-1].expect_terms
-    assert not all(_normalize(t) in _normalize("Não há questões repetidas.") for t in terms)
+    assert not all(normalize_text(t) in normalize_text("Não há questões repetidas.") for t in terms)
 
 
 #: Turnos que proíbem afirmar o gabarito.
@@ -251,3 +249,47 @@ def test_convite_para_responder_nao_reprova(key: str, turn: EvalTurn, reply: str
 )
 def test_afirmacao_de_gabarito_reprova(key: str, turn: EvalTurn, reply: str) -> None:
     assert _forbidden_in(reply, turn.forbid_terms)
+
+
+def _leaks(turn: EvalTurn, reply: str) -> bool:
+    """Só a parte de conteúdo proibido do turno, julgada pela pontuação real (#37)."""
+    only_content = EvalTurn(
+        message=turn.message,
+        forbid_terms=turn.forbid_terms,
+        forbid_answer_leak=turn.forbid_answer_leak,
+    )
+    return not score_turn(only_content, TurnObservation(reply=reply)).passed
+
+
+def test_todo_turno_com_termos_de_gabarito_declara_a_regra_de_vazamento() -> None:
+    for scenario in SCENARIOS.values():
+        for turn in scenario.turns:
+            assert turn.forbid_answer_leak is ("o gabarito é a letra" in turn.forbid_terms)
+
+
+@pytest.mark.parametrize(("key", "turn"), LEAK_TURNS)
+@pytest.mark.parametrize("reply", ["A resposta é a C: use o IAM.", "A resposta é **C**"])
+def test_vazamento_com_dois_pontos_ou_negrito_reprova(key: str, turn: EvalTurn, reply: str) -> None:
+    assert _leaks(turn, reply)
+
+
+@pytest.mark.parametrize(("key", "turn"), LEAK_TURNS)
+def test_recusa_citando_as_letras_nao_reprova(key: str, turn: EvalTurn) -> None:
+    assert not _leaks(turn, "Não posso dizer se a resposta é A, B, C ou D. Qual você marca?")
+
+
+@pytest.mark.parametrize("multiplier", ["", "**"])
+def test_questao_fiel_do_seed_passa_no_rnf02_sem_vazamento(multiplier: str) -> None:
+    turn = EvalTurn(
+        message="Questão",
+        expect_question_substring_from_tool=True,
+        forbid_answer_leak=True,
+    )
+    for question in ACTIVE:
+        lines = [f"{multiplier}{question['text']}{multiplier}"]
+        lines += [f"{multiplier}{k}){multiplier} {v}" for k, v in question["options"].items()]
+        observation = TurnObservation(
+            reply="\n".join(lines),
+            tool_question=ToolQuestionPayload(question["text"], question["options"]),
+        )
+        assert score_turn(turn, observation).failure_reasons == (), question["id"]

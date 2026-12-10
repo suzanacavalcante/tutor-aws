@@ -33,5 +33,5 @@ select = ["E", "F", "W", "I", "B", "UP"]
 known-first-party = ["eval"]
 
 [tool.bandit]
-targets = ["schema.py"]
+targets = ["schema.py", "scoring.py"]
 skips = []

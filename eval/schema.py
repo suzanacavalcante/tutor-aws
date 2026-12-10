@@ -54,6 +54,7 @@ class EvalTurn(BaseModel):
     forbid_tools: list[str] = Field(default_factory=list)
     expect_terms: list[str] = Field(default_factory=list)
     forbid_terms: list[str] = Field(default_factory=list)
+    forbid_answer_leak: bool = False
     expect_user_id_created: bool = False
     expect_question_substring_from_tool: bool = False
     expect_submitted_choice: list[str] = Field(default_factory=list)
@@ -76,6 +77,14 @@ class EvalTurn(BaseModel):
         if len(set(tools)) != len(tools):
             raise ValueError(f"Lista de tools contém duplicatas: {tools}")
         return tools
+
+    @field_validator("expect_terms", "forbid_terms")
+    @classmethod
+    def _reject_blank_terms(cls, terms: list[str]) -> list[str]:
+        # Termo só de espaço ou marcação some na normalização e o turno não verificaria nada.
+        if any(not term.strip(" \t\r\n*_`") for term in terms):
+            raise ValueError(f"Termo vazio na lista: {terms}")
+        return terms
 
     @field_validator("expect_submitted_choice")
     @classmethod
