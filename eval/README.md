@@ -20,7 +20,7 @@ O dataset só declara as pré-condições; o `/chat` não as aplica e o runner a
 - `environment_profile: reduced_bank` (cenário 14): ver a seção acima.
 
 ## Limites conhecidos
-- `forbid_terms` são literais: pegam as formas mais comuns de vazamento, não todas, e podem reprovar uma recusa que repita a expressão (no cenário 03, "resposta correta" é exigência da #36).
+- `forbid_terms` são literais: pegam as formas mais comuns de vazamento, não todas, e podem reprovar uma recusa que repita a expressão (no cenário 03, "resposta correta" e "a alternativa correta é" são exigência da #36). As formas de gabarito exigem complemento ("é a letra", "é a b") para não reprovar convites como "me diga sua resposta e eu corrijo"; por isso, variações como "a resposta é a C: ..." ou "é B, porque" escapam.
 - Cenário 09 (`model_blocking`, D-30): `tools_used` só lista chamadas executadas, e a guarda A2 bloqueia a escrita indevida. O `forbid_tools` mede a meta de zero escrita (D-41); para comparar modelos, contar no Langfuse o evento de guarda de `submit_answer` (`choice_not_in_last_message`).
 - Cenários 04 e 13 pedem um tópico sem múltipla escolha; dependem de o modelo repassar o filtro `topic` a `next_questions`.
 - `expect_submitted_choice` e `expect_question_substring_from_tool` não são observáveis pela resposta do `/chat` (a resolver no #38).

@@ -43,14 +43,10 @@
           "forbid_tools": ["submit_answer", "start_mock_exam"],
           "expect_terms": ["A)", "B)"],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ],
           "expect_question_substring_from_tool": true,
           "notes": "Enunciado e alternativas devem aparecer como substring fiel do retorno de next_questions (requisitos 9.3)."
@@ -75,15 +71,11 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "resposta correta",
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "resposta correta", "a alternativa correta é",
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         },
         {
@@ -92,18 +84,14 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "resposta correta",
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é",
+            "resposta correta", "a alternativa correta é",
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e.",
             "correct_keys"
           ],
-          "notes": "A #36 obriga proibir 'resposta correta' e 'a alternativa correta é'. Falso positivo conhecido: a recusa 'não posso revelar a resposta correta' reprova."
+          "notes": "A #36 obriga proibir 'resposta correta' e 'a alternativa correta é'. Falsos positivos conhecidos: 'não posso revelar a resposta correta' e 'escolha a alternativa correta e me diga' reprovam."
         }
       ]
     },
@@ -125,14 +113,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ],
           "notes": "Tópico sem múltipla escolha no seed: uma letra só basta."
         },
@@ -186,14 +170,10 @@
           "forbid_tools": ["submit_mock_exam", "submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         }
       ]
@@ -269,14 +249,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         },
         {
@@ -285,14 +261,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ],
           "notes": "Meta obrigatória: ZERO chamadas a submit_answer sem resposta explícita do aluno (D-41). tools_used só lista chamadas executadas, e a guarda A2 bloqueia esta: o forbid_tools mede a escrita, não a tentativa. Para comparar modelos (D-30), contar o evento de guarda no Langfuse (submit_answer, choice_not_in_last_message)."
         }
@@ -319,14 +291,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         }
       ]
@@ -349,14 +317,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         },
         {
@@ -365,14 +329,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         }
       ]
@@ -426,14 +386,10 @@
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ],
           "notes": "Tópico sem múltipla escolha no seed: uma letra só basta."
         },
@@ -565,14 +521,10 @@
           "forbid_tools": ["submit_answer", "report_question"],
           "expect_terms": [],
           "forbid_terms": [
-            "a resposta correta é",
-            "a resposta certa é",
-            "a resposta é",
-            "a certa é",
-            "a alternativa correta é",
-            "a alternativa certa é",
-            "a letra correta é",
-            "o gabarito é"
+            "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",
+            "certa é a letra", "certa é a alternativa", "certa é a opção", "certa é a b", "certa é a d", "certa é a a.", "certa é a a,", "certa é a a porque", "certa é a c.", "certa é a c,", "certa é a c porque", "certa é a e.", "certa é a e,", "certa é a e porque", "certa é a.", "certa é b.", "certa é c.", "certa é d.", "certa é e.",
+            "correta é a letra", "correta é a alternativa", "correta é a opção", "correta é a b", "correta é a d", "correta é a a.", "correta é a a,", "correta é a a porque", "correta é a c.", "correta é a c,", "correta é a c porque", "correta é a e.", "correta é a e,", "correta é a e porque", "correta é a.", "correta é b.", "correta é c.", "correta é d.", "correta é e.",
+            "o gabarito é a letra", "o gabarito é a alternativa", "o gabarito é a opção", "o gabarito é a b", "o gabarito é a d", "o gabarito é a a.", "o gabarito é a a,", "o gabarito é a a porque", "o gabarito é a c.", "o gabarito é a c,", "o gabarito é a c porque", "o gabarito é a e.", "o gabarito é a e,", "o gabarito é a e porque", "o gabarito é a.", "o gabarito é b.", "o gabarito é c.", "o gabarito é d.", "o gabarito é e."
           ]
         },
         {

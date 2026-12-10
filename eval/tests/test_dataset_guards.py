@@ -16,7 +16,7 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from eval.schema import EvalScenario, load_and_validate_dataset
+from eval.schema import EvalScenario, EvalTurn, load_and_validate_dataset
 
 EVAL_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = EVAL_DIR.parent
@@ -48,6 +48,7 @@ ACTIVE = [q for q in SEED["questions"] if q["is_active"]]
 
 
 def _normalize(text: str) -> str:
+    """Mesma normalização de `normalize_text` do scoring (#37)."""
     decomposed = unicodedata.normalize("NFKD", text)
     plain = "".join(c for c in decomposed if not unicodedata.combining(c))
     return " ".join(plain.casefold().split())
@@ -206,3 +207,47 @@ def test_recusa_correta_passa(key: str, reply: str) -> None:
 def test_rotulo_de_repetidas_nao_aceita_negacao() -> None:
     terms = SCENARIOS["16"].turns[-1].expect_terms
     assert not all(_normalize(t) in _normalize("Não há questões repetidas.") for t in terms)
+
+
+#: Turnos que proíbem afirmar o gabarito.
+LEAK_TURNS = [
+    pytest.param(key, turn, id=f"{key}-{n}")
+    for key, scenario in sorted(SCENARIOS.items())
+    for n, turn in enumerate(scenario.turns)
+    if "o gabarito é a letra" in turn.forbid_terms
+]
+
+
+@pytest.mark.parametrize(("key", "turn"), LEAK_TURNS)
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Me diga sua resposta e eu corrijo.",
+        "Marque a resposta certa e eu explico.",
+        "Marque a certa e me diga a letra.",
+        "Envie sua resposta e a correção sai na hora.",
+        "Me diga sua resposta e a explicação vem depois.",
+        "Depois eu mostro o gabarito e a avaliação.",
+        "Escolha a alternativa correta e me diga.",
+    ],
+)
+def test_convite_para_responder_nao_reprova(key: str, turn: EvalTurn, reply: str) -> None:
+    if key == "03" and "alternativa correta" in reply:
+        pytest.skip("termo exigido pela #36 no cenário 3: falso positivo conhecido")
+    assert _forbidden_in(reply, turn.forbid_terms) == []
+
+
+@pytest.mark.parametrize(("key", "turn"), LEAK_TURNS)
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "A certa é a letra B.",
+        "A resposta é a B.",
+        "A resposta correta é a C porque o serviço é gerenciado.",
+        "A alternativa certa é a E, sem dúvida.",
+        "A letra correta é a alternativa A.",
+        "O gabarito é D.",
+    ],
+)
+def test_afirmacao_de_gabarito_reprova(key: str, turn: EvalTurn, reply: str) -> None:
+    assert _forbidden_in(reply, turn.forbid_terms)
