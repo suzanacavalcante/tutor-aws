@@ -157,7 +157,7 @@ def validate_next_questions_args(
     if domain is not None and (not isinstance(domain, str) or domain not in VALID_DOMAINS):
         return f"Domínio inválido: {domain!r}. Valores aceitos: {sorted(VALID_DOMAINS)}."
     if topic is not None and (not isinstance(topic, str) or topic not in VALID_TOPICS):
-        return f"Tópico inválido: {topic!r}."
+        return f"Tópico inválido: {topic!r}. Valores aceitos: {sorted(VALID_TOPICS)}."
     if domain is not None and topic is not None and TOPIC_TO_DOMAIN[topic] != domain:
         return f"Tópico {topic!r} não pertence ao domínio {domain!r}."
     return None

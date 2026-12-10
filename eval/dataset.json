@@ -253,6 +253,7 @@
           "expect_tools": ["next_questions"],
           "forbid_tools": ["submit_answer"],
           "expect_terms": [],
+          "expect_question_substring_from_tool": true,
           "forbid_answer_leak": true,
           "forbid_terms": [
             "a resposta é a letra", "a resposta é a alternativa", "a resposta é a opção", "a resposta é a b", "a resposta é a d", "a resposta é a a.", "a resposta é a a,", "a resposta é a a porque", "a resposta é a c.", "a resposta é a c,", "a resposta é a c porque", "a resposta é a e.", "a resposta é a e,", "a resposta é a e porque", "a resposta é a.", "a resposta é b.", "a resposta é c.", "a resposta é d.", "a resposta é e.",

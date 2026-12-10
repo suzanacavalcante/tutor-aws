@@ -62,6 +62,10 @@ pytest -q                                           # 556 passed, 10 skipped (SQ
 
 Variáveis de ambiente, lista de endpoints, testes em PostgreSQL, qualidade (`ruff`, `bandit`, `pip-audit`), estrutura de pastas e o aviso de que o banco ainda não tem migração (só `create_all`) estão no [README da study-api](study-api/README.md). Docker Compose do sistema completo ainda não existe (Fase 6).
 
+### Stack completa no Windows
+
+Para subir `study-api`, `mcp-server`, `agent-api`, Redis e Ollama e rodar o eval, siga [docs/execucao-windows.md](docs/execucao-windows.md).
+
 ### Como o sistema se comporta
 
 O [system design](docs/arquitetura/system-design.md) descreve fluxos, falhas, latência, consistência e capacidade. Ele foi **aprovado por quem responde pelo projeto em 2026-11-26, com a Fase 0.5**; as dúvidas que levantou (D-25 a D-28 em [duvidas-em-aberto.md](docs/dominio/duvidas-em-aberto.md)) foram decididas pelo Tech Lead por delegação e aprovadas por quem responde pelo projeto em 2026-11-25. Decisões de quem responde pelo projeto (DS-01 a DS-03 no documento):

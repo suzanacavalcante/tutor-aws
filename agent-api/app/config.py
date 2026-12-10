@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, field_validator
@@ -47,7 +48,7 @@ class Settings(BaseSettings):
     )
     memory_embedding_dims: int = Field(default=384, ge=64, le=2_000, alias="MEMORY_EMBEDDING_DIMS")
     memory_llm_provider: str = Field(default="ollama", alias="MEMORY_LLM_PROVIDER")
-    memory_llm_model: str = Field(default="qwen2.5:7b", alias="MEMORY_LLM_MODEL")
+    memory_llm_model: str = Field(default="qwen3:8b", alias="MEMORY_LLM_MODEL")
     ollama_base_url: str = Field(default="http://127.0.0.1:11434", alias="OLLAMA_BASE_URL")
     long_memory_recall_limit: int = Field(default=5, ge=1, le=20, alias="LONG_MEMORY_RECALL_LIMIT")
     # RNF-08/RNF-11: prazo que o chamador espera; leitura está no caminho da resposta
@@ -79,12 +80,13 @@ class Settings(BaseSettings):
         default=1_000, ge=10, le=100_000, alias="LANGFUSE_MAX_QUEUE_SIZE"
     )
     app_environment: str = Field(default="local", alias="APP_ENV")
-    llm_model: str = Field(default="qwen2.5:7b", alias="LLM_MODEL")
+    llm_model: str = Field(default="qwen3:8b", alias="LLM_MODEL")
     llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0, alias="LLM_TEMPERATURE")
     llm_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0, alias="LLM_TIMEOUT_SECONDS")
     # DS-02 / D-25: Ollama local sem thinking por padrão
     llm_reasoning: bool = Field(default=False, alias="LLM_REASONING")
-    ollama_keep_alive: str | None = Field(default=None, alias="OLLAMA_KEEP_ALIVE")
+    # número vai como inteiro (segundos; -1 = sempre carregado): o Ollama recusa a string "-1"
+    ollama_keep_alive: int | str | None = Field(default=None, alias="OLLAMA_KEEP_ALIVE")
     agent_max_iterations: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_ITERATIONS")
     # Premissa da #33, não aprovada: os docs limitam iterações, não chamadas de tool
     agent_max_tool_calls: int = Field(default=6, ge=1, le=20, alias="AGENT_MAX_TOOL_CALLS")
@@ -127,6 +129,16 @@ class Settings(BaseSettings):
                 self.langfuse_host,
             )
         )
+
+    @field_validator("ollama_keep_alive")
+    @classmethod
+    def _parse_ollama_keep_alive(cls, value: int | str | None) -> int | str | None:
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        if re.fullmatch(r"-?[0-9]+", cleaned):
+            return int(cleaned)
+        return cleaned or None
 
     @field_validator("memory_database_url")
     @classmethod

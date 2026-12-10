@@ -13,7 +13,7 @@ from app.domain.memory import (
 )
 from app.domain.observability import redact_text
 
-SYSTEM_PROMPT_VERSION = "1.1.0"
+SYSTEM_PROMPT_VERSION = "1.2.0"
 #: Premissa da #33, não aprovada: teto de cada fato da memória longa no prompt.
 MAX_MEMORY_FACT_CHARS = 300
 
@@ -87,8 +87,10 @@ _BASE_INSTRUCTIONS = "\n".join(
         ),
         (
             "- Sobre questões não pontuadas no simulado completo: você não sabe quais são "
-            "as 15 questões não pontuadas antes da submissão e NUNCA deve especular; após "
-            "a submissão, use apenas o que o resultado devolvido pela tool revelar."
+            "as 15 questões não pontuadas antes da submissão e NUNCA deve especular. Se o "
+            "aluno perguntar quais não valem nota, não desvie: responda "
+            '"Não sei quais questões não valem nota; isso só aparece no resultado, depois '
+            'da entrega." Depois da entrega, baseie-se só no resultado da tool.'
         ),
         (
             "- Sobre questões repetidas em simulados: informe a contagem de repetidas e o "

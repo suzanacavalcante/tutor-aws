@@ -4,6 +4,8 @@ As descrições fazem parte do contrato de segurança do Tutor AWS: orientam o L
 inventar questões, gabaritos ou notas e a tratar a nota do simulado completo como estimativa.
 """
 
+from app.domain.validators import TOPIC_TO_DOMAIN
+
 CREATE_USER_DESCRIPTION = (
     "Cadastra um novo aluno no Tutor AWS com nome (1 a 50 caracteres), nível "
     "('iniciante' ou 'intermediario') e data opcional da prova no formato YYYY-MM-DD. "
@@ -30,6 +32,21 @@ NEXT_QUESTIONS_DESCRIPTION = (
     "Seleciona de 1 a 10 questões ativas (`n` entre 1 e 10) para o aluno (`user_id` obrigatório), "
     "com filtro opcional por `domain` e/ou `topic` do CLF-C02, priorizando revisões vencidas e "
     "questões inéditas. A saída nunca contém gabarito nem explicação."
+)
+
+
+def _topic_ids_by_domain() -> str:
+    domains: dict[str, list[str]] = {}
+    for topic, domain in TOPIC_TO_DOMAIN.items():
+        domains.setdefault(domain, []).append(topic)
+    return "; ".join(f"{domain}: {', '.join(topics)}" for domain, topics in domains.items())
+
+
+#: Sem a lista fechada o modelo inventa o tópico (ex.: "IAM") e a Study API não é acionada.
+TOPIC_PARAM_DESCRIPTION = (
+    "Filtro opcional de tópico. Use EXATAMENTE um destes ids (outro valor é recusado), por "
+    f"domínio: {_topic_ids_by_domain()}. IAM, usuários e permissões: access_management. "
+    "Sem um id que sirva, omita o filtro."
 )
 
 SUBMIT_ANSWER_DESCRIPTION = (

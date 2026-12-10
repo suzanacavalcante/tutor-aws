@@ -47,6 +47,7 @@ from app.mcp.descriptions import (
     START_MOCK_EXAM_DESCRIPTION,
     SUBMIT_ANSWER_DESCRIPTION,
     SUBMIT_MOCK_EXAM_DESCRIPTION,
+    TOPIC_PARAM_DESCRIPTION,
     UPDATE_USER_DESCRIPTION,
 )
 
@@ -195,7 +196,7 @@ def create_mcp_server(
         ] = None,
         topic: Annotated[
             str | None,
-            Field(description="Filtro opcional de tópico da lista fechada do exam_spec (D-12)."),
+            Field(description=TOPIC_PARAM_DESCRIPTION),
         ] = None,
     ) -> list[dict[str, Any]] | dict[str, Any]:
         err = validate_next_questions_args(user_id, n, domain, topic)

@@ -14,12 +14,14 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any
+from unittest.mock import MagicMock
 
 import httpx
 import pytest
 
 from app.application.use_cases import StudyApiGateway
 from app.config import Settings
+from app.domain.validators import TOPIC_TO_DOMAIN, validate_next_questions_args
 from app.infrastructure.study_api_client import HttpxStudyApiClient
 from app.mcp.server import EXPECTED_TOOL_NAMES, create_mcp_server
 
@@ -311,3 +313,21 @@ def test_create_asgi_app_factory_compoe_aplicacao_uvicorn() -> None:
     paths = {getattr(route, "path", "") for route in app.routes}
     assert "/health" in paths
     assert "/mcp" in paths
+
+
+def test_next_questions_informa_os_topicos_validos_ao_modelo() -> None:
+    """#124: sem a lista o modelo inventa o tópico (ex.: "IAM") e nenhuma questão sai."""
+    srv = create_mcp_server(StudyApiGateway(MagicMock()))
+    tool = next(t for t in asyncio.run(srv.list_tools()) if t.name == "next_questions")
+    topic_help = tool.inputSchema["properties"]["topic"]["description"]
+    for topic_id in TOPIC_TO_DOMAIN:
+        assert topic_id in topic_help, topic_id
+    assert "IAM" in topic_help
+
+
+def test_topico_invalido_devolve_os_valores_aceitos() -> None:
+    message = validate_next_questions_args("u-1", 1, None, "IAM")
+    assert message is not None
+    assert "'IAM'" in message
+    for topic_id in TOPIC_TO_DOMAIN:
+        assert topic_id in message

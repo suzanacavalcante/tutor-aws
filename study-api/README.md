@@ -25,7 +25,7 @@ Por variáveis de ambiente (ou um arquivo `.env` no diretório de execução; `.
 
 | Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
-| `DATABASE_URL` | sim | nenhum | URL SQLAlchemy do banco. Sem ela a aplicação não sobe. Exemplos: `postgresql+psycopg://study_app:senha@localhost:5432/study` (produção/Compose), `sqlite:///./study.db` (desenvolvimento local) |
+| `DATABASE_URL` | sim | nenhum | URL SQLAlchemy do banco. Sem ela a aplicação não sobe. Exemplos: `postgresql+psycopg://study_app:senha@127.0.0.1:5432/study` (produção/Compose), `sqlite:///./study.db` (desenvolvimento local) |
 | `QUESTION_LANG` | não | `en` | Reservada; ainda sem efeito (nada em `app/` a usa) |
 | `TUTOR_LANG` | não | `pt-BR` | Reservada; ainda sem efeito (nada em `app/` a usa) |
 | `LOG_LEVEL` | não | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL` |
@@ -97,7 +97,7 @@ Estado medido no fechamento (2026-12-02) e reconfirmado na atualização desta d
 Os **10 testes pulados** (8 antes da #85, mais 2 de `test_bank_report_postgres.py`) são de concorrência e de snapshot, que dependem do comportamento do PostgreSQL (deadlock, `ON CONFLICT`, índice parcial, `REPEATABLE READ`). Eles só rodam com `DATABASE_URL` de um PostgreSQL (a QA os rodou em Postgres 16 e eles passaram, na revisão do PR #103):
 
 ```bash
-export DATABASE_URL="postgresql+psycopg://postgres:senha@localhost:5432/banco_de_teste"
+export DATABASE_URL="postgresql+psycopg://postgres:senha@127.0.0.1:5432/banco_de_teste"
 pytest tests/integration/test_serve_concorrente_postgres.py \
        tests/integration/test_mock_exam_concorrencia_postgres.py \
        tests/integration/test_progress_snapshot_postgres.py \

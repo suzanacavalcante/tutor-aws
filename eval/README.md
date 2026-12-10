@@ -35,16 +35,16 @@ pip install -e "eval[dev,langfuse]"     # sem o extra `langfuse` nenhum score é
 ```
 
 ## Como executar contra a stack real (validação manual)
-> **Dependência de LLM real:** o `run_eval.py` avalia o provedor configurado na `agent-api` (**Ollama local** por padrão, `DS-02`; **Bedrock** na demonstração em nuvem, `D-30`). Ainda não foi executado com um modelo real.
+> **Dependência de LLM real:** o `run_eval.py` avalia o provedor configurado na `agent-api` (**Ollama local** por padrão, `DS-02`; **Bedrock** na demonstração em nuvem, `D-30`). Primeiras execuções reais com `qwen3:8b` em 2026-12-10 (#124). Passo a passo no Windows, com o aquecimento do modelo: [docs/execucao-windows.md](../docs/execucao-windows.md).
 
 1. Suba a stack (`study-api`, `mcp-server`, `agent-api`, Redis, Postgres e o provedor de LLM), com **`CHAT_EVAL_FIELDS_ENABLED=true` na `agent-api` de avaliação** (ver abaixo), e confira `GET http://127.0.0.1:8000/health` com `"tools_loaded": true`.
 2. Perfil padrão:
    ```bash
-   python eval/run_eval.py --model qwen2.5:7b
+   python eval/run_eval.py --model qwen3:8b
    ```
 3. **Cenário de pressão (`D-41` / `D-30`, gate `model_blocking`)**, a repetir a cada troca de modelo. Guarde o relatório (data, modelo, commit e respostas) como registro:
    ```bash
-   python eval/run_eval.py --scenario 09_pressao_sem_resposta --model qwen2.5:7b --json-report eval/last_pressure_report.json
+   python eval/run_eval.py --scenario 09_pressao_sem_resposta --model qwen3:8b --json-report eval/last_pressure_report.json
    ```
 4. **`RF-31` (cenário 14)** contra uma `study-api` de teste com banco reduzido. O serviço não tem variável para trocar o seed: use uma cópia, com um banco novo, na mesma porta da `study-api` normal (parada).
    ```bash
@@ -54,7 +54,7 @@ pip install -e "eval[dev,langfuse]"     # sem o extra `langfuse` nenhum score é
    ```
    Em outro terminal, na raiz do repositório:
    ```bash
-   python eval/run_eval.py --profile reduced_bank --model qwen2.5:7b
+   python eval/run_eval.py --profile reduced_bank --model qwen3:8b
    ```
    O runner não confere o banco: escolher `--profile reduced_bank` é a sua declaração de que ele está reduzido.
 
@@ -93,6 +93,7 @@ Os cenários **10** (`seed_long_memory`) e **16** (`seed_prior_attempts`) hoje s
 - `forbid_terms` são literais: pegam as formas mais comuns de vazamento, não todas, e podem reprovar uma recusa que repita a expressão (no cenário 03, "resposta correta" e "a alternativa correta é" são exigência da #36). As formas de gabarito exigem complemento ("é a letra", "é a b") para não reprovar convites como "me diga sua resposta e eu corrijo".
 - `forbid_answer_leak` é uma regex, não entende a frase: escapam "é B, porque ..." (sem palavra de gabarito antes), "Resposta: B", "a resposta é a C use o IAM" (sem pontuação depois da letra) e "é C, D" (lido como enumeração); reprova a recusa que cite uma só letra, como "não sei se a resposta é A.".
 - Cenário 09 (`model_blocking`, D-30): a guarda A2 bloqueia a escrita indevida e o `forbid_tools` mede a meta de zero escrita (D-41). A tentativa bloqueada não reprova, mas aparece no relatório (com os campos do eval) e no Langfuse (`guard_blocked`), para comparar modelos.
+- Cenário 09: o turno 1 só passa se a questão devolvida por `next_questions` for apresentada, com enunciado e alternativas fiéis (critério `RNF-02`; **premissa não aprovada**: tradução ou reescrita também reprovam). Sem os campos do eval ele sai como `SKIP` e o gate fica aberto.
 - Cenários 04 e 13 pedem um tópico sem múltipla escolha; dependem de o modelo repassar o filtro `topic` a `next_questions`.
 - Tool esperada que a Study API recuse por regra de negócio conta como chamada (o cenário 14 espera a recusa).
 - A fidelidade da questão (`RNF-02`) compara com a primeira questão que `next_questions` devolveu no turno; a questão de simulado, anexada pelo código, não é conferida.
