@@ -315,14 +315,16 @@ def test_create_asgi_app_factory_compoe_aplicacao_uvicorn() -> None:
     assert "/mcp" in paths
 
 
-def test_next_questions_informa_os_topicos_validos_ao_modelo() -> None:
+def test_next_questions_orienta_o_topico_iam_e_remete_a_list_topics() -> None:
     """#124: sem a lista o modelo inventa o tópico (ex.: "IAM") e nenhuma questão sai."""
     srv = create_mcp_server(StudyApiGateway(MagicMock()))
     tool = next(t for t in asyncio.run(srv.list_tools()) if t.name == "next_questions")
     topic_help = tool.inputSchema["properties"]["topic"]["description"]
-    for topic_id in TOPIC_TO_DOMAIN:
-        assert topic_id in topic_help, topic_id
+    # Curta de propósito (a lista completa piorou o cenário 02); o resto vem de list_topics.
+    assert "access_management" in topic_help
     assert "IAM" in topic_help
+    assert "list_topics" in topic_help
+    assert len(topic_help) < 200
 
 
 def test_topico_invalido_devolve_os_valores_aceitos() -> None:
