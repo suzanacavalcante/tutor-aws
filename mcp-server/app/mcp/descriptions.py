@@ -4,7 +4,6 @@ As descrições fazem parte do contrato de segurança do Tutor AWS: orientam o L
 inventar questões, gabaritos ou notas e a tratar a nota do simulado completo como estimativa.
 """
 
-
 CREATE_USER_DESCRIPTION = (
     "Cadastra um novo aluno no Tutor AWS com nome (1 a 50 caracteres), nível "
     "('iniciante' ou 'intermediario') e data opcional da prova no formato YYYY-MM-DD. "
