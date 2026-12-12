@@ -29,7 +29,7 @@ class OllamaLLMProvider:
                 "reasoning": self._settings.llm_reasoning,
                 "client_kwargs": {"timeout": self._settings.llm_timeout_seconds},
             }
-            if self._settings.ollama_keep_alive:
+            if self._settings.ollama_keep_alive is not None:
                 kwargs["keep_alive"] = self._settings.ollama_keep_alive
             self._chat_model = ChatOllama(**kwargs)
         return self._chat_model

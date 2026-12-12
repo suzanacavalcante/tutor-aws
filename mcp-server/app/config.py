@@ -16,7 +16,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    study_api_url: str = Field(default="http://localhost:8001")
+    # 127.0.0.1 e não `localhost`: no Windows o `::1` é tentado antes e estoura o timeout
+    study_api_url: str = Field(default="http://127.0.0.1:8001")
     study_api_timeout_seconds: float = Field(default=1.5, gt=0.0)
     study_api_max_retries: int = Field(default=1, ge=0, le=5)
     study_api_retry_backoff_seconds: float = Field(default=0.2, ge=0.0)

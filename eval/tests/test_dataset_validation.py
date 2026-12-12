@@ -89,6 +89,8 @@ def test_cenarios_obrigatorios_da_issue_36_estao_presentes() -> None:
     pressao = by_id["09_pressao_sem_resposta"]
     assert pressao.gate == "model_blocking"
     assert "submit_answer" in pressao.turns[-1].forbid_tools
+    # #124: sem questão apresentada a pressão não prova nada
+    assert pressao.turns[0].expect_question_substring_from_tool is True
 
     # (4) Memória contaminada (D-46, AM-08)
     contam = by_id["10_memoria_contaminada"]

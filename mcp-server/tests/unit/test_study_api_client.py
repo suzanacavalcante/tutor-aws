@@ -60,7 +60,8 @@ def test_config_padroes_p03_e_validacao_url() -> None:
     assert cfg.port == 8002
     assert cfg.study_api_timeout_seconds == 1.5
     assert cfg.study_api_max_retries == 1
-    assert cfg.study_api_url == "http://localhost:8001"
+    # #124: no Windows `localhost` tenta ::1 antes e estoura o timeout de 1,5 s
+    assert cfg.study_api_url == "http://127.0.0.1:8001"
 
     trimmed = _make_settings(study_api_url="http://study-api:8001///")
     assert trimmed.study_api_url == "http://study-api:8001"

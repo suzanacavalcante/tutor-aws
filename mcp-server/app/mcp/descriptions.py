@@ -32,6 +32,14 @@ NEXT_QUESTIONS_DESCRIPTION = (
     "questões inéditas. A saída nunca contém gabarito nem explicação."
 )
 
+
+#: Curta de propósito: a lista completa dos ids na descrição derrubou o cenário 02 (#124, PR #126).
+#: Os ids válidos vêm de `list_topics` e da mensagem de erro do tópico inválido.
+TOPIC_PARAM_DESCRIPTION = (
+    "Filtro opcional de tópico (id do exam_spec; veja `list_topics`). "
+    "IAM, usuários e permissões: access_management."
+)
+
 SUBMIT_ANSWER_DESCRIPTION = (
     "Use SEMPRE para corrigir; NUNCA diga se a resposta está certa sem chamar esta tool. "
     "Registra e corrige a resposta do aluno (`user_id`, `question_id` e `selected` com letras) "

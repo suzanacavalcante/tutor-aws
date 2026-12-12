@@ -3,7 +3,7 @@
 - **Status:** Fase 3 implementada (issue #35), aguardando aprovação de quem responde pelo projeto; as premissas das seções 7.4 e 8.4 não estão aprovadas.
 - **Data:** 2026-12-08
 - **Bounded context:** Conversa (BC-02; ver [contextos-delimitados.md](../dominio/contextos-delimitados.md))
-- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha de transporte, repetindo só leituras (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.1.0`) (issue #33; RF-15 parcial, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
+- **Requisitos atendidos até agora:** memória curta no Redis atrás da porta `ShortMemory`, vínculo `thread_id ↔ user_id`, estado da guarda A1, rascunho do simulado por `(user_id, mock_exam_id)` e política fail-closed (`DS-03`) (issue #29; RF-17 parcial, RF-29 parcial, RNF-11 parcial, RNF-21, RNF-22, RNF-24, D-27, D-34, D-44, D-48, INV-44, INV-59, INV-65); memória longa com Mem0 OSS + `pgvector` atrás da porta `LongMemory`, filtro anti-gabarito (`FN-02`), inicialização preguiçosa, degradação graciosa (`RNF-08`) e procedimento de manutenção/exclusão (`D-46`, `RNF-30`) (issue #30; RF-18 parcial, RNF-08, RNF-30, D-21, Q-05, INV-45); observabilidade opcional com Langfuse v2 (`langfuse==2.60.10`, `<3`), handler nulo sem chaves, um trace por turno, eventos `guard_blocked` e `S2` (modo registro) no trace e no log, mascaramento do que sai pela rede e `flush`/`shutdown` com prazo (issue #31; RNF-08, RNF-18 parcial, ADR-0007, ADR-0013); carga não bloqueante das tools MCP via `langchain-mcp-adapters` (`streamable_http`) com retry/backoff, `tools_loaded` no `/health`, `503` em `/chat` e `GET /progress/{user_id}` enquanto não carregado, chamada direta fora do laço do LLM (`get_progress`, `submit_mock_exam`) e recarga *single-flight* no primeiro uso com falha de transporte, repetindo só leituras (issue #32; RNF-10 parcial, RNF-19 parcial, D-20, ADR-0012, ADR-0014); grafo LangGraph `StateGraph` de 3 nós (`recall → agent → remember`), porta `LLMProvider` com adaptador Ollama local sem thinking (`DS-02`, `D-25`), guardas A1/A2/S2 (`ADR-0013`, `ADR-0017`), envio de simulado montado pelo código (`ADR-0014`), modo cadastro (`D-01`, `INV-58`) e system prompt versionado em pt-BR (`v1.2.0`) (issue #33; RF-15 parcial, RF-16 parcial, RF-31/RF-32/RF-35/RN-10 no prompt, RNF-02/RNF-05 parciais, INV-45/46/47/49/58); endpoints HTTP (`/chat`, `/history/{thread_id}`, `/progress/{user_id}`, `/health`), vínculo único do `thread_id` no modo cadastro (`INV-65`), `remember` em segundo plano, tarefa periódica de 30 s (`ZSET` + `Clock` injetável) enviando simulados completos vencidos (`ADR-0014`, `D-49`), CORS explícito e erros padronizados `404`/`422`/`502`/`503` (issue #34; RF-15, RF-17, RF-20 parcial, RF-29 parcial, RNF-04, RNF-12 parcial, RNF-19 parcial, INV-48/58/65).
 
 ## 1. Responsabilidade do serviço
 
@@ -231,7 +231,7 @@ O grafo (7) usa os callbacks e registra os eventos de guarda; a aplicação cria
 | `LANGFUSE_TIMEOUT_SECONDS` | 3 | cada requisição de envio (1 tentativa) |
 | `LANGFUSE_SHUTDOWN_TIMEOUT_SECONDS` | 3 | espera de `flush()` e de `shutdown()` |
 | `LANGFUSE_MAX_QUEUE_SIZE` | 1000 | eventos na fila de envio; cheia, o SDK descarta |
-| `APP_ENV`, `LLM_MODEL` | `local`, `qwen2.5:7b` | tags `env:` e `model:` |
+| `APP_ENV`, `LLM_MODEL` | `local`, `qwen3:8b` | tags `env:` e `model:` |
 
 ### 5.2 Um cliente, um trace por turno, eventos de guarda
 
@@ -329,7 +329,9 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 
 ### 7.1 Estrutura e exceção arquitetural (`D-38`)
 - **`app/domain/guards.py` (só stdlib):** parser conservador de alternativas explícitas (`parse_explicit_choices`: a mensagem inteira precisa ser a resposta), avaliação determinística do nó de guarda (`evaluate_tool_call` cobrindo A1, sobrescrita única de `user_id`, `n=1` em `next_questions`, A2 de 4 testes em `submit_answer` e montagem de `submit_mock_exam` a partir do rascunho no Redis) e detector S2 em modo `log_only` (`detect_s2_answer_leak`).
-- **`app/domain/prompt.py` (só stdlib):** system prompt versionado (`SYSTEM_PROMPT_VERSION = "1.1.0"`) em pt-BR; cada fato da memória longa passa por `redact_text` (`AM-16`), é achatado numa linha e truncado, para não forjar seção do prompt (`AM-08`).
+- **Questões não pontuadas (#124):** com simulado em andamento, o prompt ganha um lembrete para começar a resposta com "Não sei quais questões não valem nota". É instrução ao modelo, não garantia do código.
+- **Modelo local e `keep_alive` (#124):** `LLM_MODEL` e `MEMORY_LLM_MODEL` têm padrão `qwen3:8b`. `OLLAMA_KEEP_ALIVE` só com dígitos (ex.: `-1`, `300`) vai ao Ollama como inteiro (segundos; `-1` mantém o modelo carregado), porque ele recusa a string `"-1"` com HTTP 400; com unidade (`-1m`, `5m`) segue como texto; vazio não é enviado.
+- **`app/domain/prompt.py` (só stdlib):** system prompt versionado (`SYSTEM_PROMPT_VERSION = "1.2.0"`) em pt-BR; cada fato da memória longa passa por `redact_text` (`AM-16`), é achatado numa linha e truncado, para não forjar seção do prompt (`AM-08`).
 - **`app/domain/mock_flow.py` e `text.py` (só stdlib):** navegação no simulado (D-03), contagem de questões em branco e apresentação da questão pelo código.
 - **`app/application/tutor_graph.py`:** `StateGraph` de 3 nós (`recall → agent → remember`). Exceção documentada em `tests/architecture/test_dependencies.py`: apenas este arquivo em `app/application/` pode importar `langgraph` e `langchain_core`.
 - **`app/infrastructure/ollama_llm.py`:** adaptador `OllamaLLMProvider` implementando `LLMProvider` com `ChatOllama(..., reasoning=False)` por padrão (`DS-02`, `D-25`).
@@ -363,7 +365,7 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 
 | Pendência | Onde resolver |
 |---|---|
-| Avaliar comportamento real do system prompt e guardas com Ollama (`qwen2.5:7b`) nos cenários BDD (pressão, injeção, simulado recusado, não pontuadas, reporte). | #36 a #38 |
+| Avaliar comportamento real do system prompt e guardas com Ollama (`qwen3:8b`) nos cenários BDD (pressão, injeção, simulado recusado, não pontuadas, reporte). | #36 a #38 |
 | Aprovar ou ajustar as premissas da seção 7.4. | Quem responde pelo projeto |
 | `num_ctx` do Ollama não é configurado; medir se o contexto padrão comporta o prompt e o histórico. | #36 a #38 |
 
@@ -439,7 +441,7 @@ Os 6 avisos de `langgraph==0.6.11`, `langgraph-checkpoint==3.0.1` e `langgraph-s
 
 | Pendência | Onde resolver |
 |---|---|
-| Medir a latência real da Fase 3 com Ollama (`qwen2.5:7b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). Não medida na #35. | Proposta: Fase 6 (destino a decidir por quem responde pelo projeto) |
+| Medir a latência real da Fase 3 com Ollama (`qwen3:8b`, `OLLAMA_KEEP_ALIVE=-1`): meta p95 ≤ 10 s (1 aluno, teto 30 s) e relatório com 3 alunos simultâneos (`D-25`, `D-28`). Não medida na #35. | Proposta: Fase 6 (destino a decidir por quem responde pelo projeto) |
 | Redis real (`ZSET`, falhas intermitentes), PostgreSQL e Ollama não exercitados; a imagem foi construída e executada isolada (seção 10), não no Compose. | Fase 6 (#44) |
 
 ## 9. Sequência de um turno completo (`POST /chat`)
@@ -461,7 +463,7 @@ sequenceDiagram
     API->>Graph: invoke_turn(run_remember=False)
     Graph->>Mem0: recall(user_id, message) (fail-open RNF-08)
     Mem0-->>Graph: pistas (ou [])
-    Graph->>LLM: system prompt (v1.1.0) + tools filtradas pela A1
+    Graph->>LLM: system prompt (v1.2.0) + tools filtradas pela A1
     LLM-->>Graph: AIMessage (tool_calls)
     Graph->>Guard: evaluate_tool_call (sobrescreve user_id, valida A2 / monta simulado)
     Guard->>MCP: ainvoke(sanitized_args)
@@ -481,7 +483,7 @@ sequenceDiagram
 - **Verificado na imagem (Docker no WSL, sem as dependências no ar):** `.env` e `.pyc` colocados em subpastas do contexto ficam fora; processo como `appuser` sem escrita em `/app`; `HEALTHCHECK` `healthy`; `/health` `200` `degraded`; `docker stop` com saída 0.
 - **Para o Compose (#44):** o modelo do `fastembed` é baixado em execução; prever volume ou cache.
 - **O que NÃO foi testado contra infraestrutura real na Fase 3 (validar manualmente na Fase 4 / Fase 6):**
-  1. **LLM real (Ollama `qwen2.5:7b`):** todos os testes da Fase 3 rodaram com LLM fake (`RNF-17`). Validar com Ollama ativo (`OLLAMA_KEEP_ALIVE=-1`) nos cenários BDD da Fase 4 (#36 a #38) e medir a latência real (`D-25`/`D-28`: meta p95 ≤ 10 s com 1 aluno, teto 30 s; reportar 3 alunos simultâneos).
+  1. **LLM real (Ollama `qwen3:8b`):** todos os testes da Fase 3 rodaram com LLM fake (`RNF-17`). Validar com Ollama ativo (`OLLAMA_KEEP_ALIVE=-1`) nos cenários BDD da Fase 4 (#36 a #38) e medir a latência real (`D-25`/`D-28`: meta p95 ≤ 10 s com 1 aluno, teto 30 s; reportar 3 alunos simultâneos).
   2. **Mem0 + PostgreSQL/`pgvector` reais:** validar recall em pt-BR (`Q-05`), persistência da coleção `tutor_aws_memories` no banco `memory` com usuário `memory_app` e exclusão completa (`RNF-30`).
   3. **Langfuse v2 real (`2.95.11`):** validar traces, spans, tokens, tags e eventos `guard_blocked`/`s2_answer_leak_suspected` na UI local (`http://127.0.0.1:3000`, seção 5.6).
   4. **Redis 7 real (`EXPIRE ... GT`, `ZSET`, `rediss://` TLS):** validar persistência real, atomicidade e tarefa periódica de 30 s contra Redis 7 no Compose (#44).

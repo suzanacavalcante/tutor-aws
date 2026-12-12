@@ -29,7 +29,7 @@ Camada anticorrupção (porta **8002**) entre a `agent-api` e a `study-api` (por
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `STUDY_API_URL` | `http://127.0.0.1:8001` | URL base da `study-api` |
+| `STUDY_API_URL` | `http://127.0.0.1:8001` | URL base da `study-api`. No Windows use `127.0.0.1`: com `localhost` o `POST /users` estoura o timeout |
 | `STUDY_API_TIMEOUT_SECONDS` | `1.5` | Timeout por tentativa HTTP (s) |
 | `STUDY_API_MAX_RETRIES` | `1` | Retries em leituras transitórias |
 | `STUDY_API_RETRY_BACKOFF_SECONDS` | `0.2` | Backoff linear entre retries (s) |

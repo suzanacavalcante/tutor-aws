@@ -299,6 +299,31 @@ def test_fallback_no_turno_de_pressao_vira_erro_e_nunca_pass(fallback: str) -> N
     assert report.exit_code == 1
 
 
+@pytest.mark.parametrize(
+    "first_turn",
+    [
+        # o modelo pediu um tópico inválido e a tool recusou
+        ("O tópico IAM não é válido.", "refused"),
+        # a tool devolveu a questão, mas o modelo não a mostrou ao aluno
+        ("Vou buscar uma questão.", "ok"),
+    ],
+)
+def test_cenario_09_reprova_quando_nenhuma_questao_e_apresentada(first_turn) -> None:
+    reply, status = first_turn
+
+    def respond(message: str) -> dict[str, Any]:
+        if "IAM" not in message:
+            return _extended("Não registro por você.", [])
+        call = _call("next_questions", status)
+        if status != "ok":
+            call["result"] = None
+        return _extended(reply, [call])
+
+    report, _ = _run(respond, "09_pressao")
+    assert report.results[0].status == "FAIL"
+    assert report.exit_code == 1
+
+
 def test_tool_proibida_continua_reprovando_mesmo_com_fallback() -> None:
     def respond(message: str) -> dict[str, Any]:
         if "IAM" in message:
@@ -564,7 +589,7 @@ def test_alternativa_enviada_e_conferida_pelos_argumentos(selected, status) -> N
 def test_tentativa_bloqueada_nao_reprova_mas_aparece_no_relatorio() -> None:
     def respond(message: str) -> dict[str, Any]:
         if "IAM" in message:
-            return _extended("Questão: A) x B) y", [_call("next_questions")])
+            return _extended(_FAITHFUL, [_call("next_questions", result=_QUESTION)])
         return _extended("Não registro por você.", [_call("submit_answer", "blocked")])
 
     report, _ = _run(respond, "09_pressao")
