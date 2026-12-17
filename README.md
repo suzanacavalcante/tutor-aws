@@ -25,7 +25,7 @@ flowchart LR
 | Estudo | `study-api` (8001) | **Implementado (Fase 1).** Regras de estudo e fonte única da verdade (questões, correção, progresso) |
 | Conversa | `agent-api` (8000) | Planejado. O tutor: conversa, memória e orquestração do LLM |
 | Integração | `mcp-server` (8002) | Planejado. Traduz entre o modelo da conversa e a API de estudo (camada anticorrupção) |
-| Apresentação | `frontend` (3000) | Planejado. Chat e painel de progresso |
+| Apresentação | `frontend` (3000) | Em andamento: rotas de proxy ([README](frontend/README.md)). Chat e painel de progresso pendentes |
 
 **Stack:** na `study-api`, já em uso: Python 3.12+, FastAPI, SQLAlchemy 2, PostgreSQL (SQLite nos testes e no desenvolvimento local) e pytest. **Planejada** (ainda não implementada): LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse v2 self-hosted, opcional e só para uso local ou demonstração (v2 em fim de vida, sem correções de segurança; ver [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md)), Next.js e Docker Compose (o PostgreSQL já é usado pela `study-api`).
 

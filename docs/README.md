@@ -15,6 +15,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [arquitetura/cloud-aws.md](arquitetura/cloud-aws.md) | Implantação na AWS: mapa de serviços (com alternativas), segurança, região, Bedrock, custo por ambiente (proposta; não aplicada) |
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`); existe o [LLD da study-api](lld/study-api.md) (LLD concluído; fechamento da fase aguarda aprovação) |
+| [lld/frontend.md](lld/frontend.md) | LLD do frontend (em andamento: scaffold e rotas de proxy, #39) |
 | [execucao-windows.md](execucao-windows.md) | Passo a passo para subir a stack e rodar o eval no Windows |
 | [banco-de-questoes.md](banco-de-questoes.md) | Guia para adicionar e corrigir questões em `study-api/seed/questions.json` |
 | [../study-api/README.md](../study-api/README.md) | Como instalar, configurar, rodar e testar a study-api (único serviço implementado) |
