@@ -80,6 +80,14 @@ describe("GET /api/progress", () => {
     expect(response.status).toBe(504);
   });
 
+  it("não devolve cabeçalhos de CORS, nem os da agent-api", async () => {
+    mockFetch(async () => jsonResponse(200, PROGRESS, { "access-control-allow-origin": "*" }));
+
+    const response = await route.GET(progressRequest("?user_id=x"));
+
+    expect([...response.headers.keys()].filter((name) => name.startsWith("access-control-"))).toEqual([]);
+  });
+
   it("só expõe GET", () => {
     expect(Object.keys(route).filter((name) => /^[A-Z]+$/.test(name))).toEqual(["GET"]);
   });

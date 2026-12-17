@@ -1,6 +1,8 @@
 // Adaptador de saída para a agent-api. Só os route handlers o importam (roda no servidor):
 // `AGENT_API_URL` não tem o prefixo `NEXT_PUBLIC_` e por isso não entra no bundle (RNF-07).
 
+import type { AgentApiResult } from "@/lib/agent-api-result";
+
 const DEFAULT_URL = "http://127.0.0.1:8000";
 
 export const TIMEOUTS = {
@@ -9,12 +11,6 @@ export const TIMEOUTS = {
   // acima dos 15 s que a agent-api espera do mcp-server
   progress: { env: "AGENT_API_PROGRESS_TIMEOUT_MS", ms: 20_000 },
 } as const;
-
-export type AgentApiResult =
-  | { kind: "response"; status: number; body: unknown }
-  | { kind: "timeout" }
-  | { kind: "unavailable" }
-  | { kind: "misconfigured" };
 
 function baseUrl(): string | null {
   const raw = process.env.AGENT_API_URL?.trim() || DEFAULT_URL;

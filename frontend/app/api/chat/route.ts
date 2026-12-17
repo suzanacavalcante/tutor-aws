@@ -4,7 +4,7 @@ import { parseChatRequest } from "@/lib/validation";
 
 import { fail, relay, requestIdFrom } from "../_shared/http";
 
-// 32 mil caracteres escapados em JSON cabem com folga
+// 32 mil caracteres em UTF-8 (até 4 bytes cada) cabem com folga
 const MAX_BODY_BYTES = 256 * 1024;
 
 export async function POST(request: Request): Promise<Response> {

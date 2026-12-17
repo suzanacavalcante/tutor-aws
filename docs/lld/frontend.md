@@ -12,13 +12,13 @@ Exibir o chat e o painel de progresso e repassar as chamadas à `agent-api`. O n
 
 | Camada | Arquivos | Conteúdo |
 |---|---|---|
-| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts` | Tipos dos contratos (`ChatResponse`, `Progress`), validação do pedido e conferência da resposta. Sem `react` nem `next` |
+| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts`, `lib/agent-api-result.ts` | Tipos dos contratos (`ChatResponse`, `Progress`) e do resultado da chamada (`AgentApiResult`), validação do pedido e conferência da resposta. Sem `react` nem `next` |
 | `infrastructure` | `infrastructure/agent-api.ts` | Chamada HTTP à `agent-api`: endereço, prazos, sem retry |
 | `api` | `app/api/{chat,progress}/route.ts`, `app/api/_shared/http.ts`, `app/layout.tsx`, `app/page.tsx` | Route handlers (entrada HTTP, tradução de erros) e interface. A página é provisória |
 
 `application/` e `components/` ainda não existem (sob demanda).
 
-**Pendente para a #42:** os route handlers importam `infrastructure/`, o que a regra 3 do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) só permite à raiz de composição. No Next não há `main`, então a proposta é tratar `app/api/**/route.ts` como essa raiz ao escrever o `no-restricted-imports` (D-24). Não está aprovada. A tabela da D-38 também descreve a `infrastructure` do frontend como o cliente das rotas de proxy e o armazenamento no navegador; o cliente da `agent-api`, que roda no servidor, foi colocado na mesma pasta.
+**Pendente para a #42:** os `route.ts` (e só eles) importam `infrastructure/`, o que a regra 3 do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) só permite à raiz de composição. No Next não há `main`, então a proposta é tratar `app/api/**/route.ts` como essa raiz ao escrever o `no-restricted-imports` (D-24). Não está aprovada. A tabela da D-38 também descreve a `infrastructure` do frontend como o cliente das rotas de proxy e o armazenamento no navegador; o cliente da `agent-api`, que roda no servidor, foi colocado na mesma pasta.
 
 ## 3. Modelo de dados
 
@@ -26,7 +26,7 @@ Sem banco e sem estado no servidor. O armazenamento no navegador (`user_id`, `th
 
 ## 4. Contratos
 
-Toda resposta das duas rotas é JSON, com `Cache-Control: no-store` e `X-Request-ID` (o recebido, se válido, ou um novo, repassado à `agent-api`: PS-10). Erro é sempre `{"detail": "texto"}`. Não há rota para `GET /history` (D-22).
+Toda resposta dos handlers (`POST /api/chat` e `GET /api/progress`) é JSON, com `Cache-Control: no-store` e `X-Request-ID` (o recebido, se válido, ou um novo, repassado à `agent-api`: PS-10). Erro dos handlers é sempre `{"detail": "texto"}`. Método não suportado recebe a resposta padrão do Next (405, ou 204 no `OPTIONS`), sem corpo e sem esses cabeçalhos. Não há rota para `GET /history` (D-22).
 
 ### 4.1 `POST /api/chat`
 
@@ -68,9 +68,11 @@ Os erros 5xx vão ao log em uma linha JSON com rota, `request_id`, tipo e status
 
 Os dois prazos são premissa da #39, **não aprovada**.
 
+O prazo do chat não cobre com folga o pior caso: a agent-api pode chamar o MCP antes do turno de 30 s. Num 504, o turno pode ter sido concluído e gravado nela.
+
 ## 8. Testes
 
-`npm test` (Vitest, `fetch` simulado): 48 testes das duas rotas (repasse, validação, status, prazos, erros sem vazamento, `X-Request-ID`). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
+`npm test` (Vitest, `fetch` simulado): 55 testes das duas rotas (repasse, validação, status, prazos, erros e log sem vazamento, sem cabeçalhos de CORS, métodos exportados, `X-Request-ID`). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
 
 O ESLint usa `typescript-eslint`, `@next/eslint-plugin-next` e `react-hooks` em vez do `eslint-config-next`, cujos plugins de React não aceitam o ESLint 10 (o 9 está sem suporte). O TypeScript fica em 6.0: o `typescript-eslint` ainda não aceita o 7.
 

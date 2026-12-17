@@ -1,4 +1,4 @@
-import type { AgentApiResult } from "@/infrastructure/agent-api";
+import type { AgentApiResult } from "@/lib/agent-api-result";
 import { isRecord } from "@/lib/validation";
 
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/; // mesma regra da agent-api (PS-10)

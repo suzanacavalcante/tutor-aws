@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { POST } from "@/app/api/chat/route";
+import * as route from "@/app/api/chat/route";
 
 import { jsonResponse, mockFetch, THREAD_ID } from "./helpers";
 
+const { POST } = route;
 const REPLY = { thread_id: THREAD_ID, reply: "Olá", tools_used: ["next_questions"] };
 
 function chatRequest(body: unknown, headers: Record<string, string> = {}): Request {
@@ -194,5 +195,58 @@ describe("POST /api/chat", () => {
     expect(kept.headers.get("x-request-id")).toBe("abc-123");
     expect(new Headers(fetchMock.mock.calls[0]![1].headers).get("x-request-id")).toBe("abc-123");
     expect(replaced.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("só expõe POST", () => {
+    expect(Object.keys(route).filter((name) => /^[A-Z]+$/.test(name))).toEqual(["POST"]);
+  });
+
+  it.each([200, 503])("não devolve cabeçalhos de CORS, nem os da agent-api: %i", async (status) => {
+    mockFetch(async () => jsonResponse(status, REPLY, { "access-control-allow-origin": "*" }));
+
+    const response = await POST(chatRequest({ message: "oi" }, { origin: "http://outro.test" }));
+
+    expect([...response.headers.keys()].filter((name) => name.startsWith("access-control-"))).toEqual([]);
+  });
+
+  it("aceita detail de 500 caracteres e troca o de 501 pela mensagem genérica", async () => {
+    mockFetch(async () => jsonResponse(422, { detail: "a".repeat(500) }));
+    const atLimit = await POST(chatRequest({ message: "oi" }));
+    mockFetch(async () => jsonResponse(422, { detail: "a".repeat(501) }));
+    const overLimit = await POST(chatRequest({ message: "oi" }));
+
+    expect((await atLimit.json()).detail).toBe("a".repeat(500));
+    expect(overLimit.status).toBe(422);
+    expect((await overLimit.json()).detail).not.toContain("aaa");
+  });
+
+  it.each([
+    [
+      "erro da agent-api",
+      async () => jsonResponse(500, "corpo-secreto http://agent-api.interna:8000"),
+      { error: "upstream_error", upstream_status: 500 },
+    ],
+    [
+      "agent-api fora do ar",
+      async (): Promise<Response> => {
+        throw new TypeError("ECONNREFUSED agent-api.interna");
+      },
+      { error: "unavailable" },
+    ],
+  ])("loga só metadados, sem URL, user_id nem mensagem: %s", async (_nome, upstream, expected) => {
+    mockFetch(upstream);
+
+    await POST(chatRequest({ message: "mensagem-secreta", user_id: "aluno-secreto" }, { "x-request-id": "req-1" }));
+
+    const calls = vi.mocked(console.error).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toHaveLength(1);
+    expect(JSON.parse(String(calls[0]![0]))).toEqual({
+      level: "error",
+      service: "frontend",
+      route: "/api/chat",
+      request_id: "req-1",
+      ...expected,
+    });
   });
 });

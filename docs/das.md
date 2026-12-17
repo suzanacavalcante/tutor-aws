@@ -263,7 +263,7 @@ O texto de `requisitos.md` (P-10 e a frase depois da tabela da seção 6) foi co
 | 2 | mcp-server | concluída com ressalvas | 2026-12-05 | Aguardando aprovação. Implementado e testado: 205 testes passando (unitários, contrato das 11 tools com `report_question` da #86 / ADR-0017, defesa em profundidade anti-vazamento e fitness functions AST), cobertura de 96%, `ruff`/`bandit`/`pip-audit` limpos e `Dockerfile` não-root, sem `docker build`/`run` nem integração real com a `study-api` (Fase 6) ([LLD, seção 5](lld/mcp-server.md#5-fechamento-da-fase-2-testes-cobertura-e-análise-estática-issue-28)). A aprovação em [seção 7](#7-aprovação-por-fase) segue pendente |
 | 3 | agent-api | em andamento | 2026-12-07 | Iniciada pela #29 (memória curta com Redis, vínculo `INV-65`, estado A1 e rascunho de simulado `ADR-0014`/`INV-59`): 69 testes passando e 93% de cobertura após a revisão do PR #113, sem Redis real |
 | 4 | eval (E2E com BDD) | não iniciada | | |
-| 5 | frontend | em andamento | 2026-12-17 | #39: scaffold e rotas de proxy, 48 testes, `lint`, `typecheck`, `build` e `npm audit` sem achados ([LLD](lld/frontend.md)); chat (#40), painel (#41) e fechamento (#42) pendentes |
+| 5 | frontend | em andamento | 2026-12-17 | #39: scaffold e rotas de proxy, 55 testes, `lint`, `typecheck`, `build` e `npm audit` sem achados ([LLD](lld/frontend.md)); chat (#40), painel (#41) e fechamento (#42) pendentes |
 | 6 | docker-compose e segurança | não iniciada | | |
 | 6.5 | Infra como código (AWS, não aplicada) | não iniciada | | |
 | 7 | README | não iniciada | | |

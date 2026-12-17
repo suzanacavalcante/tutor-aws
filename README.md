@@ -27,7 +27,7 @@ flowchart LR
 | Integração | `mcp-server` (8002) | Planejado. Traduz entre o modelo da conversa e a API de estudo (camada anticorrupção) |
 | Apresentação | `frontend` (3000) | Em andamento: rotas de proxy ([README](frontend/README.md)). Chat e painel de progresso pendentes |
 
-**Stack:** na `study-api`, já em uso: Python 3.12+, FastAPI, SQLAlchemy 2, PostgreSQL (SQLite nos testes e no desenvolvimento local) e pytest. **Planejada** (ainda não implementada): LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse v2 self-hosted, opcional e só para uso local ou demonstração (v2 em fim de vida, sem correções de segurança; ver [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md)), Next.js e Docker Compose (o PostgreSQL já é usado pela `study-api`).
+**Stack:** na `study-api`, já em uso: Python 3.12+, FastAPI, SQLAlchemy 2, PostgreSQL (SQLite nos testes e no desenvolvimento local) e pytest. **Planejada** (ainda não implementada): LangGraph, MCP, Redis, Mem0 com pgvector, Langfuse v2 self-hosted, opcional e só para uso local ou demonstração (v2 em fim de vida, sem correções de segurança; ver [ADR-0007](docs/adr/0007-observabilidade-com-langfuse.md)) e Docker Compose (o PostgreSQL já é usado pela `study-api`). No `frontend`, o Next.js já está em uso (rotas de proxy).
 
 **Estilo interno dos serviços:** Clean/Hexagonal em todos os serviços, com as mesmas camadas e a mesma regra de dependência, aceitando camadas vazias ([ADR-0008](docs/adr/0008-estilo-interno-clean-hexagonal.md), aceito; comparação em [estilo-arquitetural.md](docs/arquitetura/estilo-arquitetural.md)). O que vai em cada camada de `agent-api`, `mcp-server` e `frontend` foi decidido pelo Tech Lead por delegação em 2026-11-25 e confirmado por quem responde pelo projeto em 2026-11-25 (D-38).
 
