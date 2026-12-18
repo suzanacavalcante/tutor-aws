@@ -1,0 +1,9 @@
+# `**/` porque o contexto aceita arquivos em subpastas
+**/node_modules
+**/.next
+**/.env*
+**/*.tsbuildinfo
+next-env.d.ts
+tests
+Dockerfile
+.dockerignore
