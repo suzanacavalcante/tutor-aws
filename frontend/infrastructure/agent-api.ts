@@ -1,3 +1,5 @@
+import "server-only";
+
 // Adaptador de saída para a agent-api. Só os route handlers o importam (roda no servidor):
 // `AGENT_API_URL` não tem o prefixo `NEXT_PUBLIC_` e por isso não entra no bundle (RNF-07).
 

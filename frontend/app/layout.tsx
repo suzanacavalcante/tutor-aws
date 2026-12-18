@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import "./globals.css";
+
 export const metadata: Metadata = {
   title: "Tutor AWS",
   description: "Tutor para o exame AWS Certified Cloud Practitioner (CLF-C02)",
