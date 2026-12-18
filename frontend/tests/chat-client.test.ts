@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sendChat } from "@/infrastructure/chat-client";
+import { CLIENT_TIMEOUT_MS, sendChat } from "@/infrastructure/chat-client";
 
 import { jsonResponse, THREAD_ID } from "./helpers";
 
@@ -56,5 +56,19 @@ describe("sendChat", () => {
   it("detail gigante é cortado", async () => {
     const result = await sendChat({ message: "oi" }, async () => jsonResponse(503, { detail: "x".repeat(5000) }));
     expect(result.ok === false && result.message.length).toBeLessThanOrEqual(500);
+  });
+
+  it("aplica o prazo do cliente (60 s) e vira erro de conexão ao estourar", async () => {
+    expect(CLIENT_TIMEOUT_MS).toBe(60_000);
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    let signal: AbortSignal | undefined;
+    const result = await sendChat({ message: "oi" }, (_url, init) => {
+      signal = init?.signal as AbortSignal;
+      return Promise.reject(new DOMException("aborted", "TimeoutError"));
+    });
+    expect(spy).toHaveBeenCalledWith(60_000);
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(result.ok === false && result.message).toMatch(/servidor/);
+    spy.mockRestore();
   });
 });

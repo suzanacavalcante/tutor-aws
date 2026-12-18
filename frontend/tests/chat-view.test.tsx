@@ -77,6 +77,11 @@ describe("ChatView", () => {
     expect(html).not.toMatch(/<input[^>]*id="user-id"[^>]*(readonly|disabled)/i);
   });
 
+  it("campo de código fica somente leitura enquanto aguarda a resposta", () => {
+    expect(render({ userId: "a", pending: true })).toMatch(/<input[^>]*id="user-id"[^>]*readOnly=""/);
+    expect(render({ userId: "a", pending: false })).not.toMatch(/<input[^>]*id="user-id"[^>]*readOnly/);
+  });
+
   it("user_id vindo do estado entra como valor escapado", () => {
     const html = render({ userId: '"><script>x</script>' });
     expect(html).not.toContain("<script");

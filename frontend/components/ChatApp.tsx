@@ -4,10 +4,10 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
+import { sendMessage } from "@/application/send-message";
 import { sendChat } from "@/infrastructure/chat-client";
 import { browserUserStorage } from "@/infrastructure/user-storage";
 import { chatReducer, initialChatState } from "@/lib/chat-state";
-import { parseChatRequest } from "@/lib/validation";
 
 import { ChatView } from "./ChatView";
 
@@ -37,31 +37,18 @@ export function ChatApp() {
 
   const submit = useCallback(async () => {
     if (state.pending) return;
-    const userId = state.userId.trim();
-    const request = parseChatRequest({
-      message: draft,
-      ...(userId !== "" && { user_id: userId }),
-      ...(state.threadId !== null && { thread_id: state.threadId }),
-    });
-    if (!request.ok) {
-      dispatch({ type: "send", text: draft });
-      dispatch({ type: "failure", message: request.detail });
-      return;
-    }
-
     const mine = generation.current;
-    dispatch({ type: "send", text: request.value.message });
-    const result = await sendChat(request.value);
-    if (generation.current !== mine) return;
-
-    if (result.ok) {
-      dispatch({ type: "reply", response: result.data });
-      // cadastro: o código criado pelo tutor passa a valer também depois de recarregar a página (D-01)
-      if (result.data.user_id) browserUserStorage.save(result.data.user_id);
-      setDraft("");
-    } else {
-      dispatch({ type: "failure", message: result.message });
-    }
+    const outcome = await sendMessage(
+      { draft, userId: state.userId, threadId: state.threadId },
+      {
+        dispatch,
+        send: sendChat,
+        saveUserId: browserUserStorage.save,
+        isCurrent: () => generation.current === mine,
+      },
+    );
+    if (outcome === "stale") return;
+    if (outcome === "delivered") setDraft("");
     composerRef.current?.focus();
   }, [draft, state.pending, state.threadId, state.userId]);
 

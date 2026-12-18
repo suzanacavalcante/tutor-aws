@@ -5,6 +5,7 @@
 
 import type { KeyboardEvent, RefObject } from "react";
 
+import { isSubmitKey } from "@/lib/keyboard";
 import type { ChatMessage, ChatState } from "@/lib/chat-state";
 
 const MAX_BADGES = 12;
@@ -27,8 +28,7 @@ export function ChatView(props: ChatViewProps) {
   const canSend = ready && !state.pending && draft.trim() !== "";
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // Enter envia; Shift+Enter quebra linha; Enter que confirma composição (IME) não envia
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (isSubmitKey({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing })) {
       event.preventDefault();
       if (canSend) props.onSubmit();
     }
@@ -58,6 +58,8 @@ export function ChatView(props: ChatViewProps) {
           maxLength={128}
           value={state.userId}
           disabled={!ready}
+          // trocar de aluno com um turno em andamento misturaria a resposta com o aluno novo
+          readOnly={state.pending}
           aria-describedby="user-id-hint"
           placeholder="Deixe vazio para se cadastrar"
           onChange={(event) => props.onUserIdChange(event.target.value)}

@@ -8,7 +8,7 @@ import { isRecord } from "@/lib/validation";
 export type ChatClientResult = { ok: true; data: ChatResponse } | { ok: false; message: string };
 
 // um pouco acima do prazo do proxy (45 s), que responde 504 antes
-const CLIENT_TIMEOUT_MS = 60_000;
+export const CLIENT_TIMEOUT_MS = 60_000;
 const MAX_DETAIL_CHARS = 500;
 
 const BY_STATUS: Record<number, string> = {
