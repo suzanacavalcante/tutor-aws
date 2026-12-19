@@ -61,6 +61,8 @@ export function ChatApp() {
     );
     if (outcome === "stale") return;
     if (outcome === "delivered" && text === undefined) setDraft("");
+    // atalho que falhou: a mensagem pronta volta ao campo, como a dica de erro promete
+    if (outcome === "failed" && text !== undefined) setDraft(text);
     composerRef.current?.focus();
   }, [draft, state.pending, state.threadId, state.userId]);
 

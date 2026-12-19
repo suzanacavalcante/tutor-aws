@@ -69,15 +69,16 @@ export function ChatView(props: ChatViewProps) {
         </button>
       </header>
 
-      <aside className="side" aria-label="Painel do aluno">
+      <main className="workspace">
+      <section className="side" aria-label="Painel do aluno">
         <p className="notice-side">
           Anote seu código: <strong className="code">{state.userId}</strong>. Não há senha; se perder o código, não
           dá para recuperar seu progresso.
         </p>
         <ProgressPanel />
-      </aside>
+      </section>
 
-      <main className="stage" aria-label="Conversa com o tutor">
+      <section className="stage" aria-label="Conversa com o tutor">
         <div className="stage-bar">
           <h2>Conversa</h2>
           <button type="button" className="secondary" onClick={props.onNewConversation}>
@@ -178,6 +179,7 @@ export function ChatView(props: ChatViewProps) {
         </form>
 
         {state.threadId && <p className="thread">Conversa: {state.threadId}</p>}
+      </section>
       </main>
     </div>
   );

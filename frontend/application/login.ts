@@ -13,7 +13,12 @@ export type EnterOutcome =
 
 export async function enterWithCode(
   code: string,
-  deps: { check: (userId: string) => Promise<UserCheck>; saveUserId: (userId: string) => void },
+  deps: {
+    check: (userId: string) => Promise<UserCheck>;
+    saveUserId: (userId: string) => void;
+    /** O nome de quem entra por código é desconhecido: o de outro aluno não pode ficar. */
+    clearName: () => void;
+  },
 ): Promise<EnterOutcome> {
   const parsed = parseUserId(code);
   if (!parsed.ok) return { kind: "invalid", message: "Digite o código que você anotou (sem / nem \\)." };
@@ -21,6 +26,7 @@ export async function enterWithCode(
   if (result.kind === "not_found") return { kind: "not_found" };
   if (result.kind === "failed") return { kind: "failed", message: result.message };
   deps.saveUserId(parsed.value);
+  deps.clearName();
   return { kind: "entered", userId: parsed.value };
 }
 
@@ -33,7 +39,11 @@ export type RegisterOutcome =
 
 export async function registerStudent(
   form: SignupForm,
-  deps: { send: (request: ChatRequest) => Promise<ChatClientResult>; saveUserId: (userId: string) => void },
+  deps: {
+    send: (request: ChatRequest) => Promise<ChatClientResult>;
+    saveUserId: (userId: string) => void;
+    saveName: (name: string) => void;
+  },
 ): Promise<RegisterOutcome> {
   const parsed = parseSignupForm(form);
   if (!parsed.ok) return { kind: "invalid", errors: parsed.errors };
@@ -45,5 +55,6 @@ export async function registerStudent(
   const created = parseUserId(result.data.user_id);
   if (!created.ok) return { kind: "incomplete", reply: result.data.reply };
   deps.saveUserId(created.value);
+  deps.saveName(parsed.value.name);
   return { kind: "registered", userId: created.value };
 }

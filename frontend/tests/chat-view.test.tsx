@@ -164,4 +164,27 @@ describe("ChatView", () => {
     expect(html).toContain("Sair");
     expect(html).toContain('<label for="message"');
   });
+
+  it("ferramentas ficam recolhidas: o details não renderiza aberto", () => {
+    const html = render({ messages: [msg(1, "assistant", "ok", ["a"])] });
+    expect(html).toMatch(/<details class="tools">/);
+    expect(html).not.toMatch(/<details[^>]*\sopen/);
+  });
+
+  it("painel sem dados mostra só o estado vazio, sem nenhum dígito", () => {
+    const panel = render().match(/<section class="side"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(panel).toContain("Cronograma de estudo");
+    const text = panel.replace(/<[^>]+>/g, " ").replace(/ana-\d+|#\d+/g, "");
+    expect(text).not.toMatch(/\d/);
+  });
+
+  it("há um único <main>, com o painel e a conversa dentro dele como regiões (não aside)", () => {
+    const html = render();
+    expect(html.match(/<main/g)).toHaveLength(1);
+    expect(html).not.toContain("<aside");
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    expect(main).toContain('aria-label="Painel do aluno"');
+    expect(main).toContain('aria-label="Conversa com o tutor"');
+    expect(html.indexOf("</header>")).toBeLessThan(html.indexOf("<main"));
+  });
 });

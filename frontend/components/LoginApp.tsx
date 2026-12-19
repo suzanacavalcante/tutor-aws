@@ -60,7 +60,11 @@ export function LoginApp() {
   async function doEnter() {
     clearMessages();
     setPending(true);
-    const outcome = await enterWithCode(code, { check: checkUser, saveUserId: browserUserStorage.save });
+    const outcome = await enterWithCode(code, {
+      check: checkUser,
+      saveUserId: browserUserStorage.save,
+      clearName: () => browserUserStorage.saveName(""),
+    });
     setPending(false);
     if (outcome.kind === "entered") return router.replace("/");
     setCodeError(
@@ -77,11 +81,14 @@ export function LoginApp() {
   async function doRegister() {
     clearMessages();
     setPending(true);
-    const outcome = await registerStudent(form, { send: sendChat, saveUserId: browserUserStorage.save });
+    const outcome = await registerStudent(form, {
+      send: sendChat,
+      saveUserId: browserUserStorage.save,
+      saveName: browserUserStorage.saveName,
+    });
     setPending(false);
     switch (outcome.kind) {
       case "registered":
-        browserUserStorage.saveName(form.name);
         return router.replace("/");
       case "invalid":
         setErrors(outcome.errors);

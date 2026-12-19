@@ -67,6 +67,11 @@ h3 {
   margin: 0;
 }
 
+/* evita palavra sozinha na última linha (aviso `straggler` do detector) */
+p {
+  text-wrap: pretty;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -160,16 +165,18 @@ button:disabled {
 /* tela principal: painel à esquerda, conversa ao centro */
 .app {
   display: grid;
-  grid-template-columns: 19rem minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas:
-    "top top"
-    "side stage";
   height: 100dvh;
 }
 
+.workspace {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  grid-template-areas: "side stage";
+  min-height: 0;
+}
+
 .topbar {
-  grid-area: top;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -312,6 +319,7 @@ button.ghost {
 
 .welcome p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .messages,
@@ -355,6 +363,7 @@ button.ghost {
 
 .text {
   margin: 0;
+  text-wrap: pretty;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
@@ -463,12 +472,9 @@ button.chip:hover:not(:disabled) {
 
 /* telas estreitas: o painel vira uma aba */
 @media (max-width: 52rem) {
-  .app {
+  .workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "top"
-      "stage";
+    grid-template-areas: "stage";
   }
 
   .topbar {
@@ -509,10 +515,8 @@ button.chip:hover:not(:disabled) {
     display: none;
   }
 
-  .app[data-view="panel"] {
-    grid-template-areas:
-      "top"
-      "side";
+  .app[data-view="panel"] .workspace {
+    grid-template-areas: "side";
   }
 
   .stage {
