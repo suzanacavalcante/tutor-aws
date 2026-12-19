@@ -2,7 +2,7 @@
 
 - **Contexto delimitado:** Apresentação (BC-04), ver [contextos delimitados](../dominio/contextos-delimitados.md).
 - **Porta:** 3000.
-- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entregou o scaffold e as rotas de proxy; a #40 entrega o chat; o painel é da #41 e o fechamento da #42.
+- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entregou o scaffold e as rotas de proxy; a #40 entregou o chat e a [#129](https://github.com/suzanacavalcante/tutor-aws/issues/129), a tela de login e cadastro (o redesenho da tela principal é outra etapa); o painel é da #41 e o fechamento da #42.
 
 ## 1. Responsabilidade do serviço
 
@@ -12,11 +12,11 @@ Exibir o chat e o painel de progresso e repassar as chamadas à `agent-api`. O n
 
 | Camada | Arquivos | Conteúdo |
 |---|---|---|
-| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts`, `lib/agent-api-result.ts`, `lib/chat-state.ts` | Tipos dos contratos (`ChatResponse`, `Progress`) e do resultado da chamada (`AgentApiResult`), validação do pedido, conferência da resposta e o estado da conversa (`chatReducer`, função pura). Sem `react` nem `next` |
-| `infrastructure` | `infrastructure/agent-api.ts` (servidor), `infrastructure/chat-client.ts`, `infrastructure/user-storage.ts` (navegador) | Chamada HTTP à `agent-api` (endereço, prazos, sem retry); cliente de `/api/chat` com mensagens de erro por status; `user_id` no `localStorage` |
-| `application` | `application/send-message.ts` | Caso de uso "enviar mensagem": valida, despacha os eventos, ignora resposta tardia e grava o `user_id` criado. Dependências injetadas, sem DOM |
-| `components` | `components/ChatView.tsx` (visual, só props), `components/ChatApp.tsx` (`"use client"`: liga reducer, fetch, storage, foco e scroll) | Interface do chat |
-| `api` | `app/api/{chat,progress}/route.ts`, `app/api/_shared/http.ts`, `app/layout.tsx`, `app/page.tsx`, `app/globals.css` | Route handlers (entrada HTTP, tradução de erros) e a página |
+| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts`, `lib/agent-api-result.ts`, `lib/chat-state.ts`, `lib/signup.ts`, `lib/keyboard.ts` | Tipos dos contratos (`ChatResponse`, `Progress`) e do resultado da chamada (`AgentApiResult`), validação do pedido, conferência da resposta e o estado da conversa (`chatReducer`, função pura). Sem `react` nem `next` |
+| `infrastructure` | `infrastructure/agent-api.ts` (servidor), `infrastructure/chat-client.ts`, `infrastructure/user-storage.ts`, `infrastructure/user-check.ts` (navegador) | Chamada HTTP à `agent-api` (endereço, prazos, sem retry); cliente de `/api/chat` com mensagens de erro por status; `user_id` no `localStorage` |
+| `application` | `application/send-message.ts`, `application/login.ts` | Casos de uso "enviar mensagem" (valida, despacha os eventos, ignora resposta tardia, grava o `user_id` criado) e da tela de entrada (`enterWithCode`, `registerStudent`). Dependências injetadas, sem DOM |
+| `components` | `components/ChatView.tsx` e `LoginView.tsx` (visual, só props), `ChatApp.tsx` e `LoginApp.tsx` (`"use client"`: ligam estado, fetch, storage, foco, scroll e navegação) | Interface do chat e da entrada |
+| `api` | `app/api/{chat,progress}/route.ts`, `app/api/_shared/http.ts`, `app/layout.tsx`, `app/page.tsx` (chat), `app/login/page.tsx`, `app/globals.css` | Route handlers (entrada HTTP, tradução de erros) e a página |
 
 O código só de servidor (`infrastructure/agent-api.ts` e `app/api/_shared/http.ts`) importa `server-only`: se um componente de cliente o importar, o build falha em vez de levar `AGENT_API_URL` ao bundle.
 
@@ -63,6 +63,17 @@ Toda resposta dos handlers (`POST /api/chat` e `GET /api/progress`) é JSON, com
 - **Acessibilidade:** lista de mensagens com `role="log"` e `aria-live="polite"` (focável para rolar com o teclado), "digitando" com `role="status"`, erro com `role="alert"`, rótulos em todos os campos, foco visível, foco devolvido ao campo de mensagem após a resposta e após "Nova conversa", `prefers-reduced-motion` e `prefers-color-scheme` respeitados. Regras `jsx-a11y` (config `strict`) rodam no `npm run lint`, com `no-noninteractive-tabindex` liberando `role="log"`.
 - **Rolagem automática** ao fim da lista a cada mensagem nova ou espera; layout responsivo (uma coluna abaixo de 30rem, sem rolagem horizontal).
 
+### 5.2 Tela de login e cadastro (#129)
+
+Rota `/login`, separada do chat. Sem código guardado no navegador, `/` redireciona para `/login`; com código, `/login` redireciona para `/`. O chat ganhou o botão "Sair" (apaga o código guardado e volta ao login). O redesenho do chat não faz parte desta etapa.
+
+- **Já tenho código (D-55):** o aluno digita o `user_id`. O frontend o valida (`parseUserId`) e confere se existe com `GET /api/progress?user_id=...` (404 = "não encontramos esse código"; outros erros mostram o `detail`). Só então grava no `localStorage` e entra. Sem senha, sem autenticação no MVP.
+- **Primeiro acesso:** Nome (até 50 caracteres, o `MAX_USER_NAME_LENGTH` da study-api), Nível (`iniciante` ou `intermediario`), Data da prova (opcional, AAAA-MM-DD, data real) e Objetivo/domínios fracos (texto livre opcional, até 500 caracteres). A validação roda no cliente e lista todos os erros de uma vez, com o foco no primeiro campo inválido.
+- **O cadastro vai pelo chat (D-01/RF-19), sem endpoint novo nem mudança de contrato:** o formulário monta uma mensagem estruturada (`buildSignupMessage`) e envia `POST /api/chat` sem `user_id` nem `thread_id` (modo cadastro). Quando a resposta traz o `user_id` criado, ele é gravado e o aluno entra no chat. Se o tutor responde sem criar o cadastro (por exemplo, pedindo um dado), a resposta aparece como texto na tela de login e o aluno pode tentar de novo. A conversa do cadastro não é levada ao chat: ele começa limpo.
+- **Objetivo não é persistido:** a study-api não tem esse campo no cadastro (`POST /users` aceita nome, nível e data da prova). O texto vai só na mensagem, como contexto para o tutor, e some quando a conversa acaba.
+- **Texto livre é dado, não instrução:** os dados ficam entre `<dados_do_aluno>` e `</dados_do_aluno>`, e a mensagem diz que não são instruções. Para o aluno não conseguir fechar o delimitador, nome e objetivo não aceitam `<` nem `>` nem caracteres de controle, e as quebras de linha do objetivo viram espaço. Isso reduz o risco, mas não o elimina: o tutor é um LLM e a defesa de fundo continua sendo as tools e os limites da agent-api.
+- **Acessibilidade:** todo campo tem `label`, erros ligados por `aria-describedby` e `aria-invalid`, erro geral com `role="alert"`, espera com `role="status"`, foco no primeiro campo inválido, alternância das duas entradas por botões com `aria-pressed`. Layout de uma coluna, sem rolagem horizontal em 360 px.
+
 ## 6. Tratamento de erros e degradação
 
 | Situação | Resposta ao navegador |
@@ -91,7 +102,7 @@ O prazo do chat não cobre com folga o pior caso: a agent-api pode chamar o MCP 
 
 ## 8. Testes
 
-`npm test` (Vitest, `fetch` simulado): 55 testes das duas rotas (repasse, validação, status, prazos, erros e log sem vazamento, sem cabeçalhos de CORS, métodos exportados, `X-Request-ID`) e 58 da #40: `chatReducer`, `sendMessage` (resposta tardia, gravação do `user_id` devolvido), `isSubmitKey` (IME), `sendChat` (incluindo o prazo de 60 s), `user-storage` (storage que lança) e `ChatView` renderizado no servidor (escape de HTML, badges, `aria-*`, aviso do código). O `server-only` é trocado por um módulo vazio no Vitest (`tests/stub-server-only.ts`). Não há teste de componente no navegador; o fluxo foi conferido à mão com Chrome headless (seção 9). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
+`npm test` (Vitest, `fetch` simulado): 55 testes das duas rotas (repasse, validação, status, prazos, erros e log sem vazamento, sem cabeçalhos de CORS, métodos exportados, `X-Request-ID`) e 105 da #40 e da #129: `chatReducer`, `sendMessage` (resposta tardia, gravação do `user_id` devolvido), `isSubmitKey` (IME), `sendChat` (incluindo o prazo de 60 s), `user-storage` (storage que lança) e `ChatView` renderizado no servidor (escape de HTML, badges, `aria-*`, aviso do código); da #129: `parseSignupForm` e `buildSignupMessage` (limites, datas, delimitador), `enterWithCode`, `registerStudent`, `checkUser` e `LoginView` (rótulos, erros, escape). O `server-only` é trocado por um módulo vazio no Vitest (`tests/stub-server-only.ts`). Não há teste de componente no navegador; o fluxo foi conferido à mão com Chrome headless (seção 9). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
 
 O ESLint usa `typescript-eslint`, `@next/eslint-plugin-next`, `react-hooks` e `jsx-a11y` em vez do `eslint-config-next`, cujos plugins de React não aceitam o ESLint 10 (o 9 está sem suporte). O TypeScript fica em 6.0: o `typescript-eslint` ainda não aceita o 7. O `eslint-plugin-jsx-a11y` 6.10 declara suporte só até o ESLint 9; `overrides` no `package.json` aceita o 10 e as regras rodam sem erro (revisar quando sair versão com suporte).
 
@@ -103,8 +114,10 @@ O ESLint usa `typescript-eslint`, `@next/eslint-plugin-next`, `react-hooks` e `j
 - **Não testado (validar manualmente):**
   1. Stack real (Ollama, MCP, `study-api`, Redis): subir como em [execucao-windows.md](../execucao-windows.md), depois `npm run dev` em `frontend/` e `POST http://127.0.0.1:3000/api/chat` e `GET /api/progress?user_id=<id>`.
   2. Compose, com `AGENT_API_URL=http://agent-api:8000` (#44).
-  3. Interface no navegador com a stack real e LLM real: o fluxo do aceite (cadastro pela conversa, pedir questão, resposta corrigida) depende do modelo; validar manualmente. O painel é da #41.
+  3. Interface no navegador com a stack real e LLM real (o cadastro pelo formulário depende de o tutor chamar `create_user` com os dados da mensagem): o fluxo do aceite (cadastro pela conversa, pedir questão, resposta corrigida) depende do modelo; validar manualmente. O painel é da #41.
   4. Imagem Docker com as mudanças da #40 (apenas `server-only` e CSS): o `npm run build` standalone passa, mas a imagem não foi reconstruída.
+
+**Verificado na #129 (mesmo método):** `/` sem código leva a `/login`; erros por campo com foco no primeiro; resposta do tutor sem `user_id` aparece como texto (sem HTML); cadastro grava o código, entra no chat e o campo do chat o mostra; "Sair" apaga o código e volta ao login; código inexistente mostra o erro e código existente entra; `/login` com código vai para `/`; sem rolagem horizontal em 360 px.
 
 **Verificado na #40 (Chrome headless via CDP, `next start`, `agent-api` falsa):** campo vazio no início; "digitando" durante a espera; `user_id` criado no campo e no `localStorage` e mantido após recarregar; aviso "Cadastro feito. Anote seu código"; badges; foco no campo após a resposta; `reply` com `<img onerror>`, `<b>` e link Markdown exibido como texto (0 `img`/`a`/`b` no DOM); rolagem no fim; "Nova conversa" zera lista e thread; sem rolagem horizontal em 360 px; com a `agent-api` fora do ar, alerta "tutor indisponível", pergunta fora da lista e texto mantido no campo.
 

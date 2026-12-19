@@ -71,6 +71,7 @@ main {
 
 .chat-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -285,5 +286,78 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .dots span {
     animation: none;
+  }
+}
+
+/* tela de entrada */
+.login {
+  max-width: 28rem;
+  margin: 2rem auto;
+  padding: 1.25rem;
+  display: grid;
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+}
+
+button.tab {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+button.tab-on {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.login-form,
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.login-form {
+  gap: 0.9rem;
+}
+
+label {
+  font-weight: 600;
+}
+
+select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font: inherit;
+  color: inherit;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--error-text);
+  border-width: 2px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--error-text);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 30rem) {
+  .login {
+    margin: 0.5rem 0;
+    padding: 1rem;
+    border-radius: 0.5rem;
   }
 }
