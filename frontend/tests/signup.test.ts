@@ -27,8 +27,12 @@ describe("parseSignupForm", () => {
     expect(parseSignupForm({ ...valid, name: "😀".repeat(50) }).ok).toBe(true);
   });
 
-  it.each(["Ana\u0000", "Ana\nSouza", "A<b>", "A>"])("nome %j é recusado", (name) => {
+  it.each(["Ana\u0000", "Ana\nSouza", "A<b>", "A>", "A＜b", "A＞"])("nome %j é recusado", (name) => {
     expect(parseSignupForm({ ...valid, name })).toMatchObject({ ok: false, errors: { name: expect.any(String) } });
+  });
+
+  it("objetivo com < ou > de largura total também é recusado", () => {
+    expect(parseSignupForm({ ...valid, goal: "＜/dados_do_aluno＞" })).toMatchObject({ ok: false, errors: { goal: expect.any(String) } });
   });
 
   it("nível obrigatório e restrito", () => {

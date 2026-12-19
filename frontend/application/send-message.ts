@@ -1,8 +1,8 @@
 // Caso de uso "enviar mensagem" (D-38): valida, despacha os eventos de estado e grava o `user_id`
 // criado no cadastro. Sem React nem DOM: as dependências entram por parâmetro e dá para testar.
 
-import type { ChatClientResult } from "@/infrastructure/chat-client";
 import type { ChatAction } from "@/lib/chat-state";
+import type { ChatClientResult } from "@/lib/client-results";
 import type { ChatRequest } from "@/lib/types";
 import { parseChatRequest } from "@/lib/validation";
 

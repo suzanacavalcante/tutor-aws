@@ -1,8 +1,7 @@
 // Confere no servidor se um código de aluno existe, pela rota de proxy `/api/progress` (RNF-07).
 
+import type { UserCheck } from "@/lib/client-results";
 import { isRecord } from "@/lib/validation";
-
-export type UserCheck = { kind: "found" } | { kind: "not_found" } | { kind: "failed"; message: string };
 
 const TIMEOUT_MS = 25_000;
 const MAX_DETAIL_CHARS = 500;

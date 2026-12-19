@@ -3,12 +3,13 @@
 // Contêiner da tela de entrada: liga os casos de uso (`application/login`) ao navegador.
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { enterWithCode, registerStudent } from "@/application/login";
 import { sendChat } from "@/infrastructure/chat-client";
 import { checkUser } from "@/infrastructure/user-check";
 import { browserUserStorage } from "@/infrastructure/user-storage";
+import { createSingleFlight } from "@/lib/single-flight";
 import type { SignupErrors, SignupForm } from "@/lib/signup";
 
 import { LoginView, type LoginMode } from "./LoginView";
@@ -25,6 +26,8 @@ const FIELD_IDS: Record<keyof SignupForm, string> = {
 export function LoginApp() {
   const router = useRouter();
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
+  // trava síncrona: o `pending` do estado só muda no próximo render e deixaria passar dois envios no mesmo tick
+  const flight = useRef(createSingleFlight()).current;
   const [mode, setMode] = useState<LoginMode>("signup");
   const [pending, setPending] = useState(false);
   const [code, setCode] = useState("");
@@ -51,8 +54,10 @@ export function LoginApp() {
     if (first) document.getElementById(FIELD_IDS[first])?.focus();
   }
 
-  async function enter() {
-    if (pending) return;
+  const enter = () => flight(doEnter);
+  const register = () => flight(doRegister);
+
+  async function doEnter() {
     clearMessages();
     setPending(true);
     const outcome = await enterWithCode(code, { check: checkUser, saveUserId: browserUserStorage.save });
@@ -69,8 +74,7 @@ export function LoginApp() {
     document.getElementById("code")?.focus();
   }
 
-  async function register() {
-    if (pending) return;
+  async function doRegister() {
     clearMessages();
     setPending(true);
     const outcome = await registerStudent(form, { send: sendChat, saveUserId: browserUserStorage.save });

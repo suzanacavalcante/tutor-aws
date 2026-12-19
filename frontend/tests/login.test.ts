@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { enterWithCode, registerStudent } from "@/application/login";
-import type { ChatClientResult } from "@/infrastructure/chat-client";
-import type { UserCheck } from "@/infrastructure/user-check";
+import type { ChatClientResult } from "@/lib/client-results";
+import type { UserCheck } from "@/lib/client-results";
 
 import { THREAD_ID } from "./helpers";
 

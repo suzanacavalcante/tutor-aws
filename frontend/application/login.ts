@@ -1,7 +1,6 @@
 // Casos de uso da tela de entrada. Sem React nem DOM: dependências injetadas.
 
-import type { ChatClientResult } from "@/infrastructure/chat-client";
-import type { UserCheck } from "@/infrastructure/user-check";
+import type { ChatClientResult, UserCheck } from "@/lib/client-results";
 import { buildSignupMessage, parseSignupForm, type SignupErrors, type SignupForm } from "@/lib/signup";
 import type { ChatRequest } from "@/lib/types";
 import { parseUserId } from "@/lib/validation";

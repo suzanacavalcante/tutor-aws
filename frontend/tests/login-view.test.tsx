@@ -81,4 +81,15 @@ describe("LoginView", () => {
     expect(html).not.toContain("<script");
     expect(html).toContain("&lt;img");
   });
+
+  it("durante a espera os campos ficam somente leitura ou desabilitados", () => {
+    const signup = render({ pending: true });
+    expect(signup).toMatch(/<input[^>]*id="su-name"[^>]*readOnly=""/);
+    expect(signup).toMatch(/<input[^>]*id="su-date"[^>]*readOnly=""/);
+    expect(signup).toMatch(/<textarea[^>]*id="su-goal"[^>]*readOnly=""/);
+    expect(signup).toMatch(/<select[^>]*id="su-level"[^>]*disabled=""/);
+    expect(signup).toMatch(/aria-pressed="true"[^>]*disabled=""|disabled=""[^>]*aria-pressed/);
+    expect(render({ pending: true, mode: "code" })).toMatch(/<input[^>]*id="code"[^>]*readOnly=""/);
+    expect(render({ pending: false })).not.toMatch(/readOnly/);
+  });
 });

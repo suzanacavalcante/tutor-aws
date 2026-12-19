@@ -28,4 +28,17 @@ describe("checkUser", () => {
     expect(JSON.stringify(r)).not.toContain("secreto");
     expect(r.kind).toBe("failed");
   });
+
+  it("aplica o prazo de 25 s e vira erro ao estourar", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    let signal: unknown;
+    const r = await checkUser("x", (_url, init) => {
+      signal = init?.signal;
+      return Promise.reject(new DOMException("aborted", "TimeoutError"));
+    });
+    expect(spy).toHaveBeenCalledWith(25_000);
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(r.kind).toBe("failed");
+    spy.mockRestore();
+  });
 });

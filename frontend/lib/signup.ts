@@ -32,6 +32,8 @@ const CONTROL = /\p{C}/u;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 // os delimitadores da mensagem usam `<` e `>`; sem eles no texto do aluno, ele não os fecha nem imita
 const ANGLE = /[<>]/;
+// NFKC leva `＜` `＞` (largura total) a `<` `>`: um LLM poderia tratá-los como delimitador
+const hasAngle = (value: string) => ANGLE.test(value.normalize("NFKC"));
 
 export function isRealDate(value: string): boolean {
   const match = DATE.exec(value);
@@ -47,7 +49,7 @@ export function parseSignupForm(form: SignupForm): SignupParsed {
   const name = form.name.trim();
   if (name === "") errors.name = "Informe seu nome.";
   else if ([...name].length > MAX_NAME_CHARS) errors.name = `O nome deve ter no máximo ${MAX_NAME_CHARS} caracteres.`;
-  else if (CONTROL.test(name) || ANGLE.test(name)) errors.name = "O nome não pode ter caracteres de controle, < ou >.";
+  else if (CONTROL.test(name) || hasAngle(name)) errors.name = "O nome não pode ter caracteres de controle, < ou >.";
 
   const level = LEVELS.find((item) => item.value === form.level)?.value;
   if (!level) errors.level = "Escolha seu nível.";
@@ -58,7 +60,7 @@ export function parseSignupForm(form: SignupForm): SignupParsed {
   // quebras de linha viram espaço: o texto livre não abre linhas novas na mensagem
   const goal = form.goal.replace(/\s+/g, " ").trim();
   if ([...goal].length > MAX_GOAL_CHARS) errors.goal = `O objetivo deve ter no máximo ${MAX_GOAL_CHARS} caracteres.`;
-  else if (CONTROL.test(goal) || ANGLE.test(goal)) errors.goal = "O texto não pode ter caracteres de controle, < ou >.";
+  else if (CONTROL.test(goal) || hasAngle(goal)) errors.goal = "O texto não pode ter caracteres de controle, < ou >.";
 
   if (Object.keys(errors).length > 0 || !level) return { ok: false, errors };
   return { ok: true, value: { name, level, examDate: examDate === "" ? null : examDate, goal: goal === "" ? null : goal } };
