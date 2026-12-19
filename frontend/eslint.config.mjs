@@ -1,3 +1,4 @@
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
@@ -9,4 +10,9 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   nextPlugin.configs["core-web-vitals"],
   reactHooks.configs.flat.recommended,
+  jsxA11y.flatConfigs.strict,
+  {
+    // o log de mensagens rola: precisa de foco para quem navega pelo teclado
+    rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["log"], tags: [] }] },
+  },
 );

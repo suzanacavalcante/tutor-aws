@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { AgentApiResult } from "@/lib/agent-api-result";
 import { isRecord } from "@/lib/validation";
 

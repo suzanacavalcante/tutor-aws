@@ -2,7 +2,7 @@
 
 - **Contexto delimitado:** Apresentação (BC-04), ver [contextos delimitados](../dominio/contextos-delimitados.md).
 - **Porta:** 3000.
-- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entrega o scaffold e as rotas de proxy; o chat é da #40, o painel da #41 e o fechamento da #42.
+- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entregou o scaffold e as rotas de proxy; a #40 entrega o chat; o painel é da #41 e o fechamento da #42.
 
 ## 1. Responsabilidade do serviço
 
@@ -12,17 +12,22 @@ Exibir o chat e o painel de progresso e repassar as chamadas à `agent-api`. O n
 
 | Camada | Arquivos | Conteúdo |
 |---|---|---|
-| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts`, `lib/agent-api-result.ts` | Tipos dos contratos (`ChatResponse`, `Progress`) e do resultado da chamada (`AgentApiResult`), validação do pedido e conferência da resposta. Sem `react` nem `next` |
-| `infrastructure` | `infrastructure/agent-api.ts` | Chamada HTTP à `agent-api`: endereço, prazos, sem retry |
-| `api` | `app/api/{chat,progress}/route.ts`, `app/api/_shared/http.ts`, `app/layout.tsx`, `app/page.tsx` | Route handlers (entrada HTTP, tradução de erros) e interface. A página é provisória |
+| `domain` | `lib/types.ts`, `lib/validation.ts`, `lib/responses.ts`, `lib/agent-api-result.ts`, `lib/chat-state.ts` | Tipos dos contratos (`ChatResponse`, `Progress`) e do resultado da chamada (`AgentApiResult`), validação do pedido, conferência da resposta e o estado da conversa (`chatReducer`, função pura). Sem `react` nem `next` |
+| `infrastructure` | `infrastructure/agent-api.ts` (servidor), `infrastructure/chat-client.ts`, `infrastructure/user-storage.ts` (navegador) | Chamada HTTP à `agent-api` (endereço, prazos, sem retry); cliente de `/api/chat` com mensagens de erro por status; `user_id` no `localStorage` |
+| `application` | `application/send-message.ts` | Caso de uso "enviar mensagem": valida, despacha os eventos, ignora resposta tardia e grava o `user_id` criado. Dependências injetadas, sem DOM |
+| `components` | `components/ChatView.tsx` (visual, só props), `components/ChatApp.tsx` (`"use client"`: liga reducer, fetch, storage, foco e scroll) | Interface do chat |
+| `api` | `app/api/{chat,progress}/route.ts`, `app/api/_shared/http.ts`, `app/layout.tsx`, `app/page.tsx`, `app/globals.css` | Route handlers (entrada HTTP, tradução de erros) e a página |
 
-`application/` e `components/` ainda não existem (sob demanda).
+O código só de servidor (`infrastructure/agent-api.ts` e `app/api/_shared/http.ts`) importa `server-only`: se um componente de cliente o importar, o build falha em vez de levar `AGENT_API_URL` ao bundle.
 
 **Pendente para a #42:** os `route.ts` (e só eles) importam `infrastructure/`, o que a regra 3 do [estilo arquitetural](../arquitetura/estilo-arquitetural.md#6-regra-de-dependência) só permite à raiz de composição. No Next não há `main`, então a proposta é tratar `app/api/**/route.ts` como essa raiz ao escrever o `no-restricted-imports` (D-24). Não está aprovada. A tabela da D-38 também descreve a `infrastructure` do frontend como o cliente das rotas de proxy e o armazenamento no navegador; o cliente da `agent-api`, que roda no servidor, foi colocado na mesma pasta.
 
 ## 3. Modelo de dados
 
-Sem banco e sem estado no servidor. O armazenamento no navegador (`user_id`, `thread_id`) chega na #40.
+Sem banco e sem estado no servidor. No navegador:
+
+- `user_id`: `localStorage`, chave `tutor-aws:user_id`. Lido depois da hidratação (o HTML do servidor não depende dele) e revalidado com as regras da `agent-api`. Leitura ou gravação que lance (modo privado, cota, cookies bloqueados) ou falta de `localStorage` degradam para "sem persistência", sem exceção.
+- `thread_id` e mensagens: só em memória. Recarregar a página começa uma conversa nova (o histórico não é exibido: não há rota de `GET /history`, D-22).
 
 ## 4. Contratos
 
@@ -33,7 +38,7 @@ Toda resposta dos handlers (`POST /api/chat` e `GET /api/progress`) é JSON, com
 - Entrada: `{message, user_id?, thread_id?}` com `Content-Type: application/json`. `user_id` ausente ou `null` é o modo cadastro (D-01). Outros campos são descartados.
 - Validação no proxy: corpo até 256 KiB; `message` não vazia e até 32.000 caracteres (o limite em vigor é o `MAX_MESSAGE_CHARS` da `agent-api`, que volta como 422); `user_id` com as regras da `agent-api` (até 128 caracteres imprimíveis, sem `/`, `\`, `.` ou `..`); `thread_id` UUID v4.
 - Saída: `{thread_id, reply, tools_used, user_id?}`. Os campos do eval (`tool_calls`, `fallback`, `trace_id`) **não** são repassados ao navegador.
-- `reply` é texto não confiável: a #40 o exibe como texto inerte (`RNF-04`, `QA-17`).
+- `reply` é texto não confiável: a interface o exibe como texto inerte (`RNF-04`, `QA-17`), ver seção 5.1.
 
 ### 4.2 `GET /api/progress?user_id=...`
 
@@ -46,6 +51,18 @@ Toda resposta dos handlers (`POST /api/chat` e `GET /api/progress`) é JSON, com
 - **Sem CORS:** nenhuma rota devolve `Access-Control-Allow-*`. Exigir `application/json` obriga o navegador a fazer preflight numa chamada de outro site, que não passa.
 - **Sem URL interna no cliente:** `AGENT_API_URL` não usa o prefixo `NEXT_PUBLIC_` e só é lida por código importado pelos route handlers.
 
+### 5.1 Interface de chat (#40)
+
+- **Cadastro (D-01):** campo "Código do aluno" editável. Vazio = modo cadastro: `user_id` não vai no pedido. Quando a resposta traz `user_id`, ele vai para o campo e para o `localStorage` sem digitação, e o aviso é destacado.
+- **"Anote seu código" (D-55):** aviso fixo enquanto houver código: sem login, um código perdido não se recupera.
+- **Thread:** o `thread_id` devolvido é reenviado nas mensagens seguintes. Trocar o `user_id` ou "Nova conversa" o descarta (o thread pertence a um aluno); uma resposta que chega depois de "Nova conversa" é ignorada. O `thread_id` aparece em texto pequeno.
+- **Renderização segura (AM-22):** `reply`, mensagens, nomes de tools e `user_id` entram só como filhos de React (escapados). **Decisão: sem Markdown**: o texto é exibido com `white-space: pre-wrap`. Assim não existe caminho para `<img>`, link, HTML ou `dangerouslySetInnerHTML`, e a regra "sem imagens nem links externos automáticos" vale por construção. Se um dia houver Markdown, será com sanitização e sem imagem/link automático (teste em `tests/chat-view.test.tsx`).
+- **Troca de aluno:** o campo de código fica somente leitura enquanto o tutor responde (trocar no meio misturaria a resposta com o aluno novo).
+- **Envio:** Enter envia, Shift+Enter quebra linha, Enter de composição (IME) não envia. Um envio por vez; enquanto aguarda aparece "Tutor digitando". Em erro, a pergunta sai da lista e o texto continua no campo para reenviar (o cliente nunca reenvia sozinho).
+- **Badges:** uma por tool distinta de `tools_used` (até 12, depois "+N").
+- **Acessibilidade:** lista de mensagens com `role="log"` e `aria-live="polite"` (focável para rolar com o teclado), "digitando" com `role="status"`, erro com `role="alert"`, rótulos em todos os campos, foco visível, foco devolvido ao campo de mensagem após a resposta e após "Nova conversa", `prefers-reduced-motion` e `prefers-color-scheme` respeitados. Regras `jsx-a11y` (config `strict`) rodam no `npm run lint`, com `no-noninteractive-tabindex` liberando `role="log"`.
+- **Rolagem automática** ao fim da lista a cada mensagem nova ou espera; layout responsivo (uma coluna abaixo de 30rem, sem rolagem horizontal).
+
 ## 6. Tratamento de erros e degradação
 
 | Situação | Resposta ao navegador |
@@ -55,6 +72,8 @@ Toda resposta dos handlers (`POST /api/chat` e `GET /api/progress`) é JSON, com
 | Outro status (500, 3xx...) ou `200` fora do contrato | `502` genérico |
 | `agent-api` fora do ar ou `AGENT_API_URL` inválida (esquema errado ou com credencial) | `503` |
 | Prazo estourado | `504` |
+
+Na interface, o cliente usa o `detail` do proxy (até 500 caracteres) ou, sem ele, uma mensagem por status (404 aluno não encontrado, 429, 502, 503 "tutor fora do ar", 504). Falha de rede ou prazo de 60 s do navegador viram "Não foi possível falar com o servidor". Resposta `200` fora do contrato vira a mensagem do 502. Nada de stack trace nem URL chega à tela.
 
 Os erros 5xx vão ao log em uma linha JSON com rota, `request_id`, tipo e status, sem URL, corpo ou `user_id`.
 
@@ -72,19 +91,23 @@ O prazo do chat não cobre com folga o pior caso: a agent-api pode chamar o MCP 
 
 ## 8. Testes
 
-`npm test` (Vitest, `fetch` simulado): 55 testes das duas rotas (repasse, validação, status, prazos, erros e log sem vazamento, sem cabeçalhos de CORS, métodos exportados, `X-Request-ID`). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
+`npm test` (Vitest, `fetch` simulado): 55 testes das duas rotas (repasse, validação, status, prazos, erros e log sem vazamento, sem cabeçalhos de CORS, métodos exportados, `X-Request-ID`) e 58 da #40: `chatReducer`, `sendMessage` (resposta tardia, gravação do `user_id` devolvido), `isSubmitKey` (IME), `sendChat` (incluindo o prazo de 60 s), `user-storage` (storage que lança) e `ChatView` renderizado no servidor (escape de HTML, badges, `aria-*`, aviso do código). O `server-only` é trocado por um módulo vazio no Vitest (`tests/stub-server-only.ts`). Não há teste de componente no navegador; o fluxo foi conferido à mão com Chrome headless (seção 9). Qualidade: `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit`.
 
-O ESLint usa `typescript-eslint`, `@next/eslint-plugin-next` e `react-hooks` em vez do `eslint-config-next`, cujos plugins de React não aceitam o ESLint 10 (o 9 está sem suporte). O TypeScript fica em 6.0: o `typescript-eslint` ainda não aceita o 7.
+O ESLint usa `typescript-eslint`, `@next/eslint-plugin-next`, `react-hooks` e `jsx-a11y` em vez do `eslint-config-next`, cujos plugins de React não aceitam o ESLint 10 (o 9 está sem suporte). O TypeScript fica em 6.0: o `typescript-eslint` ainda não aceita o 7. O `eslint-plugin-jsx-a11y` 6.10 declara suporte só até o ESLint 9; `overrides` no `package.json` aceita o 10 e as regras rodam sem erro (revisar quando sair versão com suporte).
 
 ## 9. Containerização e itens não testados
 
-- **Imagem (`frontend/Dockerfile`):** `node:24.24.0-slim` multi-stage com o build standalone, usuário `node`, código do `root` (só leitura), sem npm nem yarn na imagem final e `HEALTHCHECK` na página.
+- **Imagem (`frontend/Dockerfile`):** sem `public/` (a interface não tem arquivos estáticos próprios), então o Dockerfile não copia essa pasta; se surgir, adicionar `COPY --from=build /app/public ./public`.
+- **Imagem (`frontend/Dockerfile`), #39:** `node:24.24.0-slim` multi-stage com o build standalone, usuário `node`, código do `root` (só leitura), sem npm nem yarn na imagem final e `HEALTHCHECK` na página.
 - **Verificado:** build e execução isolada (Docker no WSL): `healthy`, `503` tratado sem a `agent-api`. Fora do Docker, o servidor standalone contra a `agent-api` real com LLM, MCP e memórias falsos.
 - **Não testado (validar manualmente):**
   1. Stack real (Ollama, MCP, `study-api`, Redis): subir como em [execucao-windows.md](../execucao-windows.md), depois `npm run dev` em `frontend/` e `POST http://127.0.0.1:3000/api/chat` e `GET /api/progress?user_id=<id>`.
   2. Compose, com `AGENT_API_URL=http://agent-api:8000` (#44).
-  3. Interface no navegador: não há chat nem painel ainda (#40, #41).
+  3. Interface no navegador com a stack real e LLM real: o fluxo do aceite (cadastro pela conversa, pedir questão, resposta corrigida) depende do modelo; validar manualmente. O painel é da #41.
+  4. Imagem Docker com as mudanças da #40 (apenas `server-only` e CSS): o `npm run build` standalone passa, mas a imagem não foi reconstruída.
+
+**Verificado na #40 (Chrome headless via CDP, `next start`, `agent-api` falsa):** campo vazio no início; "digitando" durante a espera; `user_id` criado no campo e no `localStorage` e mantido após recarregar; aviso "Cadastro feito. Anote seu código"; badges; foco no campo após a resposta; `reply` com `<img onerror>`, `<b>` e link Markdown exibido como texto (0 `img`/`a`/`b` no DOM); rolagem no fim; "Nova conversa" zera lista e thread; sem rolagem horizontal em 360 px; com a `agent-api` fora do ar, alerta "tutor indisponível", pergunta fora da lista e texto mantido no campo.
 
 ## 10. Decisões relacionadas
 
-D-01, D-22, D-24, D-38; [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Headers de segurança e a regra de imports ficam para a #42.
+D-01, D-22, D-24, D-38; [ADR-0008](../adr/0008-estilo-interno-clean-hexagonal.md). Headers de segurança (CSP) e a regra de imports ficam para a #42.

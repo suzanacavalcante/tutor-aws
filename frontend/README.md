@@ -1,6 +1,6 @@
 # frontend (porta 3000)
 
-Next.js (App Router, TypeScript). Por enquanto há só as rotas de proxy para a `agent-api` e uma página provisória. Detalhes no [LLD](../docs/lld/frontend.md).
+Next.js (App Router, TypeScript). Tem as rotas de proxy para a `agent-api` e a interface de chat (#40); o painel de progresso é da #41. Detalhes no [LLD](../docs/lld/frontend.md).
 
 Requer Node.js 24.
 
