@@ -12,8 +12,10 @@ function render(state: Partial<ChatState> = {}, props: Partial<ChatViewProps> = 
       state={{ ...initialChatState(""), ...state }}
       draft=""
       ready
+      view="chat"
+      onViewChange={vi.fn()}
+      onSend={vi.fn()}
       onDraftChange={vi.fn()}
-      onUserIdChange={vi.fn()}
       onSubmit={vi.fn()}
       onNewConversation={vi.fn()}
       onLogout={vi.fn()}
@@ -62,36 +64,75 @@ describe("ChatView", () => {
   it("mostra 'digitando' com role=status só enquanto aguarda", () => {
     expect(render({ pending: false })).not.toContain("digitando");
     const html = render({ pending: true });
-    expect(html).toMatch(/role="status"[^>]*>Tutor digitando/);
+    expect(html).toMatch(/role="status"/);
+    expect(html).toContain("O tutor está digitando");
   });
 
-  it("erro aparece com role=alert", () => {
+  it("erro aparece com role=alert e avisa que o texto continua no campo", () => {
     const html = render({ error: "O tutor está fora do ar." });
-    expect(html).toMatch(/role="alert"[^>]*>O tutor está fora do ar\./);
+    expect(html).toMatch(/role="alert"[^>]*><p>O tutor está fora do ar\./);
+    expect(html).toContain("continua no campo");
     expect(render()).not.toContain('role="alert"');
   });
 
-  it("campo de user_id é rotulado e editável", () => {
-    const html = render({ userId: "ana-1" });
-    expect(html).toContain('<label for="user-id">');
-    expect(html).toMatch(/<input[^>]*id="user-id"[^>]*value="ana-1"/);
-    expect(html).not.toMatch(/<input[^>]*id="user-id"[^>]*(readonly|disabled)/i);
+  it("o código do aluno aparece no cabeçalho, sem campo editável (a troca é pelo login)", () => {
+    const html = render({ userId: "ana-1", userName: "Ana" });
+    expect(html).toContain("ana-1");
+    expect(html).toContain("Ana");
+    expect(html).not.toContain('id="user-id"');
   });
 
-  it("campo de código fica somente leitura enquanto aguarda a resposta", () => {
-    expect(render({ userId: "a", pending: true })).toMatch(/<input[^>]*id="user-id"[^>]*readOnly=""/);
-    expect(render({ userId: "a", pending: false })).not.toMatch(/<input[^>]*id="user-id"[^>]*readOnly/);
+  it("campo de mensagem fica somente leitura enquanto aguarda", () => {
+    expect(render({ pending: true })).toMatch(/<textarea[^>]*id="message"[^>]*readOnly=""/);
+    expect(render({ pending: false })).not.toMatch(/<textarea[^>]*readOnly/);
   });
 
-  it("user_id vindo do estado entra como valor escapado", () => {
-    const html = render({ userId: '"><script>x</script>' });
+  it("user_id e nome vindos do estado entram escapados", () => {
+    const html = render({ userId: '"><script>x</script>', userName: "<img src=x>" });
     expect(html).not.toContain("<script");
+    expect(html).not.toContain("<img");
   });
 
-  it("sem user_id explica o cadastro e não mostra o aviso de código", () => {
+  it("o aviso 'anote seu código' fica no painel e na tela de boas-vindas", () => {
+    const html = render({ userId: "ana-1" });
+    expect(html.match(/Anote/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain("não dá para recuperar");
+  });
+
+  it("boas-vindas com o nome, ou sem ele", () => {
+    expect(render({ userName: "Ana" })).toContain("Olá, Ana!");
+    expect(render()).toContain("Olá!");
+    expect(render({ messages: [msg(1, "user", "oi")] })).not.toContain("Sou o seu tutor");
+  });
+
+  it("chips de início aparecem só antes da primeira mensagem", () => {
     const html = render();
-    expect(html).toContain("cadastrar");
-    expect(html).not.toContain("Anote seu código");
+    expect(html).toContain("Explique um serviço");
+    expect(html).toContain("Me dê uma questão");
+    expect(render({ messages: [msg(1, "user", "oi")] })).not.toContain('class="chip"');
+  });
+
+  it("chips ficam desabilitados enquanto aguarda", () => {
+    expect(render({ pending: true })).toMatch(/<button type="button" class="chip" disabled/);
+  });
+
+  it("painel lateral com os quatro blocos e estado vazio honesto, sem números inventados", () => {
+    const html = render();
+    for (const title of ["Acerto por domínio", "Questões e sequência", "Dias até a prova", "Cronograma de estudo"]) {
+      expect(html).toContain(title);
+    }
+    expect(html).toContain("Ainda não aparece aqui");
+    expect(html).not.toMatch(/\d+\s*%/);
+  });
+
+  it("aba Painel só marca aria-pressed conforme a visão", () => {
+    expect(render({}, { view: "chat" })).toMatch(/aria-pressed="true"[^>]*>Conversa/);
+    expect(render({}, { view: "panel" })).toMatch(/aria-pressed="true"[^>]*>Painel/);
+    expect(render({}, { view: "panel" })).toContain('data-view="panel"');
+  });
+
+  it("ferramentas ficam recolhidas em um details", () => {
+    expect(render({ messages: [msg(1, "assistant", "ok", ["a"])] })).toContain("<details");
   });
 
   it("com user_id mostra o aviso 'anote seu código' (D-55)", () => {

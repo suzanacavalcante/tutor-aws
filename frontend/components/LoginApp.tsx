@@ -81,6 +81,7 @@ export function LoginApp() {
     setPending(false);
     switch (outcome.kind) {
       case "registered":
+        browserUserStorage.saveName(form.name);
         return router.replace("/");
       case "invalid":
         setErrors(outcome.errors);

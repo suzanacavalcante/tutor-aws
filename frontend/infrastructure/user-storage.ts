@@ -14,6 +14,18 @@ export interface StorageLike {
 export interface UserStorage {
   load(): string;
   save(userId: string): void;
+  /** Nome só para exibir na tela; não é identificador e não é enviado a lugar nenhum. */
+  loadName(): string;
+  saveName(name: string): void;
+}
+
+const NAME_KEY = "tutor-aws:user_name";
+const MAX_NAME_CHARS = 50;
+const CONTROL = /\p{C}/u;
+
+function cleanName(value: string): string {
+  const name = value.trim();
+  return name === "" || [...name].length > MAX_NAME_CHARS || CONTROL.test(name) ? "" : name;
 }
 
 /** `getStorage` é injetado: o acesso a `window.localStorage` em si pode lançar. */
@@ -38,6 +50,25 @@ export function createUserStorage(getStorage: () => StorageLike | null): UserSto
         else if (userId.trim() === "") storage.removeItem(KEY);
       } catch {
         // sem persistência: o aluno ainda usa o chat com o código digitado
+      }
+    },
+    loadName() {
+      try {
+        // valor guardado é não confiável: revalida antes de exibir
+        return cleanName(getStorage()?.getItem(NAME_KEY) ?? "");
+      } catch {
+        return "";
+      }
+    },
+    saveName(name) {
+      try {
+        const storage = getStorage();
+        if (!storage) return;
+        const cleaned = cleanName(name);
+        if (cleaned !== "") storage.setItem(NAME_KEY, cleaned);
+        else storage.removeItem(NAME_KEY);
+      } catch {
+        // sem persistência: o nome só deixa de aparecer
       }
     },
   };

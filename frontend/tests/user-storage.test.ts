@@ -75,3 +75,25 @@ describe("createUserStorage", () => {
     expect(() => store.save("ana")).not.toThrow();
   });
 });
+
+describe("nome para exibição", () => {
+  it("grava, lê e remove", () => {
+    const { storage, data } = memory();
+    const store = createUserStorage(() => storage);
+    store.saveName("  Ana ");
+    expect(store.loadName()).toBe("Ana");
+    store.saveName("");
+    expect(data.size).toBe(0);
+  });
+
+  it("valor adulterado (controle, longo demais) não é exibido", () => {
+    expect(createUserStorage(() => memory({ "tutor-aws:user_name": "A\u0007" }).storage).loadName()).toBe("");
+    expect(createUserStorage(() => memory({ "tutor-aws:user_name": "a".repeat(51) }).storage).loadName()).toBe("");
+  });
+
+  it("tolera storage que lança", () => {
+    const store = createUserStorage(() => broken());
+    expect(store.loadName()).toBe("");
+    expect(() => store.saveName("Ana")).not.toThrow();
+  });
+});
