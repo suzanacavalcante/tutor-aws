@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSignupMessage, isRealDate, parseSignupForm, type SignupForm } from "@/lib/signup";
+import { buildSignupMessage, cleanDisplayName, isRealDate, parseSignupForm, type SignupForm } from "@/lib/signup";
 
 const valid: SignupForm = { name: " Ana Souza ", level: "iniciante", examDate: "", goal: "" };
 
@@ -54,6 +54,16 @@ describe("parseSignupForm", () => {
   it("devolve todos os erros de uma vez", () => {
     const r = parseSignupForm({ name: "", level: "", examDate: "x", goal: "" });
     expect(r.ok === false && Object.keys(r.errors).sort()).toEqual(["examDate", "level", "name"]);
+  });
+});
+
+describe("cleanDisplayName", () => {
+  it("normaliza e recusa o que o formulário recusa", () => {
+    expect(cleanDisplayName("  Ana ")).toBe("Ana");
+    expect(cleanDisplayName("")).toBe("");
+    expect(cleanDisplayName("a".repeat(51))).toBe("");
+    expect(cleanDisplayName("A\u0007")).toBe("");
+    expect(cleanDisplayName("A＜b")).toBe("");
   });
 });
 

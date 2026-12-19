@@ -43,6 +43,12 @@ export function isRealDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+/** Nome válido para exibir e cadastrar (mesmas regras do formulário); `""` se inválido. */
+export function cleanDisplayName(value: string): string {
+  const name = value.trim();
+  return name === "" || [...name].length > MAX_NAME_CHARS || CONTROL.test(name) || hasAngle(name) ? "" : name;
+}
+
 export function parseSignupForm(form: SignupForm): SignupParsed {
   const errors: SignupErrors = {};
 

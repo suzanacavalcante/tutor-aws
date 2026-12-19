@@ -8,9 +8,10 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import { sendMessage } from "@/application/send-message";
 import { sendChat } from "@/infrastructure/chat-client";
 import { browserUserStorage } from "@/infrastructure/user-storage";
+import { createSingleFlight } from "@/lib/single-flight";
 import { chatReducer, initialChatState } from "@/lib/chat-state";
 
-import { ChatView } from "./ChatView";
+import { ChatView, type MainView } from "./ChatView";
 
 const subscribeNever = () => () => {};
 
@@ -18,8 +19,11 @@ export function ChatApp() {
   const [state, dispatch] = useReducer(chatReducer, "", initialChatState);
   const router = useRouter();
   const [draft, setDraft] = useState("");
+  const [view, setView] = useState<MainView>("chat");
   // `false` no HTML do servidor e na hidratação, `true` depois; evita setState dentro de efeito
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
+  // trava síncrona contra dois envios no mesmo tick (o `pending` do estado só muda no próximo render)
+  const flight = useRef(createSingleFlight()).current;
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   // a resposta de uma conversa já reiniciada não pode cair na nova
@@ -31,7 +35,10 @@ export function ChatApp() {
     const stored = browserUserStorage.load();
     // sem código guardado, quem manda é a tela de entrada
     if (stored === "") router.replace("/login");
-    else dispatch({ type: "user_id_changed", value: stored });
+    else {
+      dispatch({ type: "user_id_changed", value: stored });
+      dispatch({ type: "name_loaded", value: browserUserStorage.loadName() });
+    }
   }, [ready, router]);
 
   useEffect(() => {
@@ -39,11 +46,12 @@ export function ChatApp() {
     if (log) log.scrollTop = log.scrollHeight;
   }, [state.messages.length, state.pending]);
 
-  const submit = useCallback(async () => {
+  // `text` vem dos atalhos; sem ele vale o que está no campo
+  const doSubmit = useCallback(async (text?: string) => {
     if (state.pending) return;
     const mine = generation.current;
     const outcome = await sendMessage(
-      { draft, userId: state.userId, threadId: state.threadId },
+      { draft: text ?? draft, userId: state.userId, threadId: state.threadId },
       {
         dispatch,
         send: sendChat,
@@ -52,9 +60,13 @@ export function ChatApp() {
       },
     );
     if (outcome === "stale") return;
-    if (outcome === "delivered") setDraft("");
+    if (outcome === "delivered" && text === undefined) setDraft("");
+    // atalho que falhou: a mensagem pronta volta ao campo, como a dica de erro promete
+    if (outcome === "failed" && text !== undefined) setDraft(text);
     composerRef.current?.focus();
   }, [draft, state.pending, state.threadId, state.userId]);
+
+  const submit = (text?: string) => flight(() => doSubmit(text));
 
   const newConversation = useCallback(() => {
     generation.current += 1;
@@ -66,6 +78,7 @@ export function ChatApp() {
   const logout = useCallback(() => {
     generation.current += 1;
     browserUserStorage.save("");
+    browserUserStorage.saveName("");
     router.replace("/login");
   }, [router]);
 
@@ -77,9 +90,11 @@ export function ChatApp() {
       composerRef={composerRef}
       logRef={logRef}
       onDraftChange={setDraft}
-      onUserIdChange={(value) => {
-        browserUserStorage.save(value);
-        dispatch({ type: "user_id_changed", value });
+      view={view}
+      onViewChange={setView}
+      onSend={(message) => {
+        setView("chat");
+        void submit(message);
       }}
       onSubmit={() => void submit()}
       onNewConversation={newConversation}

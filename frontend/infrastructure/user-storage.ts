@@ -1,6 +1,7 @@
 // Guarda o `user_id` no navegador. `localStorage` pode lançar (modo privado, cookies bloqueados,
 // cota cheia) ou nem existir: tudo aqui degrada para "sem persistência", nunca para exceção.
 
+import { cleanDisplayName } from "@/lib/signup";
 import { parseUserId } from "@/lib/validation";
 
 const KEY = "tutor-aws:user_id";
@@ -14,7 +15,12 @@ export interface StorageLike {
 export interface UserStorage {
   load(): string;
   save(userId: string): void;
+  /** Nome só para exibir na tela; não é identificador e não é enviado a lugar nenhum. */
+  loadName(): string;
+  saveName(name: string): void;
 }
+
+const NAME_KEY = "tutor-aws:user_name";
 
 /** `getStorage` é injetado: o acesso a `window.localStorage` em si pode lançar. */
 export function createUserStorage(getStorage: () => StorageLike | null): UserStorage {
@@ -38,6 +44,25 @@ export function createUserStorage(getStorage: () => StorageLike | null): UserSto
         else if (userId.trim() === "") storage.removeItem(KEY);
       } catch {
         // sem persistência: o aluno ainda usa o chat com o código digitado
+      }
+    },
+    loadName() {
+      try {
+        // valor guardado é não confiável: revalida antes de exibir
+        return cleanDisplayName(getStorage()?.getItem(NAME_KEY) ?? "");
+      } catch {
+        return "";
+      }
+    },
+    saveName(name) {
+      try {
+        const storage = getStorage();
+        if (!storage) return;
+        const cleaned = cleanDisplayName(name);
+        if (cleaned !== "") storage.setItem(NAME_KEY, cleaned);
+        else storage.removeItem(NAME_KEY);
+      } catch {
+        // sem persistência: o nome só deixa de aparecer
       }
     },
   };

@@ -108,3 +108,10 @@ describe("chatReducer", () => {
     expect(new Set(state.messages.map((m) => m.id)).size).toBe(3);
   });
 });
+
+describe("name_loaded", () => {
+  it("guarda o nome e a nova conversa o mantém", () => {
+    const s = after(initialChatState("a"), { type: "name_loaded", value: "Ana" }, { type: "new_conversation" });
+    expect(s.userName).toBe("Ana");
+  });
+});

@@ -13,6 +13,8 @@ export interface ChatState {
   messages: ChatMessage[];
   threadId: string | null;
   userId: string;
+  /** Nome para exibir (vem do cadastro neste navegador); vazio se desconhecido. */
+  userName: string;
   /** `user_id` que o cadastro acabou de criar: ativa o destaque "anote seu código" (D-55). */
   createdUserId: string | null;
   pending: boolean;
@@ -22,13 +24,14 @@ export interface ChatState {
 
 export type ChatAction =
   | { type: "user_id_changed"; value: string }
+  | { type: "name_loaded"; value: string }
   | { type: "send"; text: string }
   | { type: "reply"; response: ChatResponse }
   | { type: "failure"; message: string }
   | { type: "new_conversation" };
 
 export function initialChatState(userId: string): ChatState {
-  return { messages: [], threadId: null, userId, createdUserId: null, pending: false, error: null, nextId: 1 };
+  return { messages: [], threadId: null, userId, userName: "", createdUserId: null, pending: false, error: null, nextId: 1 };
 }
 
 export function chatReducer(state: ChatState, action: ChatAction): ChatState {
@@ -36,6 +39,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "user_id_changed":
       if (action.value === state.userId) return state;
       return { ...state, userId: action.value, threadId: null, createdUserId: null };
+
+    case "name_loaded":
+      return { ...state, userName: action.value };
 
     case "send": {
       const text = action.text.trim();
