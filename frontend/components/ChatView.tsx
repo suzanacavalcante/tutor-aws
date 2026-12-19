@@ -21,6 +21,7 @@ export interface ChatViewProps {
   onUserIdChange: (value: string) => void;
   onSubmit: () => void;
   onNewConversation: () => void;
+  onLogout: () => void;
 }
 
 export function ChatView(props: ChatViewProps) {
@@ -40,6 +41,9 @@ export function ChatView(props: ChatViewProps) {
         <h1>Tutor AWS</h1>
         <button type="button" className="secondary" onClick={props.onNewConversation}>
           Nova conversa
+        </button>
+        <button type="button" className="secondary" onClick={props.onLogout}>
+          Sair
         </button>
       </header>
 

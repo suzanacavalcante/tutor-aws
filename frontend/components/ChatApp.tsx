@@ -2,6 +2,7 @@
 
 // Contêiner do chat: liga o estado puro (`lib/chat-state`) ao navegador (fetch, localStorage, foco).
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { sendMessage } from "@/application/send-message";
@@ -15,6 +16,7 @@ const subscribeNever = () => () => {};
 
 export function ChatApp() {
   const [state, dispatch] = useReducer(chatReducer, "", initialChatState);
+  const router = useRouter();
   const [draft, setDraft] = useState("");
   // `false` no HTML do servidor e na hidratação, `true` depois; evita setState dentro de efeito
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -27,8 +29,10 @@ export function ChatApp() {
   useEffect(() => {
     if (!ready) return;
     const stored = browserUserStorage.load();
-    if (stored !== "") dispatch({ type: "user_id_changed", value: stored });
-  }, [ready]);
+    // sem código guardado, quem manda é a tela de entrada
+    if (stored === "") router.replace("/login");
+    else dispatch({ type: "user_id_changed", value: stored });
+  }, [ready, router]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -59,6 +63,12 @@ export function ChatApp() {
     composerRef.current?.focus();
   }, []);
 
+  const logout = useCallback(() => {
+    generation.current += 1;
+    browserUserStorage.save("");
+    router.replace("/login");
+  }, [router]);
+
   return (
     <ChatView
       state={state}
@@ -73,6 +83,7 @@ export function ChatApp() {
       }}
       onSubmit={() => void submit()}
       onNewConversation={newConversation}
+      onLogout={logout}
     />
   );
 }

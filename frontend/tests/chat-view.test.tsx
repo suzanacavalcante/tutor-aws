@@ -16,6 +16,7 @@ function render(state: Partial<ChatState> = {}, props: Partial<ChatViewProps> = 
       onUserIdChange={vi.fn()}
       onSubmit={vi.fn()}
       onNewConversation={vi.fn()}
+      onLogout={vi.fn()}
       {...props}
     />,
   );
@@ -119,6 +120,7 @@ describe("ChatView", () => {
   it("tem o botão Nova conversa e o campo de mensagem rotulado", () => {
     const html = render();
     expect(html).toContain("Nova conversa");
+    expect(html).toContain("Sair");
     expect(html).toContain('<label for="message"');
   });
 });

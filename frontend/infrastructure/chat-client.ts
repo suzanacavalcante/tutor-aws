@@ -1,11 +1,11 @@
 // Adaptador de saída do navegador: fala só com `/api/chat` (RNF-07). Nunca reenvia sozinho um
 // POST /chat: um turno repetido gravaria a resposta duas vezes na agent-api.
 
+import type { ChatClientResult } from "@/lib/client-results";
 import { parseChatResponse } from "@/lib/responses";
-import type { ChatRequest, ChatResponse } from "@/lib/types";
+import type { ChatRequest } from "@/lib/types";
 import { isRecord } from "@/lib/validation";
 
-export type ChatClientResult = { ok: true; data: ChatResponse } | { ok: false; message: string };
 
 // um pouco acima do prazo do proxy (45 s), que responde 504 antes
 export const CLIENT_TIMEOUT_MS = 60_000;
