@@ -368,6 +368,40 @@ Router `app/api/routers/reports.py`, caso de uso `ReportQuestionUseCase` (`app/a
 
 A unicidade também é garantida pelo banco (`UNIQUE(user_id, question_id)`). A contagem agregada por questão ativa e categoria (`count_reports_by_question_and_category`, sem nome de aluno, RNF-30) alimenta o relatório do banco (seção 5.10, RF-33). O mcp-server expõe a rota como a tool `report_question` ([ADR-0017](../adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)), sem retry.
 
+### 5.12 Cronograma de estudo (`build_study_plan`, RF-37, #133, ADR-0018)
+
+Função pura em `app/domain/study_plan.py` (sem I/O, sem relógio, sem LLM; só biblioteca padrão e `exam_spec`). O `GetProgressUseCase` a chama com os números que já calculou e devolve o resultado no campo `study_plan` do `ProgressOut`; não há endpoint novo (alternativas e consequências no [ADR-0018](../adr/0018-cronograma-calculado-pela-study-api-dentro-do-progresso.md)).
+
+**Entradas:** um `TopicSnapshot` por tópico do exame (respondidas e certas), `days_to_exam` (calculado com o `Clock` injetado; `None` sem data ou com a prova passada), `exam_date_passed`, os tópicos e domínios dos pontos fracos e os tópicos da prévia da fila de revisão (até 5 itens).
+
+**Estado de cada tópico** (rótulo fechado, também no payload):
+
+| Condição | Estado | Motivo |
+|---|---|---|
+| menos de 3 respostas (`MIN_ANSWERS`), nenhuma | `a_estudar` | `novo` |
+| menos de 3 respostas, 1 ou 2 | `a_estudar` | `pouca_pratica` |
+| 3 ou mais e acerto abaixo de 70% (`MASTERY_PCT`) | `revisar` | `acuracia_baixa` |
+| 3 ou mais, acerto de 70% ou mais e revisão vencida na prévia | `revisar` | `revisao_vencida` |
+| 3 ou mais, acerto de 70% ou mais, sem revisão vencida | `visto` | `dominado` |
+
+**Prioridade do que falta** (desempate final sempre pela ordem do guia, que dá determinismo): (1) `revisar` por acerto baixo: pontos fracos primeiro, depois domínio fraco, depois do pior acerto ao melhor; (2) `revisar` só por revisão vencida, do pior acerto ao melhor; (3) `a_estudar`: domínio fraco antes, depois maior peso do exame, depois quem já começou.
+
+**Calendário:**
+
+| Situação | `mode` | Resultado |
+|---|---|---|
+| prova passada | `prova_passada` | sem períodos; resumo e aviso |
+| sem data | `sem_data` | semanas de 3 tópicos (`TOPICS_PER_WEEK_NO_DATE`), aviso para informar a data |
+| 0 a 7 dias (0 conta como 1) | `diario` | um período por dia, 2 tópicos por dia (`TOPICS_PER_DAY`); o excedente vai para `unscheduled` ("não cabe no prazo"), já na ordem de prioridade (fracos primeiro) |
+| 8 dias ou mais | `semanal` | `ceil(dias/7)` semanas, no máximo 8 (`MAX_WEEKS`), divididas de forma pareja; só períodos com itens |
+| tudo visto | o do calendário | sem períodos; aviso para manter revisões e fazer simulados (com revisão vencida, só ela é agendada) |
+
+**Saída:** `StudyPlan` com `mode`, `days_to_exam`, `horizon_weeks`, `summary` (`total`, `seen`, `to_review`, `to_study`, `unscheduled`), `periods`, `unscheduled`, `covered` (já visto) e `notice`. Cada item traz só `topic`, `domain`, `name_pt`, `status`, `reason`, `answered` e `accuracy_pct`: sem `question_id`, gabarito nem texto de questão (RNF-01, INV-62).
+
+**Testes:** `tests/unit/test_study_plan.py` (30 casos: estados, limiares, prioridades, calendário, determinismo, bordas, entradas inválidas) e `tests/integration/test_study_plan_endpoint.py` (contrato: aluno novo, muda com o progresso e é determinístico, poucos dias, prova passada, sem campos proibidos). **Mutação manual** (15 mutantes nas regras: limiar, mínimo de respostas, revisão vencida, pesos, desempates, arredondamento das semanas, bordas de 7 e 0 dias, constantes, prova passada, motivo): todos mortos depois de quatro testes acrescentados para os quatro que sobreviveram na primeira rodada.
+
+**Limites:** a fila de revisão entra pela prévia; limiares e ritmo são premissas (ADR-0018). O `mcp-server` e a `agent-api` repassam o campo sem conhecê-lo; `get_progress` o entrega também ao LLM (sem gabarito).
+
 ## 6. Módulo `exam_spec` (issue #11)
 
 Caminho: `study-api/app/domain/exam_spec.py`. É o **único lugar** onde vivem os valores do exame (RN-01, RNF-21). Fica em `domain`, só com a biblioteca padrão (ADR-0008). A [estrutura de pastas](../arquitetura/estilo-arquitetural.md#51-study-api) já o previa em `app/domain/`; o corpo da issue citava `app/exam_spec.py`, e vale a estrutura aceita.

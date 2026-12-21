@@ -15,11 +15,16 @@ from app.api.schemas import (
     MockExamHistoryItem,
     ProgressOut,
     ReviewQueuePreviewItem,
+    StudyPlanItemOut,
+    StudyPlanOut,
+    StudyPlanPeriodOut,
+    StudyPlanSummaryOut,
     TopicProgressOut,
     WeakPointOut,
 )
 from app.application.ports import Clock, UnitOfWork
 from app.application.use_cases.progress import GetProgressUseCase
+from app.domain.study_plan import PlanItem
 
 router = APIRouter(prefix="/users/{user_id}", tags=["progress"])
 
@@ -129,4 +134,33 @@ def get_progress(
             for item in data.mock_history
         ],
         server_time=data.server_time,
+        study_plan=StudyPlanOut(
+            mode=data.study_plan.mode,
+            days_to_exam=data.study_plan.days_to_exam,
+            horizon_weeks=data.study_plan.horizon_weeks,
+            summary=StudyPlanSummaryOut(**vars(data.study_plan.summary)),
+            periods=[
+                StudyPlanPeriodOut(
+                    kind=period.kind,
+                    index=period.index,
+                    items=[_plan_item(i) for i in period.items],
+                )
+                for period in data.study_plan.periods
+            ],
+            unscheduled=[_plan_item(i) for i in data.study_plan.unscheduled],
+            covered=[_plan_item(i) for i in data.study_plan.covered],
+            notice=data.study_plan.notice,
+        ),
+    )
+
+
+def _plan_item(item: PlanItem) -> StudyPlanItemOut:
+    return StudyPlanItemOut(
+        topic=item.topic,
+        domain=item.domain,
+        name_pt=item.name_pt,
+        status=item.status,
+        reason=item.reason,
+        answered=item.answered,
+        accuracy_pct=item.accuracy_pct,
     )

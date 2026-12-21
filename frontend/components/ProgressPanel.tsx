@@ -4,6 +4,10 @@
 
 import type { ReactNode } from "react";
 
+import type { PlanState } from "@/lib/study-plan";
+
+import { StudyPlanView } from "./StudyPlanView";
+
 export interface PanelSlot {
   id: string;
   title: string;
@@ -16,8 +20,15 @@ export const PANEL_SLOTS: readonly PanelSlot[] = [
   { id: "domains", title: "Acerto por domínio", empty: "Ainda não aparece aqui. Pergunte ao tutor como você está indo." },
   { id: "totals", title: "Questões e sequência", empty: "Ainda não aparece aqui." },
   { id: "exam", title: "Dias até a prova", empty: "Ainda não aparece aqui." },
-  { id: "schedule", title: "Cronograma de estudo", empty: "Em breve: o que estudar e o que você já viu." },
+  { id: "schedule", title: "Cronograma de estudo", empty: "Carregando o cronograma..." },
 ];
+
+/** Os blocos do painel; o cronograma (#133) recebe o conteúdo real, os demais seguem vazios (#41). */
+export function panelSlots(plan: PlanState, onRetry?: () => void): readonly PanelSlot[] {
+  return PANEL_SLOTS.map((slot) =>
+    slot.id === "schedule" ? { ...slot, content: <StudyPlanView state={plan} onRetry={onRetry} /> } : slot,
+  );
+}
 
 export function ProgressPanel({ slots = PANEL_SLOTS }: { slots?: readonly PanelSlot[] }) {
   return (

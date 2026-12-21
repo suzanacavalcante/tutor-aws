@@ -18,6 +18,10 @@ const text: Check = (value) => typeof value === "string";
 const count: Check = (value) => typeof value === "number";
 const flag: Check = (value) => typeof value === "boolean";
 const list: Check = (value) => Array.isArray(value);
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || check(value);
 const orNull =
   (check: Check): Check =>
   (value) =>
@@ -42,11 +46,13 @@ const PROGRESS_FIELDS: Record<keyof Progress, Check> = {
   active_mock_exam: orNull(isRecord),
   mock_history: list,
   server_time: text,
+  study_plan: optional(isRecord),
 };
 
 export function parseProgress(body: unknown): Progress | null {
   if (!isRecord(body)) return null;
   const entries = Object.entries(PROGRESS_FIELDS);
   if (!entries.every(([name, check]) => check(body[name]))) return null;
-  return Object.fromEntries(entries.map(([name]) => [name, body[name]])) as unknown as Progress;
+  // campo opcional ausente fica de fora (JSON.stringify descartaria o `undefined`, mas assim é explícito)
+  return Object.fromEntries(entries.filter(([name]) => body[name] !== undefined).map(([name]) => [name, body[name]])) as unknown as Progress;
 }

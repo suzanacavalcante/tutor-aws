@@ -92,3 +92,23 @@ describe("GET /api/progress", () => {
     expect(Object.keys(route).filter((name) => /^[A-Z]+$/.test(name))).toEqual(["GET"]);
   });
 });
+
+describe("GET /api/progress com o cronograma (#133)", () => {
+  it("repassa o study_plan ao navegador e aceita a resposta sem ele", async () => {
+    const plan = { mode: "sem_data", summary: { total: 19 } };
+    mockFetch(async () => jsonResponse(200, { ...PROGRESS, study_plan: plan }));
+    const withPlan = await route.GET(new Request("http://localhost/api/progress?user_id=aluno-1"));
+    expect((await withPlan.json()).study_plan).toEqual(plan);
+
+    mockFetch(async () => jsonResponse(200, PROGRESS));
+    const without = await route.GET(new Request("http://localhost/api/progress?user_id=aluno-1"));
+    expect(without.status).toBe(200);
+    expect("study_plan" in (await without.json())).toBe(false);
+  });
+
+  it("study_plan que não é objeto vira 502", async () => {
+    mockFetch(async () => jsonResponse(200, { ...PROGRESS, study_plan: "x" }));
+    const response = await route.GET(new Request("http://localhost/api/progress?user_id=aluno-1"));
+    expect(response.status).toBe(502);
+  });
+});

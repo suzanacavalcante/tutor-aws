@@ -34,6 +34,8 @@ from app.api.schemas import (
     ReviewQueueItem,
     ReviewQueueOut,
     ReviewQueuePreviewItem,
+    StudyPlanOut,
+    StudyPlanSummaryOut,
     UserCreate,
     UserUpdate,
 )
@@ -154,6 +156,15 @@ def _public_samples() -> dict[type[BaseModel], BaseModel]:
             active_mock_exam=active,
             mock_history=[history],
             server_time=_NOW,
+            study_plan=StudyPlanOut(
+                mode="sem_data",
+                summary=StudyPlanSummaryOut(
+                    total=19, seen=0, to_review=0, to_study=19, unscheduled=0
+                ),
+                periods=[],
+                unscheduled=[],
+                covered=[],
+            ),
         ),
         ReviewQueuePreviewItem: preview,
     }

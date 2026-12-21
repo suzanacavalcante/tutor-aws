@@ -45,6 +45,7 @@ Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (202
 | [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
 | [0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | Rascunhos de questões gerados por LLM, com revisão humana obrigatória por PR; complementa o 0010 (#80) | aceito (2026-11-26) |
 | [0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | Consistência e concorrência na study-api: `serve_many` ordenado com `ON CONFLICT` e retry, constraints no banco (INV-54) e snapshot `REPEATABLE READ READ ONLY` em `/progress` (#25) | aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1 |
+| [0018](adr/0018-cronograma-calculado-pela-study-api-dentro-do-progresso.md) | Cronograma de estudo calculado pela study-api e entregue dentro do payload de progresso (RF-37; #133) | proposto (2026-12-21), pendente de aprovação |
 | [0017](adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md) | Exposição da 11ª tool `report_question` na guarda A1 (revê a A1 do ADR-0013; D-61, RF-35, INV-75; #86) | proposto (2026-12-05), pendente de aprovação |
 
 ### Defasagens conhecidas de documentos aceitos

@@ -5,9 +5,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
+import { loadStudyPlan } from "@/application/load-study-plan";
 import { sendMessage } from "@/application/send-message";
+import { fetchProgress } from "@/infrastructure/progress-client";
 import { sendChat } from "@/infrastructure/chat-client";
 import { browserUserStorage } from "@/infrastructure/user-storage";
+import type { PlanState } from "@/lib/study-plan";
 import { createSingleFlight } from "@/lib/single-flight";
 import { chatReducer, initialChatState } from "@/lib/chat-state";
 
@@ -20,6 +23,8 @@ export function ChatApp() {
   const router = useRouter();
   const [draft, setDraft] = useState("");
   const [view, setView] = useState<MainView>("chat");
+  const [plan, setPlan] = useState<PlanState>({ status: "loading" });
+  const [planRefresh, setPlanRefresh] = useState(0);
   // `false` no HTML do servidor e na hidratação, `true` depois; evita setState dentro de efeito
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
   // trava síncrona contra dois envios no mesmo tick (o `pending` do estado só muda no próximo render)
@@ -40,6 +45,21 @@ export function ChatApp() {
       dispatch({ type: "name_loaded", value: browserUserStorage.loadName() });
     }
   }, [ready, router]);
+
+  // O cronograma depende do progresso, que muda a cada resposta do tutor: recarrega depois de cada
+  // resposta (não a cada tecla) e mantém o plano anterior na tela enquanto busca o novo.
+  const replies = state.messages.filter((message) => message.role === "assistant").length;
+  const { userId } = state;
+  useEffect(() => {
+    if (!ready || userId === "") return;
+    let current = true;
+    void loadStudyPlan(userId, { fetchProgress }).then((next) => {
+      if (current) setPlan(next);
+    });
+    return () => {
+      current = false;
+    };
+  }, [ready, userId, replies, planRefresh]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -91,6 +111,11 @@ export function ChatApp() {
       logRef={logRef}
       onDraftChange={setDraft}
       view={view}
+      plan={plan}
+      onRetryPlan={() => {
+        setPlan({ status: "loading" });
+        setPlanRefresh((n) => n + 1);
+      }}
       onViewChange={setView}
       onSend={(message) => {
         setView("chat");

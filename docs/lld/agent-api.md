@@ -299,7 +299,7 @@ A incerteza registrada nos ADRs 0012 e 0014 foi verificada empiricamente com `la
 - `MultiServerMCPClient` com transporte `streamable_http` conecta ao `MCP_SERVER_URL` e devolve `StructuredTool`s cuja execução abre uma sessão `ClientSession` nova por chamada.
 - Por isso, a **mesma** abstração (`MCPToolManager`, atrás da porta `MCPToolProvider`) atende os dois caminhos sem cliente HTTP paralelo:
   1. **Dentro do laço do LLM:** `get_tools()` entrega a lista de tools ao grafo LangGraph (#33).
-  2. **Fora do laço do LLM:** `call_tool(tool_name, arguments)` chama `await tool.ainvoke(arguments)` diretamente e converte o JSON retornado em `dict` (`parse_mcp_tool_result`), atendendo `GET /progress/{user_id}` (`get_progress`, `ADR-0012`) e o envio manual/automático de simulado (`submit_mock_exam`, `ADR-0014`).
+  2. **Fora do laço do LLM:** `call_tool(tool_name, arguments)` chama `await tool.ainvoke(arguments)` diretamente e converte o JSON retornado em `dict` (`parse_mcp_tool_result`), atendendo `GET /progress/{user_id}` (`get_progress`, `ADR-0012`; o dicionário, inclusive o `study_plan` da #133 / `ADR-0018`, é repassado sem alteração) e o envio manual/automático de simulado (`submit_mock_exam`, `ADR-0014`).
 
 ### 6.2 Startup não bloqueante, backoff e prontidão (`tools_loaded`)
 - O `lifespan` do FastAPI chama `mcp_tools.start()`, que agenda uma `asyncio.Task` em segundo plano e libera a API imediatamente. No encerramento, `await mcp_tools.stop()` cancela a tarefa sem deixar corrotinas pendentes.

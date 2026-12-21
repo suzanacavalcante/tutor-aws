@@ -31,6 +31,7 @@ from app.domain.rules import (
     readiness,
     repeated_questions_warning,
 )
+from app.domain.study_plan import StudyPlan, TopicSnapshot, build_study_plan
 
 SAO_PAULO_TZ = ZoneInfo("America/Sao_Paulo")
 REVIEW_PREVIEW_LIMIT = 5
@@ -98,6 +99,7 @@ class ProgressData:
     active_mock_exam: ActiveMockExamData | None
     mock_history: tuple[MockExamHistoryData, ...]
     server_time: datetime
+    study_plan: StudyPlan
 
 
 class GetProgressUseCase:
@@ -215,6 +217,20 @@ class GetProgressUseCase:
         }
         weak_points, weak_points_message = detect_weak_points(domain_acc, topic_acc)
 
+        # Cronograma (RF-37, ADR-0018): função pura sobre os mesmos números já calculados acima.
+        # A fila de revisão entra pela prévia (até 5 itens): é o que o painel já expõe.
+        study_plan = build_study_plan(
+            [
+                TopicSnapshot(topic=t.topic, answered=t.answered, correct=t.correct)
+                for t in by_topic_list
+            ],
+            days_to_exam=days_to_exam,
+            exam_date_passed=exam_date_passed,
+            weak_topic_ids=frozenset(wp.id for wp in weak_points if wp.kind == "topic"),
+            weak_domain_ids=frozenset(wp.id for wp in weak_points if wp.kind == "domain"),
+            due_topic_ids=frozenset(row.topic for row in due_preview),
+        )
+
         # Prontidão (usa apenas tentativas pontuadas — RF-12, INV-40, RN-10)
         scored_answered_by_domain = {dom: ans for dom, (ans, _) in scored_domain_stats.items()}
         readiness_level = readiness(overall_accuracy_pct, scored_answered_by_domain, days_to_exam)
@@ -304,4 +320,5 @@ class GetProgressUseCase:
             active_mock_exam=active_mock_exam,
             mock_history=tuple(mock_history_list),
             server_time=now,
+            study_plan=study_plan,
         )
