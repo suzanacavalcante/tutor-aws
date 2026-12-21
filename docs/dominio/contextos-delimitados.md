@@ -66,7 +66,7 @@ Os quatro nomes eram **candidatos** na #3 (PD-07). "Confirmado" quer dizer que a
 | Comandos (9) | CM-01, CM-04, CM-05, CM-06, CM-07, CM-08, CM-09, CM-10, CM-12 (CM-04, CM-05, CM-06, CM-09, CM-10 e CM-12 chegam pelas tools da Integração; CM-01, CM-07 e CM-08 são do Sistema) |
 | Políticas e modelos de leitura | PO-02, PO-03, PO-04 (a derivação do progresso; o refazer da consulta pelo painel é da Apresentação, RF-20), PO-06, PO-07, PO-08, PO-09; RM-01 a RM-05 e RM-07 |
 | Sistemas externos | EX-03 (guia oficial do exame e documentação da AWS, consulta humana na curadoria do seed e em `exam_spec`) |
-| Requisitos principais | RF-01 a RF-13, RF-28 a RF-36 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-12; RC-02, RC-03, RC-05 |
+| Requisitos principais | RF-01 a RF-13, RF-28 a RF-37 (contexto proposto: Estudo); RNF-01, RNF-06, RNF-13, RNF-15, RNF-22; RN-01 a RN-12; RC-02, RC-03, RC-05 |
 | Invariantes (66) | INV-01 a INV-43, INV-51 a INV-57, INV-59 a INV-64 e INV-66 a INV-75 (agregados AG-01 a AG-05, seleção, progresso, prontidão, exame e fitness functions de arquitetura) |
 | Dados que possui | `User`, `Question`, `Attempt`, `ReviewState`, `MockExam` e o registro de questão servida (D-26), mais o reporte de questão (RF-35, #80; tool `report_question` pela D-61, na issue de implementação), no PostgreSQL (RC-01), em banco e usuário próprios (`study`, `study_app`: D-21). Dados pessoais: nome, nível, data da prova, tentativas, histórico de simulados e tempo por questão (RNF-30). |
 | Depende de | Nenhum contexto. Usa o PostgreSQL como infraestrutura de suporte. |
@@ -138,7 +138,7 @@ Seis termos do glossário não pertencem a um contexto (o **Rascunho do simulado
 
 | Contexto | RF |
 |---|---|
-| Estudo | RF-01 a RF-13; RF-28 a RF-36 (contexto proposto; o RF-31 também afeta a Integração e a Conversa; o RF-35, pela tool `report_question` da D-61, também) |
+| Estudo | RF-01 a RF-13; RF-28 a RF-37 (contexto proposto; o RF-31 também afeta a Integração e a Conversa; o RF-35, pela tool `report_question` da D-61, também) |
 | Integração | RF-14 |
 | Conversa | RF-15 a RF-18 |
 | Apresentação | RF-19, RF-20 |

@@ -1,13 +1,13 @@
 """Contrato do cronograma em `GET /users/{id}/progress` (issue #133, RF-37, ADR-0018)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
 
 from app.api.schemas import FORBIDDEN_PUBLIC_FIELDS, FORBIDDEN_UNSCORED_FIELDS
-from app.domain.entities import Attempt
+from app.domain.entities import Attempt, ReviewState
 from app.domain.exam_spec import TOPICS
 from app.infrastructure.db import create_db_engine
 from app.infrastructure.seed import DEFAULT_SEED_PATH
@@ -147,3 +147,89 @@ def test_plano_nao_expoe_campos_proibidos(tmp_path: Path) -> None:
         plan = client.get(f"/users/{user_id}/progress").json()["study_plan"]
     assert not _keys(plan) & (set(FORBIDDEN_PUBLIC_FIELDS) | set(FORBIDDEN_UNSCORED_FIELDS))
     assert "question_id" not in _keys(plan)
+
+
+def _items(plan: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    every = [i for p in plan["periods"] for i in p["items"]] + plan["covered"] + plan["unscheduled"]
+    return {i["topic"]: i for i in every}
+
+
+def test_revisao_vencida_da_previa_chega_ao_plano(tmp_path: Path) -> None:
+    """Liga a fila de revisão do caso de uso à regra: dominado + vencido vira `revisar`."""
+    client, app = _client(tmp_path, "vencida.db")
+    with client:
+        user_id = _user(client, "2026-12-20")
+        _answer(app, user_id, "cloud_benefits", correct=10, wrong=0, tag="dom")
+        before = _items(client.get(f"/users/{user_id}/progress").json()["study_plan"])
+        assert before["cloud_benefits"]["status"] == "visto"
+
+        with app.state.uow_factory() as uow:
+            question_id = next(
+                q.id for q in uow.questions.list_active() if q.topic == "cloud_benefits"
+            )
+            uow.review_states.upsert(
+                ReviewState(
+                    user_id=user_id, question_id=question_id, box=1, due_at=NOW - timedelta(hours=1)
+                )
+            )
+            uow.commit()
+        data = client.get(f"/users/{user_id}/progress").json()
+
+    assert [r["topic"] for r in data["due_reviews_preview"]] == ["cloud_benefits"]
+    item = _items(data["study_plan"])["cloud_benefits"]
+    assert (item["status"], item["reason"]) == ("revisar", "revisao_vencida")
+    assert data["study_plan"]["covered"] == []
+
+
+def test_pontos_fracos_do_progresso_guiam_a_prioridade_do_plano(tmp_path: Path) -> None:
+    """Liga os pontos fracos do caso de uso à regra (tópico e domínio)."""
+    client, app = _client(tmp_path, "fracos.db")
+    with client:
+        user_id = _user(client, "2027-02-01")  # 64 dias: semanas, tudo cabe
+        _answer(
+            app, user_id, "access_management", correct=3, wrong=7, tag="a"
+        )  # 30%; domínio fraco
+        _answer(app, user_id, "storage_services", correct=0, wrong=3, tag="b")  # 0%
+        _answer(
+            app, user_id, "cloud_economics", correct=2, wrong=1, tag="c"
+        )  # 66,7%, fora da lista
+        data = client.get(f"/users/{user_id}/progress").json()
+
+    kinds = {(w["kind"], w["id"]) for w in data["weak_points"]}
+    assert kinds == {
+        ("domain", "security_compliance"),
+        ("topic", "access_management"),
+        ("topic", "storage_services"),
+    }
+    order = _scheduled(data["study_plan"])
+    # fraco com domínio fraco antes do 0% (que só é fraco como tópico), e o fora da lista por último
+    assert order[:3] == ["access_management", "storage_services", "cloud_economics"]
+    # entre os novos, o domínio fraco (segurança) passa na frente do de maior peso (tecnologia)
+    new_topics = [t for t in order[3:] if _items(data["study_plan"])[t]["status"] == "a_estudar"]
+    assert new_topics[0] in {
+        "shared_responsibility",
+        "security_governance_compliance",
+        "security_components",
+    }
+
+
+def test_ponto_fraco_listado_passa_na_frente_em_empate_de_acerto(tmp_path: Path) -> None:
+    """Só 3 pontos fracos entram na lista (empate de acerto desempata por id): o 4º, mesmo igual
+    em acerto, vem depois, embora o guia o ponha antes do `access_management`."""
+    client, app = _client(tmp_path, "empate.db")
+    with client:
+        user_id = _user(client, "2027-02-01")
+        for n, topic in enumerate(
+            ("shared_responsibility", "access_management", "cloud_economics", "cloud_migration")
+        ):
+            _answer(app, user_id, topic, correct=0, wrong=3, tag=f"t{n}")
+        data = client.get(f"/users/{user_id}/progress").json()
+
+    listed = {w["id"] for w in data["weak_points"]}
+    assert listed == {"access_management", "cloud_economics", "cloud_migration"}
+    assert _scheduled(data["study_plan"])[:4] == [
+        "cloud_migration",
+        "cloud_economics",
+        "access_management",
+        "shared_responsibility",
+    ]

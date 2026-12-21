@@ -28,7 +28,7 @@ O Tutor AWS é um tutor virtual, em chat, para estudar o **AWS Certified Cloud P
 
 ## 2. Requisitos funcionais
 
-Cada RF tem: ID estável, descrição, prioridade, critério de verificação e a fase/issue que o implementa. Onde o RF atravessa serviços, listam-se todas as issues. Os IDs são estáveis e não seguem a ordem de leitura: RF-28 a RF-32 ficam na seção 2.2 e RF-33 a RF-36 na seção 2.1, por tema.
+Cada RF tem: ID estável, descrição, prioridade, critério de verificação e a fase/issue que o implementa. Onde o RF atravessa serviços, listam-se todas as issues. Os IDs são estáveis e não seguem a ordem de leitura: RF-28 a RF-32 ficam na seção 2.2 e RF-33 a RF-37 na seção 2.1, por tema.
 
 ### 2.1 Cadastro e catálogo
 
@@ -234,7 +234,7 @@ Formato: **estímulo → ambiente → resposta → medida**. Os valores numéric
 | Prioridade | Itens | Critério |
 |---|---|---|
 | **Must** | RF-01 a RF-21; RNF-01 a RNF-06, RNF-08 a RNF-13, RNF-15, RNF-17 a RNF-21, RNF-25, RNF-27, RNF-28 | Compõem os critérios de aceite do projeto (cadastro, questão sem gabarito, correção, memória, simulado, painel, traces, `pytest`, eval) ou protegem a regra de ouro. |
-| **Should** | RF-28 a RF-36 (prioridade: premissa); RNF-07, RNF-14, RNF-16, RNF-22, RNF-23, RNF-24, RNF-26, RNF-29, RNF-30 | Importantes e previstos nas issues, mas o MVP funciona sem eles na primeira entrega. |
+| **Should** | RF-28 a RF-37 (prioridade: premissa); RNF-07, RNF-14, RNF-16, RNF-22, RNF-23, RNF-24, RNF-26, RNF-29, RNF-30 | Importantes e previstos nas issues, mas o MVP funciona sem eles na primeira entrega. |
 | **Could** | RF-22 a RF-27 (extensões EXT-01 a EXT-06) | Só depois de todo o MVP funcionar. |
 | **Won't (esta versão)** | Questões copiadas de provas reais ou de dumps (RC-02); nota oficial da AWS (RC-03); outros exames da AWS além do CLF-C02 e outros idiomas além de en/pt-BR (**premissa**: fora de escopo porque a especificação não os cita); múltiplas instâncias e alta disponibilidade (tratadas só como desenho de evolução, F8-02, #50). | Contradizem uma restrição ou não aparecem na especificação. |
 
@@ -259,7 +259,7 @@ Os trade-offs T-01 a T-08 são a leitura deste documento a partir da especifica�
 
 A rastreabilidade requisito → fase/issue está na coluna "Fase / issue" das tabelas das seções 2 e 3, **uma linha por ID, e essa é a fonte única**: não há segunda tabela de issues aqui, para evitar divergência. O vínculo com ADR, componente e teste não aparece nas tabelas: está na [matriz do DAS](das.md#1-matriz-de-rastreabilidade) (issue #10), que importa a fase/issue daqui.
 
-**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-36 e RNF-01 a RNF-30, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de quem responde pelo projeto aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é de quem responde pelo projeto. Atendido pela #10: uma linha por RF/RNF na [matriz do DAS](das.md#1-matriz-de-rastreabilidade).
+**Critério de aceite "os requisitos aparecem na primeira versão do DAS" (issue #2).** O DAS ([das.md](das.md)) é preenchido pela issue #10, que depende da #2; por isso este PR não o preenche. Este documento entrega a **entrada** da matriz: os IDs estáveis RF-01 a RF-37 e RNF-01 a RNF-30, a serem importados pela #10 **uma linha por RF/RNF**, com a fase/issue das seções 2 e 3. Esse critério fica **delegado à issue #10**. Fechar a #2 no merge deste PR (`Closes #2`) depende de quem responde pelo projeto aceitar essa interpretação; senão, a #2 deve permanecer aberta até a #10. A decisão é de quem responde pelo projeto. Atendido pela #10: uma linha por RF/RNF na [matriz do DAS](das.md#1-matriz-de-rastreabilidade).
 
 ## 8. Mapeamento de IDs de issues
 

@@ -5,6 +5,8 @@ import pytest
 from app.domain.exam_spec import TOPICS, TOPICS_BY_ID
 from app.domain.study_plan import (
     MAX_WEEKS,
+    NOTICE_FAR,
+    NOTICE_SHORT,
     TOPICS_PER_DAY,
     TOPICS_PER_WEEK_NO_DATE,
     TopicSnapshot,
@@ -283,3 +285,31 @@ def test_revisoes_vencidas_ordenadas_do_pior_ao_melhor_acerto():
 
 def test_teto_de_semanas_e_oito():
     assert MAX_WEEKS == 8
+
+
+def test_sem_data_semanas_de_tres_topicos():
+    p = plan()
+    assert [len(per.items) for per in p.periods] == [3, 3, 3, 3, 3, 3, 1]  # 19 tópicos
+    assert [per.index for per in p.periods] == [1, 2, 3, 4, 5, 6, 7]
+
+
+def test_acuracia_baixa_ordena_do_pior_para_o_melhor():
+    # sem pontos fracos informados, o guia poria cloud_benefits (60%) antes de cloud_economics (30%)
+    p = plan({"cloud_benefits": (10, 6), "cloud_economics": (10, 3)}, days=70)
+    assert scheduled(p)[:2] == ["cloud_economics", "cloud_benefits"]
+
+
+def test_aviso_de_prazo_curto_so_quando_ha_excedente():
+    com_excedente = plan(days=3)
+    assert com_excedente.unscheduled and com_excedente.notice == NOTICE_SHORT
+    # tudo visto menos 4 tópicos: cabem em 3 dias (6 vagas), sem excedente e sem aviso
+    quase_tudo = {t.id: (10, 9) for t in TOPICS}
+    for topic in ("cloud_benefits", "cloud_economics", "storage_services", "network_services"):
+        quase_tudo.pop(topic)
+    sem_excedente = plan(quase_tudo, days=3)
+    assert sem_excedente.unscheduled == () and sem_excedente.notice is None
+
+
+@pytest.mark.parametrize(("days", "avisa"), [(56, False), (57, True), (400, True), (8, False)])
+def test_aviso_de_prova_distante_so_depois_de_oito_semanas(days, avisa):
+    assert plan(days=days).notice == (NOTICE_FAR if avisa else None)
