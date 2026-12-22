@@ -65,7 +65,7 @@ flowchart TB
 | `start_mock_exam` | `user_id`, `kind` (`full`/`domain`, padrão `full`), `domain` (obrigatório se `domain`; proibido se `full`) | `dict` |
 | `submit_mock_exam` | `user_id`, `mock_exam_id`, `answers` (`{question_id: [letras]}`), `finish_mode` (`manual`/`automatic`, padrão `manual`) | `dict` |
 | `get_review_queue` | `user_id` | `dict` |
-| `get_progress` | `user_id` | `dict` |
+| `get_progress` | `user_id` | `dict` (inclui o `study_plan`, RF-37 / ADR-0018, repassado sem alteração) |
 
 Erros devolvidos como `{"ok": false, "error", "message", "status"}`: `validation_error` (422 local, ou 422 da Study API), `not_found` (404), `conflict` (409), `rate_limited` (429), `request_rejected` (outros 4xx), `upstream_error` (5xx), `timeout`, `unavailable` e `unexpected_error`. No 409 de `start_mock_exam` o `dict` traz também `reason` e `shortages` (RF-31) quando a Study API os envia em formato válido. `list_topics` não tem validação local; só os erros do client se aplicam.
 

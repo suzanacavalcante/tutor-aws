@@ -56,6 +56,7 @@ Como ler as colunas:
 | RF-34 | Should (prioridade: premissa) | F1-18 (#85) | ADR-0015 | D-37, D-60 | study-api (`app/domain/rules.py`, `app/cli/bank_report.py`) | parcial: `study-api/tests/unit/test_bank_report_rules.py`, `study-api/tests/integration/test_bank_report.py` e `test_bank_report_postgres.py` (#85). Estado parcial: para `verificado` faltam: revisão do tech lead e do QA sobre o PR #108 e a execução do teste em PostgreSQL 16 por quem revalida | planejado |
 | RF-35 | Should (prioridade: premissa) | F2-04 (#86), F3-05 (#33), F4-01 (#36) | ADR-0013, ADR-0017 | D-26, D-37, D-61 | study-api (`POST /users/{id}/question-reports`, `question_reports`, relatório do banco), mcp-server (`report_question`), agent-api, eval | parcial: `study-api/tests/integration/test_question_reports.py`, `test_anti_leak.py` e `mcp-server/tests/unit/test_mcp_tools_contract.py` (#86); system prompt na #33 e eval na #36 | planejado |
 | RF-36 | Should (prioridade: premissa) | F1-17 (#84), F1-08 (#18), F1-16 (#76) | ADR-0010, ADR-0015 | D-37, D-54, D-63 | study-api, `tools/question-drafts/` (verificador de links fora dos serviços) | `tools/question-drafts/tests/test_source_checker.py` (#84, HTTP simulado: 200, 404, redirect, erro de rede) | verificado |
+| RF-37 | Should (prioridade: premissa) | F5-07 (#133) | ADR-0018 | -- | study-api, frontend (passa pelo mcp-server e pela agent-api sem mudança) | `study-api/tests/unit/test_study_plan.py` (#133 — tabela de casos e mutação manual das regras), `study-api/tests/integration/test_study_plan_endpoint.py` (contrato: determinismo, muda com o progresso, sem campos proibidos), `mcp-server/tests/unit/test_study_plan_passthrough.py`, `frontend/tests/study-plan.test.tsx`; fluxo no navegador com a `study-api` real e a `agent-api` falsa | parcial |
 
 ### 1.2 Requisitos não funcionais
 
@@ -147,6 +148,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | [ADR-0013](adr/0013-guardas-de-acao-e-envio-do-simulado-montado-pelo-codigo.md) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) | RC-04, RF-07, RF-15, RNF-02, RNF-05, RNF-06 | agent-api (nó de guarda) | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 | [ADR-0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) | RF-10, RF-29, RNF-11, RNF-24 | agent-api, Redis | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 | [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | aceito (2026-11-26) | RC-02, RC-04, RF-03, RF-32, RF-33, RF-36, RN-08, RN-11, RN-12, RNF-02, RNF-17 | ferramenta de rascunhos (fora dos serviços), study-api (seed) | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
+| [ADR-0018](adr/0018-cronograma-calculado-pela-study-api-dentro-do-progresso.md) | proposto (2026-12-21) | RF-37, RF-11, RNF-01, RNF-07, RNF-22, FN-06 | study-api, frontend | não |
 | [ADR-0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1 | RF-10, RF-12, RF-13, RNF-13, RNF-28, INV-54 | study-api | não |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md) | aceita por delegação em 2026-11-25 (aprovada por quem responde pelo projeto em 2026-11-25); registro no ADR-0013 | (citados) RC-02, RC-04, RF-04, RF-06, RF-07, RF-14, RF-16, RF-18, RNF-01, RNF-02, RNF-04, RNF-05, RNF-07, RNF-15, RNF-24 | agent-api, mcp-server, study-api | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 
@@ -197,6 +199,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | #39 | F5-01 | RF-19, RNF-07 |  |
 | #40 | F5-02 | RF-19, RNF-04 |  |
 | #41 | F5-03 | RF-20, RF-29, RF-30, RF-32 |  |
+| #133 | F5-07 | RF-37 |  |
 | #42 | F5-04 | RF-19, RNF-04, RNF-22, RNF-28 |  |
 | #43 | F6-01 | RNF-20, RNF-26 |  |
 | #44 | F6-02 | RNF-10, RNF-19, RNF-20, RNF-26 |  |

@@ -543,6 +543,45 @@ class MockExamHistoryItem(BaseModel):
         return self
 
 
+class StudyPlanItemOut(BaseModel):
+    """Um tópico do cronograma (RF-37). Estado e motivo são rótulos fechados; sem gabarito."""
+
+    topic: TopicId
+    domain: DomainId
+    name_pt: str
+    status: Literal["a_estudar", "revisar", "visto"]
+    reason: Literal["novo", "pouca_pratica", "acuracia_baixa", "revisao_vencida", "dominado"]
+    answered: int = Field(ge=0)
+    accuracy_pct: float = Field(ge=0.0, le=100.0)
+
+
+class StudyPlanPeriodOut(BaseModel):
+    kind: Literal["dia", "semana"]
+    index: int = Field(ge=1)
+    items: list[StudyPlanItemOut]
+
+
+class StudyPlanSummaryOut(BaseModel):
+    total: int = Field(ge=0)
+    seen: int = Field(ge=0)
+    to_review: int = Field(ge=0)
+    to_study: int = Field(ge=0)
+    unscheduled: int = Field(ge=0)
+
+
+class StudyPlanOut(BaseModel):
+    """Cronograma de estudo calculado pelo progresso (RF-37, ADR-0018), sem LLM."""
+
+    mode: Literal["sem_data", "prova_passada", "diario", "semanal"]
+    days_to_exam: int | None = None
+    horizon_weeks: int | None = None
+    summary: StudyPlanSummaryOut
+    periods: list[StudyPlanPeriodOut]
+    unscheduled: list[StudyPlanItemOut]
+    covered: list[StudyPlanItemOut]
+    notice: str | None = None
+
+
 class ProgressOut(BaseModel):
     """Saída de `GET /users/{id}/progress` (RF-11, RF-12, RF-30, D-19, D-49, D-52)."""
 
@@ -564,6 +603,7 @@ class ProgressOut(BaseModel):
     active_mock_exam: ActiveMockExamOut | None = None
     mock_history: list[MockExamHistoryItem] = Field(max_length=10)
     server_time: datetime
+    study_plan: StudyPlanOut
 
 
 class QuestionReportIn(BaseModel):

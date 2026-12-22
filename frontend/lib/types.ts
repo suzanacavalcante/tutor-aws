@@ -90,6 +90,38 @@ export interface MockExamHistoryItem {
   by_domain: DomainResult[];
 }
 
+export type PlanMode = "sem_data" | "prova_passada" | "diario" | "semanal";
+export type PlanStatus = "a_estudar" | "revisar" | "visto";
+export type PlanReason = "novo" | "pouca_pratica" | "acuracia_baixa" | "revisao_vencida" | "dominado";
+
+export interface PlanItem {
+  topic: TopicId;
+  domain: DomainId;
+  name_pt: string;
+  status: PlanStatus;
+  reason: PlanReason;
+  answered: number;
+  accuracy_pct: number;
+}
+
+export interface PlanPeriod {
+  kind: "dia" | "semana";
+  index: number;
+  items: PlanItem[];
+}
+
+/** Cronograma calculado pela study-api (RF-37, ADR-0018); o frontend só exibe. */
+export interface StudyPlan {
+  mode: PlanMode;
+  days_to_exam: number | null;
+  horizon_weeks: number | null;
+  summary: { total: number; seen: number; to_review: number; to_study: number; unscheduled: number };
+  periods: PlanPeriod[];
+  unscheduled: PlanItem[];
+  covered: PlanItem[];
+  notice: string | null;
+}
+
 export interface Progress {
   user_id: string;
   total_answered: number;
@@ -107,4 +139,6 @@ export interface Progress {
   active_mock_exam: ActiveMockExam | null;
   mock_history: MockExamHistoryItem[];
   server_time: string;
+  /** Ausente se a agent-api for de uma versão anterior ao cronograma. */
+  study_plan?: StudyPlan;
 }

@@ -12,7 +12,7 @@ export default tseslint.config(
   reactHooks.configs.flat.recommended,
   jsxA11y.flatConfigs.strict,
   {
-    // o log de mensagens rola: precisa de foco para quem navega pelo teclado
-    rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["log"], tags: [] }] },
+    // o log de mensagens e o painel lateral rolam: precisam de foco para quem navega pelo teclado
+    rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["log", "region"], tags: [] }] },
   },
 );

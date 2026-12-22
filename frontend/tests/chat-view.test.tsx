@@ -13,6 +13,7 @@ function render(state: Partial<ChatState> = {}, props: Partial<ChatViewProps> = 
       draft=""
       ready
       view="chat"
+      plan={{ status: "loading" }}
       onViewChange={vi.fn()}
       onSend={vi.fn()}
       onDraftChange={vi.fn()}
@@ -172,7 +173,7 @@ describe("ChatView", () => {
   });
 
   it("painel sem dados mostra só o estado vazio, sem nenhum dígito", () => {
-    const panel = render().match(/<section class="side"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const panel = render().match(/<div class="side"[\s\S]*?<section/)?.[0] ?? "";
     expect(panel).toContain("Cronograma de estudo");
     const text = panel.replace(/<[^>]+>/g, " ").replace(/ana-\d+|#\d+/g, "");
     expect(text).not.toMatch(/\d/);

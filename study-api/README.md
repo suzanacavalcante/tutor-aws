@@ -62,7 +62,7 @@ Os endpoints de estudo (tudo exceto `/health`, `POST /users` e `/topics`) usam o
 | `POST /users/{user_id}/mock-exams` | Cria simulado completo ou de domínio (201); o completo é recusado com 409 se o banco for pequeno demais (RF-31) |
 | `POST /users/{user_id}/mock-exams/{mock_exam_id}/submit` | Envia e corrige o simulado |
 | `GET /users/{user_id}/mock-exams/{mock_exam_id}` | Relê o resultado de um simulado já finalizado |
-| `GET /users/{user_id}/progress` | Progresso agregado, pontos fracos, prontidão, fila e histórico |
+| `GET /users/{user_id}/progress` | Progresso agregado, pontos fracos, prontidão, fila, histórico e o cronograma de estudo (`study_plan`, RF-37) |
 
 Contratos, limites, campos e tabela de erros por situação estão no [LLD da study-api](../docs/lld/study-api.md) (seções 4, 5.6 a 5.8 e 7); a lista acima foi conferida contra os routers em `app/api/routers/`.
 
