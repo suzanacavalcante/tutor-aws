@@ -2,7 +2,7 @@
 
 - **Contexto delimitado:** Apresentação (BC-04), ver [contextos delimitados](../dominio/contextos-delimitados.md).
 - **Porta:** 3000.
-- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entregou o scaffold e as rotas de proxy; a #40 entregou o chat e a [#129](https://github.com/suzanacavalcante/tutor-aws/issues/129), a tela de login e cadastro a [#131](https://github.com/suzanacavalcante/tutor-aws/issues/131), a tela principal do chat (layout, chips, mensagens) a [#133](https://github.com/suzanacavalcante/tutor-aws/issues/133), o cronograma de estudo, e a [#41](https://github.com/suzanacavalcante/tutor-aws/issues/41), o painel de progresso; o painel é da #41 e o fechamento da #42.
+- **Estado:** em andamento. A [#39](https://github.com/suzanacavalcante/tutor-aws/issues/39) entregou o scaffold e as rotas de proxy; a #40, o chat; a [#129](https://github.com/suzanacavalcante/tutor-aws/issues/129), a tela de login e cadastro; a [#131](https://github.com/suzanacavalcante/tutor-aws/issues/131), a tela principal (layout, chips, mensagens); a [#133](https://github.com/suzanacavalcante/tutor-aws/issues/133), o cronograma de estudo; e a [#41](https://github.com/suzanacavalcante/tutor-aws/issues/41), o painel de progresso. O fechamento é da #42.
 
 ## 1. Responsabilidade do serviço
 
