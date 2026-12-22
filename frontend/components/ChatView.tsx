@@ -9,9 +9,9 @@ import type { ChatMessage, ChatState } from "@/lib/chat-state";
 import { isSubmitKey } from "@/lib/keyboard";
 import { SUGGESTIONS } from "@/lib/suggestions";
 
-import type { PlanState } from "@/lib/study-plan";
+import type { ProgressState } from "@/lib/progress-state";
 
-import { panelSlots, ProgressPanel } from "./ProgressPanel";
+import { ProgressPanel } from "./ProgressPanel";
 
 const MAX_BADGES = 12;
 
@@ -24,8 +24,8 @@ export interface ChatViewProps {
   ready: boolean;
   /** Só vale em tela estreita: lá o painel é uma aba; em tela larga os dois aparecem. */
   view: MainView;
-  /** Cronograma do aluno (study-api); `loading` até a primeira resposta. */
-  plan: PlanState;
+  /** Progresso do aluno (study-api), com o cronograma; `loading` até a primeira resposta. */
+  progress: ProgressState;
   composerRef?: RefObject<HTMLTextAreaElement | null>;
   logRef?: RefObject<HTMLDivElement | null>;
   onViewChange: (view: MainView) => void;
@@ -35,11 +35,11 @@ export interface ChatViewProps {
   onSend: (message: string) => void;
   onNewConversation: () => void;
   onLogout: () => void;
-  onRetryPlan?: () => void;
+  onRetryProgress?: () => void;
 }
 
 export function ChatView(props: ChatViewProps) {
-  const { state, draft, ready, view, plan, composerRef, logRef } = props;
+  const { state, draft, ready, view, progress, composerRef, logRef } = props;
   const canSend = ready && !state.pending && draft.trim() !== "";
   const empty = state.messages.length === 0;
   const greeting = state.userName !== "" ? `Olá, ${state.userName}!` : "Olá!";
@@ -80,7 +80,7 @@ export function ChatView(props: ChatViewProps) {
           Anote seu código: <strong className="code">{state.userId}</strong>. Não há senha; se perder o código, não
           dá para recuperar seu progresso.
         </p>
-        <ProgressPanel slots={panelSlots(plan, props.onRetryPlan)} />
+        <ProgressPanel state={progress} onRetry={props.onRetryProgress} />
       </div>
 
       <section className="stage" aria-label="Conversa com o tutor">

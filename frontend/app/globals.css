@@ -734,3 +734,97 @@ select {
   min-height: 0;
   padding: 0.3rem 0.7rem;
 }
+
+/* painel de progresso (#41) */
+.countdown,
+.slot-text {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
+.stats {
+  margin: 0.2rem 0 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.stat dt {
+  color: var(--shell-muted);
+}
+
+.stat dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.domains,
+.plain-list,
+.history {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.plain-list {
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.domain {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.domain-value {
+  font-weight: 700;
+  text-align: right;
+}
+
+/* a barra só reforça: o valor está sempre escrito ao lado */
+.bar {
+  grid-column: 1 / -1;
+  height: 0.45rem;
+  border-radius: 0.25rem;
+  background: var(--shell-border);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--shell-text);
+}
+
+.history {
+  gap: 0.8rem;
+}
+
+.history-item {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--shell-border);
+}
+
+.history-head {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.history-item .slot-empty {
+  font-size: 0.78rem;
+}
+
+.bands {
+  margin-top: 0.25rem;
+}

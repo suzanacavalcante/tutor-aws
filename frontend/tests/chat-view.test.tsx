@@ -13,7 +13,7 @@ function render(state: Partial<ChatState> = {}, props: Partial<ChatViewProps> = 
       draft=""
       ready
       view="chat"
-      plan={{ status: "loading" }}
+      progress={{ status: "loading" }}
       onViewChange={vi.fn()}
       onSend={vi.fn()}
       onDraftChange={vi.fn()}
@@ -117,15 +117,6 @@ describe("ChatView", () => {
     expect(render({ pending: true })).toMatch(/<button type="button" class="chip" disabled/);
   });
 
-  it("painel lateral com os quatro blocos e estado vazio honesto, sem números inventados", () => {
-    const html = render();
-    for (const title of ["Acerto por domínio", "Questões e sequência", "Dias até a prova", "Cronograma de estudo"]) {
-      expect(html).toContain(title);
-    }
-    expect(html).toContain("Ainda não aparece aqui");
-    expect(html).not.toMatch(/\d+\s*%/);
-  });
-
   it("aba Painel só marca aria-pressed conforme a visão", () => {
     expect(render({}, { view: "chat" })).toMatch(/aria-pressed="true"[^>]*>Conversa/);
     expect(render({}, { view: "panel" })).toMatch(/aria-pressed="true"[^>]*>Painel/);
@@ -172,13 +163,6 @@ describe("ChatView", () => {
     expect(html).not.toMatch(/<details[^>]*\sopen/);
   });
 
-  it("painel sem dados mostra só o estado vazio, sem nenhum dígito", () => {
-    const panel = render().match(/<div class="side"[\s\S]*?<section/)?.[0] ?? "";
-    expect(panel).toContain("Cronograma de estudo");
-    const text = panel.replace(/<[^>]+>/g, " ").replace(/ana-\d+|#\d+/g, "");
-    expect(text).not.toMatch(/\d/);
-  });
-
   it("há um único <main>, com o painel e a conversa dentro dele como regiões (não aside)", () => {
     const html = render();
     expect(html.match(/<main/g)).toHaveLength(1);
@@ -187,5 +171,11 @@ describe("ChatView", () => {
     expect(main).toContain('aria-label="Painel do aluno"');
     expect(main).toContain('aria-label="Conversa com o tutor"');
     expect(html.indexOf("</header>")).toBeLessThan(html.indexOf("<main"));
+  });
+
+  it("enquanto o progresso carrega, o painel mostra só o aviso de carregamento", () => {
+    const html = render();
+    expect(html).toContain("Carregando seu progresso");
+    expect(html).not.toContain("Acerto por domínio");
   });
 });
