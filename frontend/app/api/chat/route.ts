@@ -3,12 +3,16 @@ import { parseChatResponse } from "@/lib/responses";
 import { parseChatRequest } from "@/lib/validation";
 
 import { fail, relay, requestIdFrom } from "../_shared/http";
+import { limitChat } from "../_shared/limits";
 
 // 32 mil caracteres em UTF-8 (até 4 bytes cada) cabem com folga
 const MAX_BODY_BYTES = 256 * 1024;
 
 export async function POST(request: Request): Promise<Response> {
   const requestId = requestIdFrom(request);
+
+  const limited = limitChat(request, requestId);
+  if (limited) return limited;
 
   // exigir JSON força o preflight em chamadas de outro site, que não passa (sem CORS)
   const contentType = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
