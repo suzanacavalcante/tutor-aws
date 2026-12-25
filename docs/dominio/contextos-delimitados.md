@@ -372,7 +372,7 @@ Critério de aceite: cada serviço do compose está mapeado a um contexto. Os se
 | `agent-api` | Contexto | BC-02 Conversa | 8000 | Implementa o contexto |
 | `mcp-server` | Contexto | BC-03 Integração | 8002 | Implementa o contexto (camada anticorrupção) |
 | `frontend` | Contexto | BC-04 Apresentação | 3000 | Implementa o contexto |
-| `postgres` | Suporte (dados) | Usado pelo Estudo (banco da aplicação: questões, tentativas, simulados) e pela Conversa (vetores do Mem0); o Langfuse usa um banco separado | a definir na #44 | Instância de infraestrutura compartilhada, **sem modelo compartilhado**: cada contexto acessa só o que é seu (PD-14), com bancos e usuários separados: `study` (`study_app`), `memory` (`memory_app`) e `langfuse` (`langfuse_app`) (D-21). |
+| `postgres` | Suporte (dados) | Usado pelo Estudo (banco da aplicação: questões, tentativas, simulados) e pela Conversa (vetores do Mem0); o Langfuse usa um banco separado | a definir na #44 | Instância de infraestrutura compartilhada, **sem modelo compartilhado**: cada contexto acessa só o que é seu (PD-14), com bancos e usuários separados: `study` (`study_app`), `memory` (`memory_app`) e `langfuse` (`langfuse_app`) (D-21), criados por `infra/postgres-init/` (#43, [ADR-0020](../adr/0020-init-do-postgres-por-script-shell-idempotente.md)). |
 | `redis` | Suporte (dados) | Usado pela Conversa (memória curta, AG-06) | a definir na #44 | Acessado só pela porta `ShortMemory` |
 | `langfuse` | Suporte (observabilidade) | Usado pela Conversa; é o sistema externo EX-02, hospedado no compose | a definir na #44 (a 3000 é do frontend, RC-06) | Recebe os traces; opcional (RNF-08) |
 
