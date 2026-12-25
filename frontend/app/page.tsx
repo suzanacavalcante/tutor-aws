@@ -1,5 +1,9 @@
+import { connection } from "next/server";
+
 import { ChatApp } from "@/components/ChatApp";
 
-export default function Home() {
+// o nonce da CSP é por requisição: a página precisa ser renderizada a cada pedido
+export default async function Home() {
+  await connection();
   return <ChatApp />;
 }
