@@ -60,6 +60,7 @@ const FORBIDDEN: [string, string, string][] = [
   ["infrastructure/x.ts", 'const m = import("a" + "b");', "argumento por concatenação"],
   ["components/ChatView.tsx", "declare const path: string;\nconst m = import(path);", "argumento variável na view"],
   ["infrastructure/x.ts", 'const m = import("../../components/ChatView");', "dinâmico dois níveis: infrastructure para interface"],
+  ["lib/x.ts", 'const m = import("@/application/send-message");', "dinâmico: lib para application"],
 ];
 
 const ALLOWED: [string, string, string][] = [
@@ -81,6 +82,7 @@ const ALLOWED: [string, string, string][] = [
   ["lib/x.ts", 'const m = import("./types");', "dinâmico lib para lib"],
   ["lib/x.ts", 'import { a } from "./application-helper";', "nome parecido, outra pasta"],
   ["lib/x.ts", 'const m = import("./application-helper");', "dinâmico: nome parecido, não é a camada"],
+  ["lib/x.ts", 'const m = import("./webapp");', "dinâmico: ./webapp contém \"app\" mas não é a camada"],
   ["lib/x.ts", 'const m = import("./types");', "dinâmico literal para lib"],
   ["application/x.ts", 'const m = import("@/lib/../lib/validation");', "dinâmico com .. que continua em lib"],
   ["components/ChatView.tsx", 'const m = import("../lib/suggestions");', "dinâmico relativo para lib"],
