@@ -30,15 +30,20 @@ function layerRules() {
   const toUi = ["@/components", "@/components/**", "@/app", "@/app/**", "**/components", "**/components/**", "**/app", "**/app/**"];
   const toInfra = ["@/infrastructure", "@/infrastructure/**", "**/infrastructure", "**/infrastructure/**"];
   const toApplication = ["@/application", "@/application/**", "**/application", "**/application/**"];
-  // `no-restricted-imports` não olha `import()`; o seletor abaixo cobre o import dinâmico. Os
-  // padrões usam `.` no lugar da barra (o esquery não aceita `/` dentro de uma regex).
-  const dynamic = (layers, message) => ({
-    selector: `ImportExpression[source.value=/^(@|[.]+).(${layers.join("|")})|^(${layers.filter((l) => /^(react|react-dom|next)$/.test(l)).join("|") || "$^"})($|.)/]`,
-    message,
-  });
+  // `no-restricted-imports` não olha `import()`. Por isso, nas pastas restritas: (1) o caminho do
+  // `import()` não pode ter a camada proibida como segmento, em qualquer profundidade e mesmo com
+  // `..` no meio (`../../infrastructure/x`, `@/lib/../infrastructure/x`); (2) o argumento tem de ser
+  // um literal (template literal e expressão escondem o destino). Sem `/` na regex: o esquery não aceita.
+  const dynamic = (layers, message) => [
+    {
+      selector: `ImportExpression[source.value=/(^|[^a-z0-9-])(${layers.join("|")})($|[^a-z0-9-])/]`,
+      message,
+    },
+    { selector: "ImportExpression:not([source.type='Literal'])", message: `${message} (import() só com texto literal)` },
+  ];
   const rule = (paths, patterns, message, dynamicLayers = []) => ({
     "no-restricted-imports": ["error", { paths: paths.map((name) => ({ name, message })), patterns: patterns.map((group) => ({ group: [group], message })) }],
-    "no-restricted-syntax": ["error", dynamic(dynamicLayers, message)],
+    "no-restricted-syntax": ["error", ...dynamic(dynamicLayers, message)],
   });
   return [
     {

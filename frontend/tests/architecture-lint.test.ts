@@ -45,6 +45,21 @@ const FORBIDDEN: [string, string, string][] = [
   ["application/x.ts", 'import { a } from "../infrastructure";', "sem subcaminho: ../infrastructure"],
   ["components/ChatView.tsx", 'import { a } from "@/infrastructure";', "sem subcaminho: view"],
   ["lib/x.ts", 'import { a } from "@/application";', "sem subcaminho: application"],
+  // variantes do import dinâmico: profundidade, `..` no meio, template literal e argumento não literal
+  ["components/ChatView.tsx", 'const m = import("../../infrastructure/chat-client");', "dinâmico dois níveis acima"],
+  ["lib/x.ts", 'const m = import("../../../infrastructure/chat-client");', "dinâmico três níveis acima"],
+  ["lib/x.ts", 'const m = import("./../infrastructure/chat-client");', "dinâmico ./../"],
+  ["lib/x.ts", 'const m = import("@/lib/../infrastructure/chat-client");', "dinâmico com .. depois do alias"],
+  ["application/x.ts", 'const m = import("./../../infrastructure");', "dinâmico sem subcaminho, dois níveis"],
+  ["application/x.ts", 'const m = import("../components/ChatView");', "dinâmico application para components"],
+  ["lib/x.ts", 'const m = import("react-dom");', "dinâmico react-dom"],
+  ["lib/x.ts", 'const m = import("next/navigation");', "dinâmico next/navigation"],
+  ["lib/x.ts", "const m = import(`@/infrastructure/chat-client`);", "dinâmico em template literal"],
+  ["lib/x.ts", "const name = 'chat-client';\nconst m = import(`@/lib/${name}`);", "template literal com expressão"],
+  ["application/x.ts", "declare const path: string;\nconst m = import(path);", "argumento variável"],
+  ["infrastructure/x.ts", 'const m = import("a" + "b");', "argumento por concatenação"],
+  ["components/ChatView.tsx", "declare const path: string;\nconst m = import(path);", "argumento variável na view"],
+  ["infrastructure/x.ts", 'const m = import("../../components/ChatView");', "dinâmico dois níveis: infrastructure para interface"],
 ];
 
 const ALLOWED: [string, string, string][] = [
@@ -65,6 +80,14 @@ const ALLOWED: [string, string, string][] = [
   ["components/ChatView.tsx", 'const m = import("@/lib/suggestions");', "dinâmico para lib"],
   ["lib/x.ts", 'const m = import("./types");', "dinâmico lib para lib"],
   ["lib/x.ts", 'import { a } from "./application-helper";', "nome parecido, outra pasta"],
+  ["lib/x.ts", 'const m = import("./application-helper");', "dinâmico: nome parecido, não é a camada"],
+  ["lib/x.ts", 'const m = import("./types");', "dinâmico literal para lib"],
+  ["application/x.ts", 'const m = import("@/lib/../lib/validation");', "dinâmico com .. que continua em lib"],
+  ["components/ChatView.tsx", 'const m = import("../lib/suggestions");', "dinâmico relativo para lib"],
+  ["components/ChatApp.tsx", 'const m = import("../../infrastructure/chat-client");', "raiz de composição: dois níveis"],
+  ["components/LoginApp.tsx", 'const m = import("@/infrastructure/user-check");', "raiz de composição: LoginApp"],
+  ["app/api/chat/route.ts", 'const m = import("@/infrastructure/agent-api");', "raiz de composição: route.ts"],
+  ["app/api/chat/route.ts", "declare const path: string;\nconst m = import(path);", "raiz de composição: argumento variável (sem restrição de sintaxe)"],
 ];
 
 describe("regra de dependência entre camadas (no-restricted-imports)", () => {
