@@ -43,7 +43,7 @@ Restrições: segredos só por variável de ambiente (RNF-03, RNF-21); a imagem 
 ### Positivas
 - Em um volume novo, bancos, usuários, isolamento e extensão nascem prontos e idênticos em qualquer máquina.
 - O AM-19 cai para residual baixo: com a credencial do `memory`, não se entra no `study`.
-- Idempotente e verificável: 99 verificações automatizadas com Docker real (`verify-postgres-init.sh`), incluindo idempotência, rotação de senha, correção de desvios (privilégio, `CONNECT`, dono, pertinência de papel), entradas inválidas, `POSTGRES_USER` e `POSTGRES_DB` fora do padrão e a prova (por mutante) de que a senha não vai ao log quando o `ALTER ROLE` falha.
+- Idempotente e verificável: 104 verificações automatizadas com Docker real (`verify-postgres-init.sh`), incluindo idempotência, rotação de senha, correção de desvios (privilégio, `CONNECT`, dono, pertinência de papel, inclusive de outro grantor), entradas inválidas, `POSTGRES_USER` e `POSTGRES_DB` fora do padrão e a prova (por mutante) de que a senha não vai ao log quando o `ALTER ROLE` falha.
 - Falha alta e cedo: imagem sem pgvector, variável ausente e senha repetida derrubam o init em vez de deixar um banco meio criado.
 
 ### Negativas e riscos

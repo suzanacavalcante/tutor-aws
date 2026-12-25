@@ -11,6 +11,8 @@ IMAGE="${PG_IMAGE:-pgvector/pgvector:pg16}"
 INIT_SCRIPT="${INIT_SCRIPT_OVERRIDE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../postgres-init" && pwd)/01-create-databases.sh}"
 RUN_ID="$$"
 NAME="tutor-pg-init-verify-${RUN_ID}"
+# `NAME` é sombreado (local) dentro dos cenários: o cleanup, que roda no trap EXIT, usa o nome principal
+MAIN_NAME="${NAME}"
 NAME_BAD="tutor-pg-init-verify-bad-${RUN_ID}"
 # senhas descartáveis, só para este teste; contêm aspas e $ de propósito para provar o escape
 SUPER_PW='super-$ecret-1'
@@ -30,7 +32,7 @@ check_fails() { # check_fails "descrição" comando...
 }
 EXTRA=()
 cleanup() {
-  docker rm -f "${NAME}" "${NAME_BAD}" "${EXTRA[@]}" >/dev/null 2>&1 || true
+  docker rm -fv "${MAIN_NAME}" "${NAME_BAD}" "${EXTRA[@]}" >/dev/null 2>&1 || true
   [[ -z "${TMPDIR_MUT:-}" ]] || rm -rf "${TMPDIR_MUT}"
 }
 trap cleanup EXIT
@@ -161,6 +163,16 @@ check "o desvio existe (memory_app agora entra no study)" as_user memory_app "${
 rerun_init "${NEW_PW}" >/dev/null
 check_fails "a reexecução fecha o study de novo para o memory_app" as_user memory_app "${MEMORY_PW}" study 'SELECT 1'
 check "nenhum dos três papéis é membro de outro papel (nem predefinido)" test "$(as_super "SELECT count(*) FROM pg_auth_members am JOIN pg_roles m ON m.oid=am.member WHERE m.rolname IN ('study_app','memory_app','langfuse_app')")" = 0
+echo "   drift: pertinência concedida por OUTRO papel (GRANTED BY um papel auxiliar com ADMIN OPTION)"
+# um `REVOKE role FROM membro` simples só desfaz grants feitos pelo superusuário; este foi feito por aux_grantor
+as_super "CREATE ROLE aux_grantor NOLOGIN; GRANT study_app TO aux_grantor WITH ADMIN OPTION; GRANT study_app TO memory_app GRANTED BY aux_grantor" >/dev/null
+check "o desvio existe (grant de outro papel: memory_app entra no study)" as_user memory_app "${MEMORY_PW}" study 'SELECT 1'
+check "o grantor da pertinência é o aux_grantor, não o superusuário" test "$(as_super "SELECT pg_get_userbyid(am.grantor) FROM pg_auth_members am JOIN pg_roles m ON m.oid=am.member JOIN pg_roles g ON g.oid=am.roleid WHERE m.rolname='memory_app' AND g.rolname='study_app'")" = aux_grantor
+rerun_init "${NEW_PW}" >/dev/null
+check_fails "a reexecução fecha o study também para a pertinência de outro grantor" as_user memory_app "${MEMORY_PW}" study 'SELECT 1'
+check "nenhuma pertinência dos três papéis restou (GRANTED BY)" test "$(as_super "SELECT count(*) FROM pg_auth_members am JOIN pg_roles m ON m.oid=am.member WHERE m.rolname IN ('study_app','memory_app','langfuse_app')")" = 0
+check "o papel auxiliar, que não é dos três, foi preservado" test "$(as_super "SELECT count(*) FROM pg_roles WHERE rolname='aux_grantor'")" = 1
+as_super "DROP ROLE aux_grantor" >/dev/null
 
 echo "== 6. falha com variável ausente (contêiner novo, sem MEMORY_DB_PASSWORD)"
 run_container "${NAME_BAD}" 1 "" 1
@@ -181,7 +193,7 @@ expect_init_failure() { # expect_init_failure <sufixo> <mensagem esperada> <argu
   check "terminou com código diferente de zero" test "$(docker inspect -f '{{.State.Running}} {{.State.ExitCode}}' "${n}")" != "false 0"
   check "a mensagem é a esperada: ${message}" log_has "${n}" "${message}"
   check_fails "nada foi criado (nenhum banco preparado)" log_has "${n}" 'preparando o banco'
-  docker rm -f "${n}" >/dev/null
+  docker rm -fv "${n}" >/dev/null
 }
 
 echo "== 7. outras entradas inválidas: cada uma aborta antes de criar qualquer coisa"
