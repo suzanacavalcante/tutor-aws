@@ -1,3 +1,4 @@
+import type { PlanItem, StudyPlan } from "@/lib/types";
 import { vi } from "vitest";
 
 export function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -33,3 +34,29 @@ export const PROGRESS = {
   mock_history: [],
   server_time: "2026-12-17T12:00:00Z",
 };
+
+export const item = (over: Partial<PlanItem> = {}): PlanItem => ({
+  topic: "storage_services",
+  domain: "cloud_technology_services",
+  name_pt: "Serviços de armazenamento",
+  status: "revisar",
+  reason: "acuracia_baixa",
+  answered: 10,
+  accuracy_pct: 30,
+  ...over,
+});
+
+export const PLAN: StudyPlan = {
+  mode: "semanal",
+  days_to_exam: 20,
+  horizon_weeks: 3,
+  summary: { total: 19, seen: 1, to_review: 1, to_study: 17, unscheduled: 0 },
+  periods: [
+    { kind: "semana", index: 1, items: [item(), item({ topic: "network_services", name_pt: "Rede", status: "a_estudar", reason: "novo", answered: 0, accuracy_pct: 0 })] },
+    { kind: "semana", index: 2, items: [item({ topic: "cloud_benefits", name_pt: "Benefícios", status: "a_estudar", reason: "pouca_pratica", answered: 1, accuracy_pct: 100 })] },
+  ],
+  unscheduled: [],
+  covered: [item({ topic: "cloud_economics", name_pt: "Economia da nuvem", status: "visto", reason: "dominado", answered: 12, accuracy_pct: 91.6 })],
+  notice: null,
+};
+

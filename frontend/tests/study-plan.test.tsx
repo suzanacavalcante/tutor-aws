@@ -1,38 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { loadStudyPlan } from "@/application/load-study-plan";
 import { StudyPlanView } from "@/components/StudyPlanView";
 import { fetchProgress } from "@/infrastructure/progress-client";
+import { planStateOf, type ProgressState } from "@/lib/progress-state";
 import { parseStudyPlan, periodTitle, reasonText, type PlanState } from "@/lib/study-plan";
-import type { PlanItem, StudyPlan } from "@/lib/types";
 
-import { jsonResponse, PROGRESS } from "./helpers";
-
-const item = (over: Partial<PlanItem> = {}): PlanItem => ({
-  topic: "storage_services",
-  domain: "cloud_technology_services",
-  name_pt: "Serviços de armazenamento",
-  status: "revisar",
-  reason: "acuracia_baixa",
-  answered: 10,
-  accuracy_pct: 30,
-  ...over,
-});
-
-export const PLAN: StudyPlan = {
-  mode: "semanal",
-  days_to_exam: 20,
-  horizon_weeks: 3,
-  summary: { total: 19, seen: 1, to_review: 1, to_study: 17, unscheduled: 0 },
-  periods: [
-    { kind: "semana", index: 1, items: [item(), item({ topic: "network_services", name_pt: "Rede", status: "a_estudar", reason: "novo", answered: 0, accuracy_pct: 0 })] },
-    { kind: "semana", index: 2, items: [item({ topic: "cloud_benefits", name_pt: "Benefícios", status: "a_estudar", reason: "pouca_pratica", answered: 1, accuracy_pct: 100 })] },
-  ],
-  unscheduled: [],
-  covered: [item({ topic: "cloud_economics", name_pt: "Economia da nuvem", status: "visto", reason: "dominado", answered: 12, accuracy_pct: 91.6 })],
-  notice: null,
-};
+import { item, jsonResponse, PLAN, PROGRESS } from "./helpers";
 
 const html = (state: PlanState) => renderToStaticMarkup(<StudyPlanView state={state} onRetry={vi.fn()} />);
 
@@ -128,27 +102,21 @@ describe("StudyPlanView", () => {
   });
 });
 
-describe("loadStudyPlan", () => {
-  const ok = (study_plan?: unknown) => async () => ({ ok: true as const, progress: { ...PROGRESS, study_plan } as never });
+describe("planStateOf (cronograma dentro do progresso)", () => {
+  const ready = (study_plan?: unknown): ProgressState => ({ status: "ready", progress: { ...PROGRESS, study_plan } as never });
 
-  it("plano válido vira ready", async () => {
-    expect(await loadStudyPlan("u", { fetchProgress: ok(PLAN) })).toEqual({ status: "ready", plan: PLAN });
+  it("plano válido vira ready", () => {
+    expect(planStateOf(ready(PLAN))).toEqual({ status: "ready", plan: PLAN });
   });
 
-  it("sem study_plan ou fora do contrato vira unavailable", async () => {
-    expect(await loadStudyPlan("u", { fetchProgress: ok(undefined) })).toEqual({ status: "unavailable" });
-    expect(await loadStudyPlan("u", { fetchProgress: ok({ mode: "x" }) })).toEqual({ status: "unavailable" });
+  it("sem study_plan ou fora do contrato vira unavailable", () => {
+    expect(planStateOf(ready(undefined))).toEqual({ status: "unavailable" });
+    expect(planStateOf(ready({ mode: "x" }))).toEqual({ status: "unavailable" });
   });
 
-  it("falha do cliente vira error com a mensagem", async () => {
-    const state = await loadStudyPlan("u", { fetchProgress: async () => ({ ok: false, message: "fora do ar" }) });
-    expect(state).toEqual({ status: "error", message: "fora do ar" });
-  });
-
-  it("repassa o código do aluno", async () => {
-    const spy = vi.fn(ok(PLAN));
-    await loadStudyPlan("ana-1", { fetchProgress: spy });
-    expect(spy).toHaveBeenCalledWith("ana-1");
+  it("carregando e erro seguem o estado do painel", () => {
+    expect(planStateOf({ status: "loading" })).toEqual({ status: "loading" });
+    expect(planStateOf({ status: "error", message: "fora do ar" })).toEqual({ status: "error", message: "fora do ar" });
   });
 });
 

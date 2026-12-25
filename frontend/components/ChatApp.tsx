@@ -5,12 +5,12 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
-import { loadStudyPlan } from "@/application/load-study-plan";
+import { loadProgress } from "@/application/load-progress";
 import { sendMessage } from "@/application/send-message";
 import { fetchProgress } from "@/infrastructure/progress-client";
 import { sendChat } from "@/infrastructure/chat-client";
 import { browserUserStorage } from "@/infrastructure/user-storage";
-import type { PlanState } from "@/lib/study-plan";
+import type { ProgressState } from "@/lib/progress-state";
 import { createSingleFlight } from "@/lib/single-flight";
 import { chatReducer, initialChatState } from "@/lib/chat-state";
 
@@ -23,8 +23,8 @@ export function ChatApp() {
   const router = useRouter();
   const [draft, setDraft] = useState("");
   const [view, setView] = useState<MainView>("chat");
-  const [plan, setPlan] = useState<PlanState>({ status: "loading" });
-  const [planRefresh, setPlanRefresh] = useState(0);
+  const [progress, setProgress] = useState<ProgressState>({ status: "loading" });
+  const [progressRefresh, setProgressRefresh] = useState(0);
   // `false` no HTML do servidor e na hidratação, `true` depois; evita setState dentro de efeito
   const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
   // trava síncrona contra dois envios no mesmo tick (o `pending` do estado só muda no próximo render)
@@ -53,13 +53,13 @@ export function ChatApp() {
   useEffect(() => {
     if (!ready || userId === "") return;
     let current = true;
-    void loadStudyPlan(userId, { fetchProgress }).then((next) => {
-      if (current) setPlan(next);
+    void loadProgress(userId, { fetchProgress }).then((next) => {
+      if (current) setProgress(next);
     });
     return () => {
       current = false;
     };
-  }, [ready, userId, replies, planRefresh]);
+  }, [ready, userId, replies, progressRefresh]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -111,10 +111,10 @@ export function ChatApp() {
       logRef={logRef}
       onDraftChange={setDraft}
       view={view}
-      plan={plan}
-      onRetryPlan={() => {
-        setPlan({ status: "loading" });
-        setPlanRefresh((n) => n + 1);
+      progress={progress}
+      onRetryProgress={() => {
+        setProgress({ status: "loading" });
+        setProgressRefresh((n) => n + 1);
       }}
       onViewChange={setView}
       onSend={(message) => {
