@@ -8,7 +8,7 @@ Cria, na **mesma instância**, três bancos com um usuário próprio cada um (D-
 | `memory` | `memory_app` | `agent-api` (memória longa: Mem0 + pgvector) | `vector` | `MEMORY_DB_PASSWORD` |
 | `langfuse` | `langfuse_app` | Langfuse v2 (observabilidade, D-32) | nenhuma | `LANGFUSE_DB_PASSWORD` |
 
-Cada usuário entra **só no seu banco**: o `CONNECT` foi revogado de `PUBLIC` em cada banco (e em `template1` e no banco de manutenção, `postgres`). Um serviço comprometido, como a `agent-api`, que só recebe a credencial do `memory`, não consegue ler a tabela de questões do `study`.
+Cada usuário entra **só no seu banco**: o `CONNECT` foi revogado de `PUBLIC` em cada banco (e também em `template1`, em `postgres` e no `POSTGRES_DB`, qualquer que seja o nome dele). Um serviço comprometido, como a `agent-api`, que só recebe a credencial do `memory`, não consegue ler a tabela de questões do `study`.
 
 ## Atenção: só roda na primeira criação do volume
 
@@ -53,12 +53,13 @@ O arquivo `01-create-databases.sh` precisa ficar **executável** (`git update-in
 
 1. **Valida tudo antes de mudar qualquer coisa.** As três senhas têm de existir, não podem ser vazias nem só espaços e têm de ser **diferentes entre si**. Senão: mensagem com o nome da variável, código de saída 1, nada criado, e o contêiner não sobe com o init quebrado. A mensagem nunca mostra a senha.
 2. **Para cada par (usuário, banco)**, via `psql` com `ON_ERROR_STOP`:
-   - `CREATE ROLE ... LOGIN` só se não existir; depois `ALTER ROLE ... NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ...` **sempre** (corrige desvios e rotaciona a senha);
+   - `CREATE ROLE ... LOGIN` só se não existir; depois `ALTER ROLE ... NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ...` **sempre** (corrige desvios e rotaciona a senha), com `SET log_min_error_statement = panic` antes, para que, se o comando falhar, o servidor **não registre a instrução com a senha em claro** no log;
+   - **remove toda pertinência de papel** dos três usuários (`REVOKE ... GRANTED BY`, inclusive de papéis predefinidos como `pg_read_all_data`): sem isso, `GRANT study_app TO memory_app` faria o `memory_app` herdar o `CONNECT` de dono e entrar no `study`;
    - `CREATE DATABASE ... OWNER` só se não existir; `ALTER DATABASE ... OWNER TO` sempre;
    - `REVOKE ALL ON DATABASE ... FROM PUBLIC` e `GRANT CONNECT, TEMPORARY, CREATE` só ao dono.
    - A senha vai ao `psql` por **variável de ambiente** (`\getenv`), nunca pela linha de comando (não aparece em `ps`), e o `%L` do `format` faz o escape: senha com aspas, `$` ou espaços funciona.
 3. **`CREATE EXTENSION IF NOT EXISTS vector` só no banco `memory`**, conectado como superusuário (a extensão não é *trusted*; o `memory_app` não consegue criá-la, só a usa).
-4. **Fecha o `CONNECT` de `PUBLIC` em `template1` e no banco de manutenção** (`postgres`): os usuários da aplicação não têm motivo para entrar neles.
+4. **Fecha o `CONNECT` de `PUBLIC` em `template1`, em `postgres` e no `POSTGRES_DB`** (sempre os três, sem repetir, e sem tocar nos três bancos da aplicação, caso o `POSTGRES_DB` seja um deles, como `POSTGRES_DB=study`): os usuários da aplicação não têm motivo para entrar neles. O nome passa por `format('%I')`, então um `POSTGRES_DB` com aspas não quebra o SQL.
 
 ## Modelo de permissões
 
@@ -70,7 +71,7 @@ O arquivo `01-create-databases.sh` precisa ficar **executável** (`git update-in
 
 ## Verificação
 
-`infra/scripts/verify-postgres-init.sh` sobe um Postgres novo (`pgvector/pgvector:pg16`), roda o init e confere **46 pontos**: bancos, donos, atributos, login com senha (inclusive com aspas e `$`), os 12 pares de acesso negado, `vector` só no `memory` (com índice `hnsw` funcionando), idempotência (3 execuções, rotação de senha, correção de desvio), falha com variável ausente e ausência de senha nos logs. Precisa de Docker e termina com código diferente de zero no primeiro desvio. Descarta os contêineres no fim.
+`infra/scripts/verify-postgres-init.sh` sobe um Postgres novo (`pgvector/pgvector:pg16`), roda o init e confere **99 pontos**: bancos, donos, atributos, login com senha (inclusive com aspas e `$`), os 12 pares de acesso negado, `vector` só no `memory` (com índice `hnsw` funcionando), idempotência (3 execuções, rotação de senha, correção de desvio: privilégio a mais, `CONNECT` aberto, **dono trocado** e **pertinência de papel**), falha de entrada inválida (variável ausente, vazia, só espaços, **senhas repetidas**), cenários com `POSTGRES_USER=admin POSTGRES_DB=tutor` e com `POSTGRES_DB=study`, e a ausência de senha nos logs, inclusive **quando o `ALTER ROLE` falha** (prova por mutante). Precisa de Docker e termina com código diferente de zero no primeiro desvio. Descarta os contêineres no fim.
 
 ```bash
 bash infra/scripts/verify-postgres-init.sh          # PG_IMAGE=outra:imagem para trocar a imagem

@@ -56,9 +56,23 @@ for i in "${!ROLES[@]}"; do
 -- usuário: só entra e só no que receber; nenhum privilégio global
 SELECT format('CREATE ROLE %I LOGIN', :'role')
  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'role') \gexec
--- sempre reaplica atributos e senha: rodar de novo corrige desvios e rotaciona a senha
+-- sempre reaplica atributos e senha: rodar de novo corrige desvios e rotaciona a senha.
+-- Se este comando falhar, o servidor registraria a instrução INTEIRA, com a senha em claro, no log
+-- (log_min_error_statement = error, o padrão); `panic` desliga esse registro só nesta sessão.
+SET log_min_error_statement = panic;
 SELECT format('ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L',
               :'role', :'pw') \gexec
+RESET log_min_error_statement;
+
+-- sem pertinência de papel: um papel que herda de outro herdaria também o CONNECT de dono
+-- (GRANT study_app TO memory_app abriria o banco `study` ao memory_app). Desfaz qualquer uma,
+-- inclusive as de papéis predefinidos (pg_read_all_data...) e de outro "grantor".
+SELECT format('REVOKE %I FROM %I GRANTED BY %I', g.rolname, m.rolname, gr.rolname)
+  FROM pg_auth_members am
+  JOIN pg_roles g  ON g.oid  = am.roleid
+  JOIN pg_roles m  ON m.oid  = am.member
+  JOIN pg_roles gr ON gr.oid = am.grantor
+ WHERE m.rolname = :'role' \gexec
 
 -- banco: o dono é o usuário do próprio banco
 SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'role')
@@ -76,17 +90,21 @@ done
 echo "postgres-init: habilitando a extensão vector no banco 'memory'"
 psql_admin --dbname memory -c 'CREATE EXTENSION IF NOT EXISTS vector;'
 
-# 3) Dureza extra: os bancos de manutenção (`template1` e o POSTGRES_DB, por padrão `postgres`) aceitam
-#    CONNECT de qualquer papel; os usuários da aplicação não precisam deles. Só o superusuário entra.
-#    Não mexe em nenhum que seja um dos três bancos.
-for maintenance in template1 "${MAINTENANCE_DB}"; do
+# 3) Dureza extra: `template1`, `postgres` e o POSTGRES_DB (que pode ser outro, como `tutor`) aceitam
+#    CONNECT de qualquer papel por padrão; os usuários da aplicação não precisam de nenhum deles.
+#    Fecha SEMPRE os três (sem repetir e sem tocar nos três bancos da aplicação). O nome vai por
+#    `-v` e `format(%I)`, como no resto do script: um POSTGRES_DB com aspas não vira SQL quebrado.
+declare -A seen=()
+for maintenance in template1 postgres "${MAINTENANCE_DB}"; do
+  [[ -z "${seen[${maintenance}]+x}" ]] || continue
+  seen["${maintenance}"]=1
   case " ${DATABASES[*]} " in
-    *" ${maintenance} "*) ;;
-    *)
-      psql_admin --dbname "${MAINTENANCE_DB}" \
-        -c "REVOKE ALL ON DATABASE \"${maintenance}\" FROM PUBLIC;"
-      ;;
+    *" ${maintenance} "*) continue ;;
   esac
+  psql_admin --dbname "${MAINTENANCE_DB}" -v maintenance="${maintenance}" <<'SQL'
+SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', datname)
+  FROM pg_database WHERE datname = :'maintenance' \gexec
+SQL
 done
 
 echo "postgres-init: concluído (study/study_app, memory/memory_app + vector, langfuse/langfuse_app)"
