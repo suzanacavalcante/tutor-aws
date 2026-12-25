@@ -26,33 +26,41 @@ export default tseslint.config(
 function layerRules() {
   const ui = ["react", "react-dom", "next"];
   const uiSub = ["react/**", "react-dom/**", "next/**"];
-  const toUi = ["@/components/**", "@/app/**", "**/components/**", "**/app/**"];
-  const toInfra = ["@/infrastructure/**", "**/infrastructure/**"];
-  const toApplication = ["@/application/**", "**/application/**"];
-  const rule = (paths, patterns, message) => ({
+  // com e sem subcaminho: `@/infrastructure` (um `index`) também é a camada
+  const toUi = ["@/components", "@/components/**", "@/app", "@/app/**", "**/components", "**/components/**", "**/app", "**/app/**"];
+  const toInfra = ["@/infrastructure", "@/infrastructure/**", "**/infrastructure", "**/infrastructure/**"];
+  const toApplication = ["@/application", "@/application/**", "**/application", "**/application/**"];
+  // `no-restricted-imports` não olha `import()`; o seletor abaixo cobre o import dinâmico. Os
+  // padrões usam `.` no lugar da barra (o esquery não aceita `/` dentro de uma regex).
+  const dynamic = (layers, message) => ({
+    selector: `ImportExpression[source.value=/^(@|[.]+).(${layers.join("|")})|^(${layers.filter((l) => /^(react|react-dom|next)$/.test(l)).join("|") || "$^"})($|.)/]`,
+    message,
+  });
+  const rule = (paths, patterns, message, dynamicLayers = []) => ({
     "no-restricted-imports": ["error", { paths: paths.map((name) => ({ name, message })), patterns: patterns.map((group) => ({ group: [group], message })) }],
+    "no-restricted-syntax": ["error", dynamic(dynamicLayers, message)],
   });
   return [
     {
       // 1. domain: sem framework, sem as camadas de fora
       files: ["lib/**/*.ts"],
-      rules: rule(ui, [...uiSub, ...toUi, ...toInfra, ...toApplication], "`lib/` (domain) não importa framework nem outras camadas (D-24, regra 1)."),
+      rules: rule(ui, [...uiSub, ...toUi, ...toInfra, ...toApplication], "`lib/` (domain) não importa framework nem outras camadas (D-24, regra 1).", ["infrastructure", "application", "components", "app", "react", "react-dom", "next"]),
     },
     {
       // 2. application: só domain; sem framework, infraestrutura nem interface
       files: ["application/**/*.ts"],
-      rules: rule(ui, [...uiSub, ...toUi, ...toInfra], "`application/` só importa `lib/` (D-24, regra 2)."),
+      rules: rule(ui, [...uiSub, ...toUi, ...toInfra], "`application/` só importa `lib/` (D-24, regra 2).", ["infrastructure", "components", "app", "react", "react-dom", "next"]),
     },
     {
       // 3. infrastructure: não importa a interface
       files: ["infrastructure/**/*.ts"],
-      rules: rule(["react", "react-dom"], ["react-dom/**", ...toUi], "`infrastructure/` não importa a interface (D-24, regra 3)."),
+      rules: rule(["react", "react-dom"], ["react-dom/**", ...toUi], "`infrastructure/` não importa a interface (D-24, regra 3).", ["components", "app", "react", "react-dom"]),
     },
     {
       // 3. interface: não importa infrastructure, salvo nas raízes de composição abaixo
       files: ["components/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
       ignores: ["components/ChatApp.tsx", "components/LoginApp.tsx", "app/api/**/route.ts"],
-      rules: rule([], toInfra, "A interface só liga `infrastructure/` nas raízes de composição (D-24, regra 3; ADR-0019)."),
+      rules: rule([], toInfra, "A interface só liga `infrastructure/` nas raízes de composição (D-24, regra 3; ADR-0019).", ["infrastructure"]),
     },
   ];
 }

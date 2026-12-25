@@ -111,11 +111,13 @@ const IP_TEXT = /^[0-9a-fA-F:.]{2,45}$/;
 
 /**
  * Identifica o cliente. O cabeçalho `X-Forwarded-For` é forjável por quem fala direto com o
- * servidor, então só vale com `trustProxy` (atrás de um proxy que o reescreve). Sem ele, todos
- * dividem um único contador ("local"): protege o serviço, mas sem separar clientes.
+ * servidor, então só vale com `trustProxy` (atrás de um proxy que o acrescenta). Os proxies comuns
+ * (nginx `$proxy_add_x_forwarded_for`, ALB) **acrescentam** o endereço que viram ao FIM da lista;
+ * os itens anteriores vêm do cliente e são forjáveis. Por isso vale o item mais à direita, o que o
+ * proxy confiável escreveu. Sem proxy confiável, todos dividem um único contador ("local").
  */
 export function clientKey(forwardedFor: string | null, trustProxy: boolean): string {
   if (!trustProxy) return "local";
-  const first = forwardedFor?.split(",")[0]?.trim() ?? "";
-  return IP_TEXT.test(first) ? first : "unknown";
+  const last = forwardedFor?.split(",").at(-1)?.trim() ?? "";
+  return IP_TEXT.test(last) ? last : "unknown";
 }

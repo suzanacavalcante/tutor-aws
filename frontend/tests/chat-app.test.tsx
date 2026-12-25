@@ -172,6 +172,39 @@ describe("ChatApp: envio", () => {
     expect(screen.getByRole("button", { name: "Me dê uma questão" })).toBeTruthy(); // voltou ao início
   });
 
+  it("busca atrasada do painel não sobrescreve a mais nova", async () => {
+    const releases: ((r: Response) => void)[] = [];
+    signedIn();
+    const net = installFetch({
+      chat: () => json(200, READY_REPLY),
+      progress: () => new Promise<Response>((resolve) => releases.push(resolve)),
+    });
+    render(<ChatApp />);
+    await screen.findByText("Olá, Ana!");
+    await waitFor(() => expect(releases).toHaveLength(1)); // busca A (ao abrir), ainda pendente
+    fireEvent.click(screen.getByRole("button", { name: "Me dê uma questão" }));
+    await screen.findByText("Claro, vamos de S3.");
+    await waitFor(() => expect(releases).toHaveLength(2)); // busca B (depois da resposta)
+    await act(async () => releases[1]!(json(200, progressBody({ total_answered: 2 }))));
+    await screen.findByText("2");
+    await act(async () => releases[0]!(json(200, progressBody({ total_answered: 1 })))); // A chega por último
+    expect(net.progressCalls()).toHaveLength(2);
+    const totals = [...document.querySelectorAll(".stat")].find((el) => el.textContent?.includes("Questões respondidas"));
+    expect(totals?.textContent).toContain("2");
+    expect(totals?.textContent).not.toContain("1Prontidão");
+    expect(totals?.querySelector("dd")?.textContent).toBe("2");
+  });
+
+  it("chip usado na aba Painel volta para a conversa", async () => {
+    await ready({ chat: () => json(200, READY_REPLY) });
+    const app = document.querySelector(".app")!;
+    fireEvent.click(screen.getByRole("button", { name: "Painel" }));
+    expect(app.getAttribute("data-view")).toBe("panel");
+    fireEvent.click(screen.getByRole("button", { name: "Me dê uma questão" }));
+    expect(app.getAttribute("data-view")).toBe("chat");
+    await screen.findByText("Claro, vamos de S3.");
+  });
+
   it("aba Painel e Conversa alternam o data-view", async () => {
     await ready();
     const app = document.querySelector(".app")!;

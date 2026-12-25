@@ -10,7 +10,11 @@ interface Limiters {
   trustProxy: boolean;
   chat: RateLimiter;
   progress: RateLimiter;
-  /** Conta só as respostas 404 do progresso: quem acerta poucos códigos não é barrado, quem varre sim. */
+  /**
+   * Conta só as respostas 404 do progresso. **Só com proxy confiável**: sem ele todos os clientes
+   * dividem um contador e um único cliente travaria o login de todos. Os códigos são UUID v4, então
+   * varrer já é inviável; o limite geral segue como freio.
+   */
   notFound: RateLimiter;
 }
 
@@ -25,7 +29,7 @@ function limiters(): Limiters {
     trustProxy: config.trustProxy,
     chat: createRateLimiter({ limit: config.chatPerMinute, windowMs: minute, now }),
     progress: createRateLimiter({ limit: config.progressPerMinute, windowMs: minute, now }),
-    notFound: createRateLimiter({ limit: config.notFoundPerMinute, windowMs: minute, now }),
+    notFound: createRateLimiter({ limit: config.trustProxy ? config.notFoundPerMinute : 0, windowMs: minute, now }),
   };
   return cached;
 }

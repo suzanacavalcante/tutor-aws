@@ -99,25 +99,48 @@ describe("limite de tentativas em /api/progress", () => {
     expect(blocked.headers.get("retry-after")).toBeTruthy();
   });
 
-  it("varredura de códigos: depois de poucos 404 o cliente é barrado, até com código válido", async () => {
+  it("sem proxy confiável o limite de 404 fica desligado: um cliente não trava o login dos outros", async () => {
     limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "3" });
     const fetchMock = mockFetch(async (url) =>
       url.includes("valido") ? jsonResponse(200, PROGRESS) : jsonResponse(404, { detail: "Aluno não encontrado." }),
     );
-    for (let i = 0; i < 3; i++) expect((await progress.GET(progressRequest(`chute-${i}`))).status).toBe(404);
-    const blocked = await progress.GET(progressRequest("valido"));
+    for (let i = 0; i < 15; i++) expect((await progress.GET(progressRequest(`chute-${i}`))).status).toBe(404);
+    expect((await progress.GET(progressRequest("valido"))).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(16);
+  });
+
+  it("com proxy confiável, depois de poucos 404 o cliente é barrado, até com código válido", async () => {
+    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "3", RATE_LIMIT_TRUST_PROXY: "true" });
+    const ip = { "x-forwarded-for": "203.0.113.7" };
+    const fetchMock = mockFetch(async (url) =>
+      url.includes("valido") ? jsonResponse(200, PROGRESS) : jsonResponse(404, { detail: "Aluno não encontrado." }),
+    );
+    for (let i = 0; i < 3; i++) expect((await progress.GET(progressRequest(`chute-${i}`, ip))).status).toBe(404);
+    const blocked = await progress.GET(progressRequest("valido", ip));
     expect(blocked.status).toBe(429);
     expect(fetchMock).toHaveBeenCalledTimes(3); // o 4º nem chegou à agent-api
+    // outro cliente (outro endereço do proxy) segue livre
+    expect((await progress.GET(progressRequest("valido", { "x-forwarded-for": "198.51.100.9" }))).status).toBe(200);
+  });
+
+  it("com proxy confiável, forjar o primeiro item de X-Forwarded-For não escapa do limite", async () => {
+    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "3", RATE_LIMIT_TRUST_PROXY: "true" });
+    mockFetch(async () => jsonResponse(404, { detail: "Aluno não encontrado." }));
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      statuses.push((await progress.GET(progressRequest(`chute-${i}`, { "x-forwarded-for": `9.9.9.${i}, 203.0.113.7` }))).status);
+    }
+    expect(statuses).toEqual([404, 404, 404, 429, 429, 429]);
   });
 
   it("quem acerta o código não gasta o orçamento de tentativas", async () => {
-    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "2" });
+    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "2", RATE_LIMIT_TRUST_PROXY: "true" });
     mockFetch(async () => jsonResponse(200, PROGRESS));
     for (let i = 0; i < 20; i++) expect((await progress.GET(progressRequest())).status).toBe(200);
   });
 
   it("só o 404 conta: erros 503 da agent-api não gastam o orçamento", async () => {
-    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "1" });
+    limits({ RATE_LIMIT_NOT_FOUND_PER_MINUTE: "1", RATE_LIMIT_TRUST_PROXY: "true" });
     mockFetch(async () => jsonResponse(503, { detail: "fora" }));
     for (let i = 0; i < 5; i++) expect((await progress.GET(progressRequest())).status).toBe(503);
   });
@@ -127,5 +150,46 @@ describe("limite de tentativas em /api/progress", () => {
     mockFetch(async () => jsonResponse(200, PROGRESS));
     expect((await progress.GET(new Request("http://localhost:3000/api/progress"))).status).toBe(422);
     expect((await progress.GET(progressRequest())).status).toBe(429);
+  });
+});
+
+
+describe("padrões do limite (sem variáveis de ambiente)", () => {
+  function defaults() {
+    for (const name of ["RATE_LIMIT_CHAT_PER_MINUTE", "RATE_LIMIT_PROGRESS_PER_MINUTE", "RATE_LIMIT_NOT_FOUND_PER_MINUTE", "RATE_LIMIT_TRUST_PROXY"]) {
+      vi.stubEnv(name, undefined);
+    }
+    resetRateLimits();
+  }
+
+  it("chat: 30 por minuto", async () => {
+    defaults();
+    mockFetch(async () => jsonResponse(200, REPLY));
+    for (let i = 0; i < 30; i++) expect((await chat.POST(chatRequest())).status).toBe(200);
+    expect((await chat.POST(chatRequest())).status).toBe(429);
+  });
+
+  it("por padrão o proxy NÃO é confiável: X-Forwarded-For forjado não separa clientes", async () => {
+    defaults();
+    mockFetch(async () => jsonResponse(200, REPLY));
+    for (let i = 0; i < 30; i++) expect((await chat.POST(chatRequest({ "x-forwarded-for": `9.9.9.${i}` }))).status).toBe(200);
+    expect((await chat.POST(chatRequest({ "x-forwarded-for": "9.9.9.200" }))).status).toBe(429);
+  });
+
+  it("progresso: 120 por minuto", async () => {
+    defaults();
+    mockFetch(async () => jsonResponse(200, PROGRESS));
+    for (let i = 0; i < 120; i++) expect((await progress.GET(progressRequest())).status).toBe(200);
+    expect((await progress.GET(progressRequest())).status).toBe(429);
+  });
+
+  it("404: 10 por minuto com proxy confiável", async () => {
+    defaults();
+    vi.stubEnv("RATE_LIMIT_TRUST_PROXY", "true");
+    resetRateLimits();
+    mockFetch(async () => jsonResponse(404, { detail: "x" }));
+    const ip = { "x-forwarded-for": "203.0.113.7" };
+    for (let i = 0; i < 10; i++) expect((await progress.GET(progressRequest(`c${i}`, ip))).status).toBe(404);
+    expect((await progress.GET(progressRequest("c10", ip))).status).toBe(429);
   });
 });

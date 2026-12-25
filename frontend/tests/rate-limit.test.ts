@@ -82,6 +82,7 @@ describe("createRateLimiter", () => {
 describe("readRateLimitConfig", () => {
   it("padrões sem variáveis", () => {
     expect(readRateLimitConfig({})).toEqual(DEFAULT_RATE_LIMITS);
+    expect(DEFAULT_RATE_LIMITS).toEqual({ chatPerMinute: 30, progressPerMinute: 120, notFoundPerMinute: 10, trustProxy: false });
   });
 
   it("lê as variáveis", () => {
@@ -114,8 +115,12 @@ describe("clientKey", () => {
     expect(clientKey(null, false)).toBe("local");
   });
 
-  it("com proxy confiável usa o primeiro endereço", () => {
-    expect(clientKey("203.0.113.7, 10.0.0.1", true)).toBe("203.0.113.7");
+  it("com proxy confiável usa o endereço MAIS À DIREITA, o que o proxy acrescentou", () => {
+    expect(clientKey("1.2.3.4, 5.6.7.8", true)).toBe("5.6.7.8");
+    expect(clientKey("9.9.9.9, 8.8.8.8, 203.0.113.7", true)).toBe("203.0.113.7");
+    expect(clientKey("203.0.113.7", true)).toBe("203.0.113.7");
+    // trocar só o que o cliente mandou (itens anteriores) não muda a chave
+    expect(clientKey("9.9.9.1, 203.0.113.7", true)).toBe(clientKey("9.9.9.2, 203.0.113.7", true));
     expect(clientKey("2001:db8::1", true)).toBe("2001:db8::1");
   });
 
@@ -123,6 +128,8 @@ describe("clientKey", () => {
     expect(clientKey(null, true)).toBe("unknown");
     expect(clientKey("", true)).toBe("unknown");
     expect(clientKey("<script>", true)).toBe("unknown");
+    expect(clientKey("203.0.113.7, <script>", true)).toBe("unknown");
+    expect(clientKey("203.0.113.7,", true)).toBe("unknown");
     expect(clientKey("a".repeat(100), true)).toBe("unknown");
   });
 });

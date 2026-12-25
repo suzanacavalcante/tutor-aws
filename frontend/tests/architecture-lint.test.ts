@@ -8,7 +8,7 @@ const eslint = new ESLint();
 
 async function violations(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
-  return (result?.messages ?? []).filter((m) => m.ruleId === "no-restricted-imports").map((m) => m.message);
+  return (result?.messages ?? []).filter((m) => (m.ruleId === "no-restricted-imports" || m.ruleId === "no-restricted-syntax")).map((m) => m.message);
 }
 
 const FORBIDDEN: [string, string, string][] = [
@@ -35,6 +35,16 @@ const FORBIDDEN: [string, string, string][] = [
   ["components/ProgressPanel.tsx", 'import { fetchProgress } from "@/infrastructure/progress-client";', "painel"],
   ["app/page.tsx", 'import { fetchProgress } from "@/infrastructure/progress-client";', "página"],
   ["app/api/_shared/http.ts", 'import { callAgentApi } from "@/infrastructure/agent-api";', "helper de rota"],
+  // import dinâmico e import sem subcaminho (um `index`)
+  ["components/ChatView.tsx", 'const m = import("@/infrastructure/chat-client");', "dinâmico: view"],
+  ["lib/x.ts", 'const m = import("@/infrastructure/chat-client");', "dinâmico: lib"],
+  ["lib/x.ts", 'const m = import("react");', "dinâmico: react em lib"],
+  ["application/x.ts", 'const m = import("../infrastructure/chat-client");', "dinâmico relativo: application"],
+  ["infrastructure/x.ts", 'const m = import("@/components/ChatView");', "dinâmico: infrastructure para interface"],
+  ["lib/x.ts", 'import { a } from "@/infrastructure";', "sem subcaminho: @/infrastructure"],
+  ["application/x.ts", 'import { a } from "../infrastructure";', "sem subcaminho: ../infrastructure"],
+  ["components/ChatView.tsx", 'import { a } from "@/infrastructure";', "sem subcaminho: view"],
+  ["lib/x.ts", 'import { a } from "@/application";', "sem subcaminho: application"],
 ];
 
 const ALLOWED: [string, string, string][] = [
@@ -51,6 +61,10 @@ const ALLOWED: [string, string, string][] = [
   ["components/ChatApp.tsx", 'import { sendMessage } from "@/application/send-message";', "contêiner para application"],
   ["app/api/chat/route.ts", 'import { callAgentApi } from "@/infrastructure/agent-api";', "raiz: route.ts"],
   ["app/page.tsx", 'import { ChatApp } from "@/components/ChatApp";', "página para componente"],
+  ["components/ChatApp.tsx", 'const m = import("@/infrastructure/chat-client");', "dinâmico na raiz de composição"],
+  ["components/ChatView.tsx", 'const m = import("@/lib/suggestions");', "dinâmico para lib"],
+  ["lib/x.ts", 'const m = import("./types");', "dinâmico lib para lib"],
+  ["lib/x.ts", 'import { a } from "./application-helper";', "nome parecido, outra pasta"],
 ];
 
 describe("regra de dependência entre camadas (no-restricted-imports)", () => {
