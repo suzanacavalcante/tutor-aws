@@ -44,6 +44,8 @@ TEST_ENV = {**SECRET_VARS, "LANGFUSE_ADMIN_EMAIL": "admin@exemplo.local"}
 
 SERVICES = {"postgres", "redis", "langfuse", "study-api", "mcp-server", "agent-api", "frontend", "ollama"}
 APP = ("study-api", "mcp-server", "agent-api", "frontend")
+# no-new-privileges também em Postgres, Redis e Langfuse (testado com --run: sobem, migram e respondem; ADR-0021)
+NNP = APP + ("postgres", "redis", "langfuse")
 EXPECTED_PORTS = {"frontend": ("127.0.0.1", "3000", 3000), "agent-api": ("127.0.0.1", "8000", 8000),
                   "langfuse": ("127.0.0.1", "3001", 3000)}
 EXPECTED_NETWORKS = {
@@ -204,8 +206,11 @@ def check(model: dict) -> list[str]:
     # 5. endurecimento dos serviços da aplicação
     for name in APP:
         req(svc[name]["cap_drop"] == ["ALL"], f"{name}: cap_drop deve ser [ALL]")
-        req("no-new-privileges:true" in svc[name]["security_opt"], f"{name}: falta no-new-privileges")
         req(svc[name].get("restart") == "unless-stopped", f"{name}: falta restart: unless-stopped")
+    for name in NNP:
+        req("no-new-privileges:true" in svc[name]["security_opt"], f"{name}: falta no-new-privileges")
+    for name in ("postgres", "redis", "langfuse"):
+        req(not svc[name]["cap_drop"], f"{name}: cap_drop ALL quebra a troca de usuário da imagem (ADR-0021)")
     # 6. healthchecks reais
     for name, s in svc.items():
         hc = s.get("healthcheck") or {}
@@ -219,7 +224,7 @@ def check(model: dict) -> list[str]:
         "postgres: pg_isready deve ir por TCP (o servidor temporário do init só escuta no socket)")
     # 7. imagens fixadas e Langfuse local
     for name, s in svc.items():
-        if "image" in s:
+        if "image" in s and "build" not in s:
             req(":" in s["image"] and not s["image"].endswith(":latest"), f"{name}: imagem sem tag fixa")
     req(svc["langfuse"]["image"] == "langfuse/langfuse:2.95.11", "langfuse deve ficar na tag 2.95.11 (ADR-0007)")
     lf = svc["langfuse"]["environment"]
@@ -254,6 +259,9 @@ def check_env_example() -> list[str]:
         elif var not in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY") and f"${{{var}:?" not in raw:
             bad.append(f"docker-compose.yml: {var} deve ser obrigatória (`${{{var}:?...}}`)")
     documented = set(re.findall(r"^#?\s*([A-Z_]+)=", text, flags=re.M))  # comentada também conta
+    for var, port in (("FRONTEND_HOST_PORT", "3000"), ("AGENT_API_HOST_PORT", "8000")):
+        if f'"127.0.0.1:${{{var}:-{port}}}:{port}"' not in raw:
+            bad.append(f"docker-compose.yml: a porta do host deve vir de ${{{var}:-{port}}}, sempre em 127.0.0.1")
     for used in set(re.findall(r"\$\{([A-Z_]+)", raw)):
         if used not in documented:
             bad.append(f".env.example não documenta {used}")
@@ -305,6 +313,10 @@ def mutations() -> list[tuple[str, callable]]:
         ("agent-api no banco study", lambda m: s(m, "agent-api")["environment"].__setitem__(
             "MEMORY_DATABASE_URL", "postgresql://memory_app:x@postgres:5432/study")),
         ("agent-api sem cap_drop", lambda m: s(m, "agent-api").__setitem__("cap_drop", [])),
+        ("postgres sem no-new-privileges", lambda m: s(m, "postgres").__setitem__("security_opt", [])),
+        ("langfuse sem no-new-privileges", lambda m: s(m, "langfuse").__setitem__("security_opt", [])),
+        ("redis sem no-new-privileges", lambda m: s(m, "redis").__setitem__("security_opt", [])),
+        ("cap_drop ALL no postgres", lambda m: s(m, "postgres").__setitem__("cap_drop", ["ALL"])),
         ("study-api sem no-new-privileges", lambda m: s(m, "study-api").__setitem__("security_opt", [])),
         ("mcp-server sem restart", lambda m: s(m, "mcp-server").pop("restart")),
         ("frontend sem healthcheck", lambda m: s(m, "frontend").pop("healthcheck")),

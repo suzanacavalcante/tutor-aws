@@ -32,7 +32,7 @@ docker compose ps
 | `langfuse` | `127.0.0.1:3001` | você, para ver os traces (desenvolvimento) |
 | `study-api`, `mcp-server`, `redis`, `postgres` | **nenhuma** | só os outros contêineres (rede `data`, interna) |
 
-Nenhuma porta fica aberta para a rede local: tudo é `127.0.0.1`. Redes: `data` (interna, sem saída para a internet) com Postgres, Redis, `study-api`, `mcp-server` e `agent-api`; `langfuse-db` (interna) só com Postgres e Langfuse, para o Langfuse (v2, sem correções de segurança) não enxergar a `study-api` nem o `mcp-server`; `edge` com `frontend`, `agent-api` e Langfuse. "Interna" garante sem saída para a internet e sem porta publicada; se o seu host alcança o IP de um contêiner depende do Docker (no Linux nativo costuma alcançar, no Docker Desktop e no WSL não).
+Nenhuma porta fica aberta para a rede local: tudo é `127.0.0.1`. Redes: `data` (interna, sem saída para a internet) com Postgres, Redis, `study-api`, `mcp-server` e `agent-api`; `langfuse-db` (interna) só com Postgres e Langfuse, para o Langfuse (v2, sem correções de segurança) não enxergar a `study-api` nem o `mcp-server`; `edge` com `frontend`, `agent-api` e Langfuse. "Interna" garante sem saída para a internet e sem porta publicada; o seu host alcançar o IP de um contêiner não é garantido nem proibido: medido no Docker Engine dentro do WSL, o host **alcança** (`172.26.0.4:8001`); não medi o Docker Desktop. Não conte com a rede interna para esconder serviço do próprio host.
 
 Conferir cada serviço:
 
@@ -54,8 +54,11 @@ O runner do eval exige campos extras no `/chat`. Defina `CHAT_EVAL_FIELDS_ENABLE
 
 ```bash
 python -m pip install pyyaml        # só se faltar
-bash infra/scripts/verify-compose.sh          # estática: asserções + 37 mutações (não precisa de Docker)
+bash infra/scripts/verify-compose.sh          # estática: asserções + mutações (não precisa de Docker)
 bash infra/scripts/verify-compose.sh --run    # com Docker: sobe uma stack descartável e confere o comportamento
+# o --run usa projeto próprio e portas altas (13000/18000/13001): roda ao lado da sua stack. Opções:
+#   VERIFY_NO_BUILD=1  reaproveita as imagens tutor-aws-*:latest já construídas (poupa disco)
+#   VERIFY_FRONTEND_PORT, VERIFY_AGENT_PORT, VERIFY_LANGFUSE_PORT  mudam as portas do teste
 ```
 
 A parte estática usa `docker compose config` se houver Docker e PyYAML se não houver (diz qual usou).
@@ -98,7 +101,7 @@ docker compose down -v         # APAGA os volumes (Postgres, Redis, modelos do O
 
 ## 6. Problemas comuns
 
-- **Porta ocupada** (`Bind for 127.0.0.1:3000 failed: port is already allocated`): outro programa usa a porta. Pare-o, ou, para o Langfuse, mude `LANGFUSE_HOST_PORT` no `.env`. As portas 3000 e 8000 são fixas (RC-06); libere-as.
+- **Porta ocupada** (`Bind for 127.0.0.1:3000 failed: port is already allocated`): outro programa usa a porta. Pare-o ou mude a porta **do host** no `.env`: `FRONTEND_HOST_PORT` (padrão 3000), `AGENT_API_HOST_PORT` (padrão 8000) e `LANGFUSE_HOST_PORT` (padrão 3001); a porta de dentro do contêiner não muda e o endereço continua `127.0.0.1`. Os padrões 3000 e 8000 são os da documentação (RC-06): se mudar, o navegador e o eval passam a usar a nova.
 - **Volume antigo: mudei uma senha no `.env` e a `study-api` não conecta** (`password authentication failed`). O init do Postgres **só roda quando o volume é criado**; mudar o `.env` depois não muda a senha dentro do banco. Escolha: `docker compose down -v` (apaga os dados) e suba de novo, ou reaplique o init sem apagar dados: veja [infra/postgres-init/README.md](../infra/postgres-init/README.md#reexecutar-o-script-em-uma-instância-que-já-existe).
 - **O Postgres do Windows/da máquina usa a 5432:** não conflita, o Postgres do Compose não publica porta.
 - **`agent-api` fica `unhealthy` ou `starting` por muito tempo:** ela só fica `healthy` quando as tools do `mcp-server` carregam; olhe `docker compose logs mcp-server study-api`.

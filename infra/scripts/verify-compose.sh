@@ -5,6 +5,9 @@
 #   2. execução (só com `--run` e Docker): sobe a stack com um .env descartável e confere o comportamento
 #      (healthy, portas, negativas, rede, hardening, falhas, subida fora de ordem). Derruba tudo no fim.
 # Uso:  bash infra/scripts/verify-compose.sh [--run]
+# O --run usa um projeto próprio (tutor-verify-<pid>) e portas ALTAS do host (padrão 13000/18000/13001),
+# para não colidir com uma stack em uso. Variáveis: VERIFY_FRONTEND_PORT, VERIFY_AGENT_PORT,
+# VERIFY_LANGFUSE_PORT; VERIFY_NO_BUILD=1 reaproveita as imagens tutor-aws-*:latest já construídas.
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${HERE}/../.." && pwd)"
@@ -25,7 +28,8 @@ for v in POSTGRES_PASSWORD STUDY_DB_PASSWORD MEMORY_DB_PASSWORD LANGFUSE_DB_PASS
   echo "${v}=$(rand)" >> "${ENVFILE}"
 done
 echo "LANGFUSE_ADMIN_EMAIL=admin@exemplo.local" >> "${ENVFILE}"
-echo "LANGFUSE_HOST_PORT=${LANGFUSE_HOST_PORT:-3001}" >> "${ENVFILE}"
+FRONT_PORT="${VERIFY_FRONTEND_PORT:-13000}"; AGENT_PORT="${VERIFY_AGENT_PORT:-18000}"; LF_PORT="${VERIFY_LANGFUSE_PORT:-13001}"
+{ echo "FRONTEND_HOST_PORT=${FRONT_PORT}"; echo "AGENT_API_HOST_PORT=${AGENT_PORT}"; echo "LANGFUSE_HOST_PORT=${LF_PORT}"; } >> "${ENVFILE}"
 dc() { docker compose -p "${PROJECT}" --env-file "${ENVFILE}" -f "${ROOT}/docker-compose.yml" "$@"; }
 cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -f "${ENVFILE}"; }
 trap cleanup EXIT
@@ -47,15 +51,16 @@ py_get() { dc exec -T "$1" python -c "import urllib.request,sys; urllib.request.
 # variável obrigatória ausente: o Compose recusa a subida (sem subir nada)
 check_fails "sem REDIS_PASSWORD o compose recusa" docker compose -p "${PROJECT}x" --env-file <(grep -v '^REDIS_PASSWORD=' "${ENVFILE}") -f "${ROOT}/docker-compose.yml" config -q
 
-dc up -d --build --wait --wait-timeout 600 >/dev/null
+BUILD_FLAG=--build; [[ "${VERIFY_NO_BUILD:-}" == 1 ]] && BUILD_FLAG=--no-build
+dc up -d "${BUILD_FLAG}" --wait --wait-timeout 600 >/dev/null
 for s in postgres redis langfuse study-api mcp-server agent-api frontend; do check "${s} healthy" test "$(health "$s")" = healthy; done
 
-# portas: as 3 permitidas respondem em 127.0.0.1; as outras não conectam (sem curl no host, usa o /dev/tcp do bash)
+# portas: as 3 permitidas (nos valores do .env descartável) respondem em 127.0.0.1; as outras não conectam (sem curl no host, usa o /dev/tcp do bash)
 tcp_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
-for p in 3000 8000 "${LANGFUSE_HOST_PORT:-3001}"; do check "porta ${p} aberta em 127.0.0.1" tcp_open "$p"; done
+for p in "${FRONT_PORT}" "${AGENT_PORT}" "${LF_PORT}"; do check "porta ${p} aberta em 127.0.0.1" tcp_open "$p"; done
 for p in 8001 8002 5432 6379; do check_fails "porta ${p} NÃO publicada" tcp_open "$p"; done
 check "publicadas só em 127.0.0.1" bash -c "! docker ps --filter label=com.docker.compose.project=${PROJECT} --format '{{.Ports}}' | grep -E '(^|, )0\.0\.0\.0:|\[::\]:'"
-check "agent-api: /health status ok" bash -c "curl -fsS http://127.0.0.1:8000/health | grep -q '\"status\":\"ok\"'"
+check "agent-api: /health status ok" bash -c "curl -fsS http://127.0.0.1:${AGENT_PORT}/health | grep -q '\"status\":\"ok\"'"
 
 # rede: a data não tem saída para a internet; a agent-api (edge) tem
 check_fails "study-api sem saída para a internet" py_get study-api https://example.com
@@ -67,9 +72,12 @@ check_fails "Langfuse não alcança o mcp-server" dc exec -T langfuse wget -q -T
 check_fails "frontend não alcança a study-api" dc exec -T frontend node -e "fetch('http://study-api:8001/health').then(()=>process.exit(0)).catch(()=>process.exit(1))"
 # o IP do contêiner a partir do host: informativo (no Linux nativo o host costuma alcançar a ponte)
 ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(cid study-api)" | awk '{print $1}')"
-(curl -fsS -m 3 "http://${ip}:8001/health" >/dev/null 2>&1 && echo "INFO  o host alcança ${ip}:8001 (esperado só no Linux nativo)") || echo "INFO  o host não alcança ${ip}:8001"
+(curl -fsS -m 3 "http://${ip}:8001/health" >/dev/null 2>&1 && echo "INFO  MEDIDA: o host alcança ${ip}:8001") || echo "INFO  MEDIDA: o host não alcança ${ip}:8001"
 
 # endurecimento
+for s in postgres redis langfuse; do
+  check "${s}: no-new-privileges" bash -c "docker inspect -f '{{.HostConfig.SecurityOpt}}' $(cid "$s") | grep -q no-new-privileges"
+done
 for s in study-api mcp-server agent-api frontend; do
   check "${s}: cap_drop ALL" test "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$(cid "$s")")" = "[ALL]"
   check "${s}: no-new-privileges" bash -c "docker inspect -f '{{.HostConfig.SecurityOpt}}' $(cid "$s") | grep -q no-new-privileges"
@@ -90,7 +98,7 @@ dc start postgres >/dev/null; wait_health study-api healthy 180 && ok "Postgres 
 dc stop frontend agent-api mcp-server >/dev/null
 dc up -d --no-deps agent-api >/dev/null
 sleep 20
-check_fails "agent-api sem mcp-server não reporta status ok" bash -c "curl -fsS http://127.0.0.1:8000/health | grep -q '\"status\":\"ok\"'"
+check_fails "agent-api sem mcp-server não reporta status ok" bash -c "curl -fsS http://127.0.0.1:${AGENT_PORT}/health | grep -q '\"status\":\"ok\"'"
 dc up -d --no-deps mcp-server >/dev/null
 wait_health agent-api healthy 180 && ok "mcp-server sobe depois: agent-api volta a ok" || fail "agent-api não se recuperou"
 

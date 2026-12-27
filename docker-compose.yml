@@ -26,6 +26,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    # a imagem parte como root e troca para `postgres` (gosu, sem binário setuid): compatível, testado (ADR-0021)
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       # lidas pelo script de infra/postgres-init (só roda na primeira criação do volume)
@@ -48,6 +51,8 @@ services:
   redis:
     image: redis:7.4.12-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     # a senha entra pelo ambiente (não fica na lista de processos do host); AOF para o rascunho do
     # simulado sobreviver a reinício (ADR-0014)
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
@@ -68,6 +73,8 @@ services:
     # Langfuse v2, tag 2.x FIXA (D-32, ADR-0007, AM-29): uso só local; serviço fora da rede pública
     image: langfuse/langfuse:2.95.11
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
@@ -102,6 +109,8 @@ services:
   study-api:
     <<: *hardening
     build: ./study-api
+    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
+    image: tutor-aws-study-api:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +129,8 @@ services:
   mcp-server:
     <<: *hardening
     build: ./mcp-server
+    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
+    image: tutor-aws-mcp-server:latest
     depends_on:
       study-api:
         condition: service_healthy
@@ -141,6 +152,8 @@ services:
   agent-api:
     <<: *hardening
     build: ./agent-api
+    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
+    image: tutor-aws-agent-api:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -172,7 +185,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${AGENT_API_HOST_PORT:-8000}:8000"
     networks: [data, edge]
     healthcheck:
       # só `healthy` quando as tools do MCP carregaram (`status: ok`); `degraded` também responde 200
@@ -189,6 +202,8 @@ services:
   frontend:
     <<: *hardening
     build: ./frontend
+    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
+    image: tutor-aws-frontend:latest
     depends_on:
       agent-api:
         condition: service_healthy
@@ -200,7 +215,7 @@ services:
       RATE_LIMIT_NOT_FOUND_PER_MINUTE: ${RATE_LIMIT_NOT_FOUND_PER_MINUTE:-10}
       RATE_LIMIT_TRUST_PROXY: ${RATE_LIMIT_TRUST_PROXY:-false}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
     networks: [edge]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
