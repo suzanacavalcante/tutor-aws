@@ -1,0 +1,227 @@
+# Tutor AWS: a stack inteira com `docker compose up --build` (RNF-20, issue #44).
+#
+# Rede e portas (D-42, RNF-07, AM-04, AM-27):
+#   - Só o `frontend` (3000), a `agent-api` (8000) e o Langfuse (3001, desenvolvimento) publicam porta
+#     no host, e sempre em 127.0.0.1. `study-api`, `mcp-server`, Redis e Postgres NÃO publicam nada.
+#   - Duas redes: `data` (interna: sem saída para a internet e sem acesso do host) com Postgres, Redis,
+#     study-api e mcp-server; e `edge` (comum) com frontend, agent-api, Langfuse e, se ligado, o Ollama.
+#     A agent-api e o Langfuse ficam nas duas, porque falam com o Postgres (data) e publicam porta (edge).
+#   - O Ollama é alcançável pela agent-api sem porta no host: perfil `ollama` (ver .env.example e
+#     docs/execucao-compose.md).
+# Credenciais (D-21, AM-19): cada serviço só recebe a URL do seu banco; ninguém além do Postgres vê
+# a senha do administrador. Tudo vem do `.env` (copie de `.env.example`); nada de segredo aqui.
+name: tutor-aws
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      # lidas pelo script de infra/postgres-init (só roda na primeira criação do volume)
+      STUDY_DB_PASSWORD: ${STUDY_DB_PASSWORD:?defina STUDY_DB_PASSWORD no .env}
+      MEMORY_DB_PASSWORD: ${MEMORY_DB_PASSWORD:?defina MEMORY_DB_PASSWORD no .env}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD:?defina LANGFUSE_DB_PASSWORD no .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      # por TCP (127.0.0.1): durante o init o servidor temporário só escuta no socket, então
+      # `healthy` só aparece depois do init terminar e do servidor definitivo subir
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    # a senha entra pelo ambiente (não fica na lista de processos do host); AOF para o rascunho do
+    # simulado sobreviver a reinício (ADR-0014)
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  langfuse:
+    # Langfuse v2, tag 2.x FIXA (D-32, ADR-0007, AM-29): uso só local; serviço fora da rede pública
+    image: langfuse/langfuse:2.95.11
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://langfuse_app:${LANGFUSE_DB_PASSWORD}@postgres:5432/langfuse
+      NEXTAUTH_URL: http://127.0.0.1:${LANGFUSE_HOST_PORT:-3001}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?defina LANGFUSE_NEXTAUTH_SECRET no .env}
+      SALT: ${LANGFUSE_SALT:?defina LANGFUSE_SALT no .env}
+      TELEMETRY_ENABLED: "false"
+      AUTH_DISABLE_SIGNUP: "true"
+      HOSTNAME: 0.0.0.0
+      # conta, organização e projeto criados sozinhos, com as chaves que a agent-api usa
+      LANGFUSE_INIT_ORG_ID: tutor-aws
+      LANGFUSE_INIT_ORG_NAME: Tutor AWS
+      LANGFUSE_INIT_PROJECT_ID: tutor-aws
+      LANGFUSE_INIT_PROJECT_NAME: Tutor AWS
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?defina LANGFUSE_PUBLIC_KEY no .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?defina LANGFUSE_SECRET_KEY no .env}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:?defina LANGFUSE_ADMIN_EMAIL no .env}
+      LANGFUSE_INIT_USER_NAME: Administrador
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:?defina LANGFUSE_ADMIN_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:${LANGFUSE_HOST_PORT:-3001}:3000"
+    networks: [data, edge]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/public/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  study-api:
+    <<: *hardening
+    build: ./study-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # só o banco `study`, com o usuário `study_app` (D-21)
+      DATABASE_URL: postgresql+psycopg://study_app:${STUDY_DB_PASSWORD}@postgres:5432/study
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  mcp-server:
+    <<: *hardening
+    build: ./mcp-server
+    depends_on:
+      study-api:
+        condition: service_healthy
+    environment:
+      STUDY_API_URL: http://study-api:8001
+      # 0.0.0.0 desliga a proteção de Host do FastMCP (feita para localhost); a rede `data` é interna
+      HOST: 0.0.0.0
+      PORT: "8002"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    networks: [data]
+    healthcheck:
+      # o /health do mcp-server responde 200 só quando a study-api também responde
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  agent-api:
+    <<: *hardening
+    build: ./agent-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mcp-server:
+        condition: service_healthy
+      # o Langfuse é opcional (RNF-08): a agent-api não espera por ele nem cai sem ele
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      # só o banco `memory`, com o usuário `memory_app` (D-21, AM-19)
+      MEMORY_DATABASE_URL: postgresql://memory_app:${MEMORY_DB_PASSWORD}@postgres:5432/memory
+      LONG_MEMORY_ENABLED: ${LONG_MEMORY_ENABLED:-true}
+      MCP_SERVER_URL: http://mcp-server:8002/mcp
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
+      MEMORY_LLM_MODEL: ${MEMORY_LLM_MODEL:-qwen3:8b}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:--1}
+      LANGFUSE_HOST: http://langfuse:3000
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # `host.docker.internal` aponta para o anfitrião (Ollama no host); sem efeito se o Ollama do perfil for usado
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [data, edge]
+    healthcheck:
+      # só `healthy` quando as tools do MCP carregaram (`status: ok`); `degraded` também responde 200
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json,sys,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)); sys.exit(0 if d.get('status')=='ok' else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    <<: *hardening
+    build: ./frontend
+    depends_on:
+      agent-api:
+        condition: service_healthy
+    environment:
+      # só no servidor do Next; o navegador nunca vê esta URL (RNF-07)
+      AGENT_API_URL: http://agent-api:8000
+      RATE_LIMIT_CHAT_PER_MINUTE: ${RATE_LIMIT_CHAT_PER_MINUTE:-30}
+      RATE_LIMIT_PROGRESS_PER_MINUTE: ${RATE_LIMIT_PROGRESS_PER_MINUTE:-120}
+      RATE_LIMIT_NOT_FOUND_PER_MINUTE: ${RATE_LIMIT_NOT_FOUND_PER_MINUTE:-10}
+      RATE_LIMIT_TRUST_PROXY: ${RATE_LIMIT_TRUST_PROXY:-false}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Opcional (`docker compose --profile ollama up`): Ollama dentro da rede, sem porta no host.
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.40.26
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 15s
+
+networks:
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  postgres-data:
+  redis-data:
+  ollama-models:

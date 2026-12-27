@@ -16,6 +16,7 @@ Casa da documentação de arquitetura do projeto. Todo artefato fica aqui, em po
 | [dominio/](dominio/README.md) | Linguagem ubíqua, storytelling, event storming, contextos |
 | [lld/](lld/0000-template.md) | Um LLD por serviço (template em `0000-template.md`); existe o [LLD da study-api](lld/study-api.md) (LLD concluído; fechamento da fase aguarda aprovação) |
 | [lld/frontend.md](lld/frontend.md) | LLD do frontend (em andamento: scaffold e rotas de proxy, #39) |
+| [execucao-compose.md](execucao-compose.md) | Subir toda a stack com `docker compose up --build` (portas, Ollama, credenciais, problemas comuns) |
 | [execucao-windows.md](execucao-windows.md) | Passo a passo para subir a stack e rodar o eval no Windows |
 | [banco-de-questoes.md](banco-de-questoes.md) | Guia para adicionar e corrigir questões em `study-api/seed/questions.json` |
 | [../study-api/README.md](../study-api/README.md) | Como instalar, configurar, rodar e testar a study-api (único serviço implementado) |
@@ -45,6 +46,7 @@ Status: 0001 a 0008, 0010 e 0011 **aceitos por quem responde pelo projeto** (202
 | [0014](adr/0014-rascunho-do-simulado-no-redis-e-envio-automatico-pela-agent-api.md) | Rascunho do simulado no Redis e envio automático pela agent-api (D-48, D-49) | aceito por delegação em 2026-11-25 (aprovado por quem responde pelo projeto em 2026-11-25) |
 | [0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | Rascunhos de questões gerados por LLM, com revisão humana obrigatória por PR; complementa o 0010 (#80) | aceito (2026-11-26) |
 | [0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | Consistência e concorrência na study-api: `serve_many` ordenado com `ON CONFLICT` e retry, constraints no banco (INV-54) e snapshot `REPEATABLE READ READ ONLY` em `/progress` (#25) | aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1 |
+| [0021](adr/0021-compose-com-duas-redes-ollama-por-perfil-e-langfuse-fixado.md) | Compose com duas redes, portas só em 127.0.0.1, Ollama por perfil e Langfuse 2.95.11 com chaves no primeiro boot (D-21, D-32, D-42; #44) | proposto (2026-12-26), pendente de aprovação |
 | [0020](adr/0020-init-do-postgres-por-script-shell-idempotente.md) | Init do Postgres por script shell idempotente, um banco e um usuário por contexto (D-21, AM-19, D-32; #43) | proposto (2026-12-25), pendente de aprovação |
 | [0019](adr/0019-camadas-por-lint-cabecalhos-de-seguranca-e-limite-de-tentativas-no-frontend.md) | Camadas do frontend por lint, cabeçalhos de segurança com CSP por nonce e limite de tentativas no proxy (D-24; #42) | proposto (2026-12-25), aguardando aprovação |
 | [0018](adr/0018-cronograma-calculado-pela-study-api-dentro-do-progresso.md) | Cronograma de estudo calculado pela study-api e entregue dentro do payload de progresso (RF-37; #133) | proposto (2026-12-21), pendente de aprovação |
