@@ -12,14 +12,14 @@ Um comando sobe tudo: Postgres (com os três bancos da #43), Redis, Langfuse v2,
 
 ```bash
 cp .env.example .env            # PowerShell: Copy-Item .env.example .env
-# edite o .env: troque TODOS os valores "troque-..." por segredos próprios, por exemplo:
+# edite o .env: PREENCHA todos os segredos (vêm vazios), um valor diferente em cada, por exemplo:
 #   openssl rand -hex 24
 docker compose up --build
 ```
 
 Use só letras, números e `- _ . ~` nas senhas: elas entram em URLs. O `.env` **não** é versionado.
 
-Se uma variável obrigatória faltar, o Compose recusa a subida e diz qual (`defina REDIS_PASSWORD no .env`). Quando tudo estiver `healthy`:
+Os segredos vêm **vazios** no `.env.example` de propósito: se alguma variável obrigatória ficar vazia ou faltar, o Compose recusa a subida e diz qual (`defina REDIS_PASSWORD no .env`); não existe senha de exemplo que "funcione" por esquecimento. Quando tudo estiver `healthy`:
 
 ```bash
 docker compose ps
@@ -30,9 +30,9 @@ docker compose ps
 | `frontend` | `127.0.0.1:3000` | você, no navegador: <http://127.0.0.1:3000> |
 | `agent-api` | `127.0.0.1:8000` | o eval e testes (`/health`, `/chat`) |
 | `langfuse` | `127.0.0.1:3001` | você, para ver os traces (desenvolvimento) |
-| `study-api`, `mcp-server`, `redis`, `postgres` | **nenhuma** | só os outros contêineres (rede interna) |
+| `study-api`, `mcp-server`, `redis`, `postgres` | **nenhuma** | só os outros contêineres (rede `data`, interna) |
 
-Nenhuma porta fica aberta para a rede local: tudo é `127.0.0.1`.
+Nenhuma porta fica aberta para a rede local: tudo é `127.0.0.1`. Redes: `data` (interna, sem saída para a internet) com Postgres, Redis, `study-api`, `mcp-server` e `agent-api`; `langfuse-db` (interna) só com Postgres e Langfuse, para o Langfuse (v2, sem correções de segurança) não enxergar a `study-api` nem o `mcp-server`; `edge` com `frontend`, `agent-api` e Langfuse. "Interna" garante sem saída para a internet e sem porta publicada; se o seu host alcança o IP de um contêiner depende do Docker (no Linux nativo costuma alcançar, no Docker Desktop e no WSL não).
 
 Conferir cada serviço:
 
@@ -45,6 +45,20 @@ curl http://127.0.0.1:3001/api/public/health                          # {"status
 ```
 
 (`study-api` e `mcp-server` não publicam porta; o `healthy` do `docker compose ps` já é o `GET /health` deles.)
+
+## 2.1 Rodar o eval contra o Compose
+
+O runner do eval exige campos extras no `/chat`. Defina `CHAT_EVAL_FIELDS_ENABLED=true` no `.env` e suba de novo (`docker compose up -d agent-api`). Com o Ollama em CPU, o turno de 30 s pode não bastar: suba `LLM_TIMEOUT_SECONDS` e `AGENT_TURN_TIMEOUT_SECONDS` (máximo 120). Volte `CHAT_EVAL_FIELDS_ENABLED` para `false` depois: os campos não são para uso normal.
+
+## 2.2 Verificar a configuração
+
+```bash
+python -m pip install pyyaml        # só se faltar
+bash infra/scripts/verify-compose.sh          # estática: asserções + 37 mutações (não precisa de Docker)
+bash infra/scripts/verify-compose.sh --run    # com Docker: sobe uma stack descartável e confere o comportamento
+```
+
+A parte estática usa `docker compose config` se houver Docker e PyYAML se não houver (diz qual usou).
 
 ## 3. O LLM (Ollama) sem se expor à rede local
 

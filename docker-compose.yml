@@ -3,9 +3,12 @@
 # Rede e portas (D-42, RNF-07, AM-04, AM-27):
 #   - Só o `frontend` (3000), a `agent-api` (8000) e o Langfuse (3001, desenvolvimento) publicam porta
 #     no host, e sempre em 127.0.0.1. `study-api`, `mcp-server`, Redis e Postgres NÃO publicam nada.
-#   - Duas redes: `data` (interna: sem saída para a internet e sem acesso do host) com Postgres, Redis,
-#     study-api e mcp-server; e `edge` (comum) com frontend, agent-api, Langfuse e, se ligado, o Ollama.
-#     A agent-api e o Langfuse ficam nas duas, porque falam com o Postgres (data) e publicam porta (edge).
+#   - Três redes. `data` (interna: sem saída para a internet; nenhuma porta publicada) com Postgres,
+#     Redis, study-api, mcp-server e agent-api. `langfuse-db` (interna) só com Postgres e Langfuse: o
+#     Langfuse v2, sem correções de segurança e com porta publicada, não enxerga a study-api nem o
+#     mcp-server, que não têm autenticação (AM-04, ADR-0021). `edge` (comum) com frontend, agent-api,
+#     Langfuse e, se ligado, o Ollama. A agent-api fala com o Postgres e com o Redis (data) e publica
+#     porta (edge); o Postgres fica em `data` e `langfuse-db` (um banco, dois grupos de clientes).
 #   - O Ollama é alcançável pela agent-api sem porta no host: perfil `ollama` (ver .env.example e
 #     docs/execucao-compose.md).
 # Credenciais (D-21, AM-19): cada serviço só recebe a URL do seu banco; ninguém além do Postgres vê
@@ -32,7 +35,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
-    networks: [data]
+    networks: [data, langfuse-db]
     healthcheck:
       # por TCP (127.0.0.1): durante o init o servidor temporário só escuta no socket, então
       # `healthy` só aparece depois do init terminar e do servidor definitivo subir
@@ -88,7 +91,7 @@ services:
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:?defina LANGFUSE_ADMIN_PASSWORD no .env}
     ports:
       - "127.0.0.1:${LANGFUSE_HOST_PORT:-3001}:3000"
-    networks: [data, edge]
+    networks: [langfuse-db, edge]
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/public/health"]
       interval: 10s
@@ -122,7 +125,7 @@ services:
         condition: service_healthy
     environment:
       STUDY_API_URL: http://study-api:8001
-      # 0.0.0.0 desliga a proteção de Host do FastMCP (feita para localhost); a rede `data` é interna
+      # 0.0.0.0 desliga a proteção de Host do FastMCP (feita para localhost); a rede `data` é interna (sem saída para a internet e sem porta publicada)
       HOST: 0.0.0.0
       PORT: "8002"
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -160,6 +163,11 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # só para o eval (#38): sem ela o /chat não devolve os campos que o runner exige
+      CHAT_EVAL_FIELDS_ENABLED: ${CHAT_EVAL_FIELDS_ENABLED:-false}
+      # com o Ollama em CPU o turno de 30 s pode não bastar; os padrões abaixo são os do serviço
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      AGENT_TURN_TIMEOUT_SECONDS: ${AGENT_TURN_TIMEOUT_SECONDS:-30}
     # `host.docker.internal` aponta para o anfitrião (Ollama no host); sem efeito se o Ollama do perfil for usado
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -218,6 +226,8 @@ services:
 
 networks:
   data:
+    internal: true
+  langfuse-db:
     internal: true
   edge: {}
 
