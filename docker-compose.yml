@@ -109,8 +109,9 @@ services:
   study-api:
     <<: *hardening
     build: ./study-api
-    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
-    image: tutor-aws-study-api:latest
+    # nome explícito; o prefixo é variável para o `verify-compose.sh --run` construir com nome próprio e NÃO
+    # re-etiquetar as imagens da sua stack (o padrão `tutor-aws` é o nome que o Compose já dava ao projeto)
+    image: ${TUTOR_IMAGE_PREFIX:-tutor-aws}-study-api:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -129,8 +130,7 @@ services:
   mcp-server:
     <<: *hardening
     build: ./mcp-server
-    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
-    image: tutor-aws-mcp-server:latest
+    image: ${TUTOR_IMAGE_PREFIX:-tutor-aws}-mcp-server:latest
     depends_on:
       study-api:
         condition: service_healthy
@@ -152,8 +152,7 @@ services:
   agent-api:
     <<: *hardening
     build: ./agent-api
-    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
-    image: tutor-aws-agent-api:latest
+    image: ${TUTOR_IMAGE_PREFIX:-tutor-aws}-agent-api:latest
     depends_on:
       postgres:
         condition: service_healthy
@@ -202,8 +201,7 @@ services:
   frontend:
     <<: *hardening
     build: ./frontend
-    # nome explícito = o que o Compose já dava ao projeto `tutor-aws`; permite `up --no-build` em outro projeto
-    image: tutor-aws-frontend:latest
+    image: ${TUTOR_IMAGE_PREFIX:-tutor-aws}-frontend:latest
     depends_on:
       agent-api:
         condition: service_healthy

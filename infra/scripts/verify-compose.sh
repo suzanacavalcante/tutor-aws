@@ -7,7 +7,9 @@
 # Uso:  bash infra/scripts/verify-compose.sh [--run]
 # O --run usa um projeto próprio (tutor-verify-<pid>) e portas ALTAS do host (padrão 13000/18000/13001),
 # para não colidir com uma stack em uso. Variáveis: VERIFY_FRONTEND_PORT, VERIFY_AGENT_PORT,
-# VERIFY_LANGFUSE_PORT; VERIFY_NO_BUILD=1 reaproveita as imagens tutor-aws-*:latest já construídas.
+# VERIFY_LANGFUSE_PORT. Imagens: por padrão o --run CONSTRÓI com nome próprio (<projeto>-<serviço>:latest, via
+# TUTOR_IMAGE_PREFIX) e as remove no fim; assim NUNCA re-etiqueta as imagens tutor-aws-* da sua stack real.
+# VERIFY_NO_BUILD=1 não constrói e reaproveita as tutor-aws-*:latest (só lê; poupa disco e tempo).
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${HERE}/../.." && pwd)"
@@ -28,10 +30,17 @@ for v in POSTGRES_PASSWORD STUDY_DB_PASSWORD MEMORY_DB_PASSWORD LANGFUSE_DB_PASS
   echo "${v}=$(rand)" >> "${ENVFILE}"
 done
 echo "LANGFUSE_ADMIN_EMAIL=admin@exemplo.local" >> "${ENVFILE}"
+# sem VERIFY_NO_BUILD o --run constrói com imagens do próprio projeto; com ele, usa o prefixo padrão (só leitura)
+[[ "${VERIFY_NO_BUILD:-}" == 1 ]] || echo "TUTOR_IMAGE_PREFIX=${PROJECT}" >> "${ENVFILE}"
 FRONT_PORT="${VERIFY_FRONTEND_PORT:-13000}"; AGENT_PORT="${VERIFY_AGENT_PORT:-18000}"; LF_PORT="${VERIFY_LANGFUSE_PORT:-13001}"
 { echo "FRONTEND_HOST_PORT=${FRONT_PORT}"; echo "AGENT_API_HOST_PORT=${AGENT_PORT}"; echo "LANGFUSE_HOST_PORT=${LF_PORT}"; } >> "${ENVFILE}"
 dc() { docker compose -p "${PROJECT}" --env-file "${ENVFILE}" -f "${ROOT}/docker-compose.yml" "$@"; }
-cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -f "${ENVFILE}"; }
+cleanup() {
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  # remove só as imagens deste projeto (nome com o prefixo tutor-verify-<pid>); nunca as tutor-aws-*
+  [[ "${VERIFY_NO_BUILD:-}" == 1 ]] || for s in study-api mcp-server agent-api frontend; do docker image rm -f "${PROJECT}-${s}:latest" >/dev/null 2>&1 || true; done
+  rm -f "${ENVFILE}"
+}
 trap cleanup EXIT
 
 pass=0

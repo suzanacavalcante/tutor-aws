@@ -57,7 +57,9 @@ python -m pip install pyyaml        # só se faltar
 bash infra/scripts/verify-compose.sh          # estática: asserções + mutações (não precisa de Docker)
 bash infra/scripts/verify-compose.sh --run    # com Docker: sobe uma stack descartável e confere o comportamento
 # o --run usa projeto próprio e portas altas (13000/18000/13001): roda ao lado da sua stack. Opções:
-#   VERIFY_NO_BUILD=1  reaproveita as imagens tutor-aws-*:latest já construídas (poupa disco)
+#   (padrão)           CONSTRÓI com nome próprio (tutor-verify-<pid>-<serviço>:latest) e remove no fim: a sua stack
+#                      e as suas imagens tutor-aws-* não são tocadas, mas o build ocupa disco e tempo
+#   VERIFY_NO_BUILD=1  não constrói e reaproveita as tutor-aws-*:latest (só lê; exige que já existam)
 #   VERIFY_FRONTEND_PORT, VERIFY_AGENT_PORT, VERIFY_LANGFUSE_PORT  mudam as portas do teste
 ```
 

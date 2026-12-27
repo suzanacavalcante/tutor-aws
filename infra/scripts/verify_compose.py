@@ -259,6 +259,14 @@ def check_env_example() -> list[str]:
         elif var not in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY") and f"${{{var}:?" not in raw:
             bad.append(f"docker-compose.yml: {var} deve ser obrigatória (`${{{var}:?...}}`)")
     documented = set(re.findall(r"^#?\s*([A-Z_]+)=", text, flags=re.M))  # comentada também conta
+    for svc in ("study-api", "mcp-server", "agent-api", "frontend"):
+        if f"image: ${{TUTOR_IMAGE_PREFIX:-tutor-aws}}-{svc}:latest" not in raw:
+            bad.append(f"docker-compose.yml: {svc} deve ter image: ${{TUTOR_IMAGE_PREFIX:-tutor-aws}}-{svc}:latest (nome fixo re-etiquetaria a stack real no --run)")
+    run = (ROOT / "infra/scripts/verify-compose.sh").read_text(encoding="utf-8")
+    if 'TUTOR_IMAGE_PREFIX=${PROJECT}' not in run or 'VERIFY_NO_BUILD:-}" == 1 ]] || echo "TUTOR_IMAGE_PREFIX' not in run:
+        bad.append("verify-compose.sh: o --run sem VERIFY_NO_BUILD deve construir com TUTOR_IMAGE_PREFIX=<projeto>")
+    if 'image rm -f "${PROJECT}-' not in run or "image rm -f tutor-aws" in run:
+        bad.append("verify-compose.sh: a limpeza deve remover só as imagens do projeto do --run")
     for var, port in (("FRONTEND_HOST_PORT", "3000"), ("AGENT_API_HOST_PORT", "8000")):
         if f'"127.0.0.1:${{{var}:-{port}}}:{port}"' not in raw:
             bad.append(f"docker-compose.yml: a porta do host deve vir de ${{{var}:-{port}}}, sempre em 127.0.0.1")
@@ -344,19 +352,28 @@ def run_mutations(model: dict) -> int:
         problems = check(m)
         print(f"{'MORTA' if problems else 'SOBREVIVEU':10} {name}" + (f"  <- {problems[0]}" if problems else ""))
         survived += not problems
-    text_cases = [("troque no .env.example", lambda t: t + "\nX=troque-isso\n"),
-                  ("senha preenchida no .env.example", lambda t: re.sub(r"^REDIS_PASSWORD=.*$", "REDIS_PASSWORD=abc", t, flags=re.M)),
-                  ("variável usada e não documentada", lambda t: t.replace("LOG_LEVEL=INFO", "")),
-                  ]
-    original = ENV_EXAMPLE.read_text(encoding="utf-8")
-    try:
-        for name, fn in text_cases:
-            ENV_EXAMPLE.write_text(fn(original), encoding="utf-8", newline="")
+    run_sh = ROOT / "infra/scripts/verify-compose.sh"
+    text_cases = [
+        (ENV_EXAMPLE, "troque no .env.example", lambda t: t + "\nX=troque-isso\n"),
+        (ENV_EXAMPLE, "senha preenchida no .env.example", lambda t: re.sub(r"^REDIS_PASSWORD=.*$", "REDIS_PASSWORD=abc", t, flags=re.M)),
+        (ENV_EXAMPLE, "variável usada e não documentada", lambda t: t.replace("LOG_LEVEL=INFO", "")),
+        (COMPOSE, "imagem da study-api com nome fixo (re-etiquetaria a stack real)",
+         lambda t: t.replace("${TUTOR_IMAGE_PREFIX:-tutor-aws}-study-api:latest", "tutor-aws-study-api:latest")),
+        (COMPOSE, "imagem do frontend com nome fixo",
+         lambda t: t.replace("${TUTOR_IMAGE_PREFIX:-tutor-aws}-frontend:latest", "tutor-aws-frontend:latest")),
+        (run_sh, "--run sem prefixo de imagem próprio", lambda t: t.replace('TUTOR_IMAGE_PREFIX=${PROJECT}', 'TUTOR_IMAGE_PREFIX=tutor-aws')),
+        (run_sh, "--run remove imagens da stack real", lambda t: t.replace('image rm -f "${PROJECT}-', 'image rm -f tutor-aws-')),
+    ]
+    for path, name, fn in text_cases:
+        original = path.read_text(encoding="utf-8")
+        try:
+            path.write_text(fn(original), encoding="utf-8", newline="")
+            assert path.read_text(encoding="utf-8") != original, f"mutação sem efeito: {name}"
             problems = check_env_example()
-            print(f"{'MORTA' if problems else 'SOBREVIVEU':10} {name}" + (f"  <- {problems[0]}" if problems else ""))
-            survived += not problems
-    finally:
-        ENV_EXAMPLE.write_text(original, encoding="utf-8", newline="")
+        finally:
+            path.write_text(original, encoding="utf-8", newline="")
+        print(f"{'MORTA' if problems else 'SOBREVIVEU':10} {name}" + (f"  <- {problems[0]}" if problems else ""))
+        survived += not problems
     return survived
 
 
