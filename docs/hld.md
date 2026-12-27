@@ -88,7 +88,7 @@ Como ler: a seta vai de quem **chama** para quem **responde**; tracejada é opci
 | `agent-api` | BC-02 Conversa | O Tutor: grafo `recall`, `agent`, `remember`; memória curta e longa; orquestra o LLM e as tools | Clean/Hexagonal nas quatro pastas; portas `ShortMemory`, `LongMemory` e `LLMProvider` (D-27); nó de guarda (ADR-0013) |
 | `mcp-server` | BC-03 Integração | Expõe as 11 tools por MCP (a 11ª, `report_question`, registra o reporte de questão: RF-35, D-61, [ADR-0017](adr/0017-exposicao-da-tool-report-question-na-guarda-a1.md)) e chama a `study-api` com timeout e retry só em leitura (P-03); a escrita do reporte não tem retry | Clean/Hexagonal nas quatro pastas; só `infrastructure` usa `httpx` |
 | `study-api` | BC-01 Estudo | Regras de estudo e **fonte única da verdade**: seleção, correção, Leitner, simulados, progresso | Clean/Hexagonal ([ADR-0008](adr/0008-estilo-interno-clean-hexagonal.md), aceito) |
-| `postgres` | Suporte | Bancos separados, cada um com usuário próprio: `study`, `memory` (`pgvector`) e `langfuse` (D-21) | `pgvector/pgvector:pg16` (RC-01) |
+| `postgres` | Suporte | Bancos separados, cada um com usuário próprio: `study`, `memory` (`pgvector`) e `langfuse` (D-21) | `pgvector/pgvector:pg16` (RC-01); criados por `infra/postgres-init/` ([ADR-0020](adr/0020-init-do-postgres-por-script-shell-idempotente.md)) |
 | `redis` | Suporte | Memória curta por `thread_id`, a questão entregue e ainda não respondida (a "questão pendente" do system design; [seção 2](arquitetura/system-design.md#2-serviços-e-convenções-dos-diagramas)) e o rascunho do simulado (ADR-0014) | Atrás da porta `ShortMemory` |
 | `langfuse` | Suporte (EX-02) | Traces das conversas; opcional | v2, self-hosted (RC-01, D-32) |
 

@@ -1,0 +1,3 @@
+# scripts executados dentro de contêineres Linux: sempre LF (CRLF quebra o `bash\r`)
+infra/postgres-init/*.sh text eol=lf
+infra/scripts/*.sh text eol=lf
