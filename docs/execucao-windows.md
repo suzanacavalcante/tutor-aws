@@ -1,6 +1,6 @@
 # Execução local no Windows (stack e eval)
 
-Sobe `study-api`, `mcp-server`, `agent-api`, Redis e Ollama e roda a suíte de [eval](../eval/README.md). Use PowerShell e um terminal por serviço, sempre a partir da raiz do repositório.
+Sobe `study-api`, `mcp-server`, `agent-api`, Redis e Ollama **sem Docker Compose** (processos locais) e roda a suíte de [eval](../eval/README.md). Para a stack inteira em contêineres, veja [execucao-compose.md](execucao-compose.md). Use PowerShell e um terminal por serviço, sempre a partir da raiz do repositório.
 
 ## 1. Pré-requisitos
 

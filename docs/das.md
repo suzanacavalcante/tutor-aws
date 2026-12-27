@@ -150,6 +150,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | [ADR-0015](adr/0015-rascunhos-de-questoes-por-llm-com-revisao-humana.md) | aceito (2026-11-26) | RC-02, RC-04, RF-03, RF-32, RF-33, RF-36, RN-08, RN-11, RN-12, RNF-02, RNF-17 | ferramenta de rascunhos (fora dos serviços), study-api (seed) | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
 | [ADR-0018](adr/0018-cronograma-calculado-pela-study-api-dentro-do-progresso.md) | proposto (2026-12-21) | RF-37, RF-11, RNF-01, RNF-07, RNF-22, FN-06 | study-api, frontend | não |
 | [ADR-0020](adr/0020-init-do-postgres-por-script-shell-idempotente.md) | proposto (2026-12-25) | RNF-20, RNF-26, RNF-03, RNF-21, D-21, D-32, AM-19 | infra (Postgres) | não |
+| [ADR-0021](adr/0021-compose-com-duas-redes-ollama-por-perfil-e-langfuse-fixado.md) | proposto (2026-12-26) | RNF-20, RNF-19, RNF-07, RNF-26, RNF-03, RNF-21, D-21, D-32, D-42, AM-04, AM-27, AM-29 | infra (Compose), `infra/scripts/verify-compose.sh` | não |
 | [ADR-0019](adr/0019-camadas-por-lint-cabecalhos-de-seguranca-e-limite-de-tentativas-no-frontend.md) | proposto (2026-12-25), aguardando aprovação | RNF-04, RNF-07, RNF-22, RNF-28, D-24, D-38, AM-22 | frontend | não |
 | [ADR-0016](adr/0016-consistencia-e-concorrencia-na-study-api.md) | aceito (2026-12-02), pendente de conferência por quem responde pelo projeto na aprovação do fechamento da Fase 1 | RF-10, RF-12, RF-13, RNF-13, RNF-28, INV-54 | study-api | não |
 | [RFC-0001](rfc/0001-llm-como-componente-nao-confiavel.md) | aceita por delegação em 2026-11-25 (aprovada por quem responde pelo projeto em 2026-11-25); registro no ADR-0013 | (citados) RC-02, RC-04, RF-04, RF-06, RF-07, RF-14, RF-16, RF-18, RNF-01, RNF-02, RNF-04, RNF-05, RNF-07, RNF-15, RNF-24 | agent-api, mcp-server, study-api | [sim](README.md#defasagens-conhecidas-de-documentos-aceitos) |
@@ -204,7 +205,7 @@ Todos aceitos. Os trechos defasados por decisões posteriores estão em [README.
 | #133 | F5-07 | RF-37 |  |
 | #42 | F5-04 | RF-19, RNF-04, RNF-07, RNF-22, RNF-28 | ADR-0019 |
 | #43 | F6-01 | RNF-20, RNF-26, RNF-03, RNF-21 | ADR-0020: `infra/postgres-init/` (script e README) e `infra/scripts/verify-postgres-init.sh` |
-| #44 | F6-02 | RNF-10, RNF-19, RNF-20, RNF-26 |  |
+| #44 | F6-02 | RNF-10, RNF-19, RNF-20, RNF-26, RNF-07, RNF-03, RNF-21 | ADR-0021: `docker-compose.yml`, `.env.example` e [execucao-compose.md](execucao-compose.md) |
 | #45 | F6-03 | RNF-03, RNF-20, RNF-21, RNF-25 |  |
 | #46 | F6-04 | RNF-03, RNF-04, RNF-22, RNF-23, RNF-30 |  |
 | #47 | F6-05 | RNF-29 |  |

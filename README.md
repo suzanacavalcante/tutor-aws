@@ -64,7 +64,7 @@ Variáveis de ambiente, lista de endpoints, testes em PostgreSQL, qualidade (`ru
 
 ### Stack completa no Windows
 
-Para subir `study-api`, `mcp-server`, `agent-api`, Redis e Ollama e rodar o eval, siga [docs/execucao-windows.md](docs/execucao-windows.md).
+**Toda a stack com um comando:** `cp .env.example .env` (preencha os segredos, que vêm vazios) e `docker compose up --build`; guia em [docs/execucao-compose.md](docs/execucao-compose.md) (portas só em `127.0.0.1`, problemas comuns). Para subir `study-api`, `mcp-server`, `agent-api`, Redis e Ollama sem Docker e rodar o eval, siga [docs/execucao-windows.md](docs/execucao-windows.md).
 
 ### Como o sistema se comporta
 

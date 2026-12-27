@@ -267,7 +267,7 @@ O grafo (7) usa os callbacks e registra os eventos de guarda; a aplicação cria
 | Pendência | Onde resolver |
 |---|---|
 | Validar na UI do servidor v2 (`2.95.11`): a compatibilidade SDK v2 e servidor v2 não está confirmada (`ADR-0007`); API de exclusão (`RNF-30`). | Fase 6, #44 |
-| Desligar a telemetria do **servidor** Langfuse no Compose (`TELEMETRY_ENABLED=false`; conferir o nome na imagem fixada). | #44 |
+| ~~Desligar a telemetria do **servidor** Langfuse no Compose~~ **Feito na #44** (`TELEMETRY_ENABLED=false` no serviço `langfuse` 2.95.11; o `/api/public/health` responde `OK`). O nome da variável foi aceito pela imagem, mas não conferi o efeito (nenhum tráfego de saída foi medido). | #44 |
 | Python 3.12 não testado (os testes rodaram em 3.13). | Fase 6 |
 
 ### 5.6 Como conferir os traces na UI (validação manual, Fase 6)
